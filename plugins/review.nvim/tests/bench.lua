@@ -27,7 +27,7 @@ end)
 
 -- Against the merge base, as reviewing files only changes what the since_review view shows.
 require("review").setup({ view = "all" })
-local render = require("review.render")
+local render = require("review.ui.render")
 
 local function bench(name, count, fn)
     require("shared.bench").run(name, count, fn, "ms")
@@ -146,7 +146,7 @@ local diagnostics = {}
 for row = 0, n - 1000, 3 do
     table.insert(diagnostics, { lnum = row, col = 0, message = "diagnostic", severity = 1 })
 end
-require("review.diagnostics").start()
+require("review.ui.diagnostics").start()
 local diagnostic_namespace = vim.api.nvim_create_namespace("bench")
 vim.diagnostic.set(diagnostic_namespace, buf, diagnostics, { virtual_text = true })
 bench("diagnosed", 10, function()
@@ -157,7 +157,7 @@ end)
 bench("publish", 10, function()
     vim.diagnostic.set(diagnostic_namespace, buf, diagnostics, { virtual_text = true })
 end)
-require("review.diagnostics").stop()
+require("review.ui.diagnostics").stop()
 
 -- A review of FILES files spread over directories, a few lines each: a quarter added, modified, deleted and left
 -- as they are. With a file rewritten from scratch and a large one deleted.
@@ -193,12 +193,12 @@ end)
 -- With the blobs of the files, which the review reads once needed.
 bench("load", 10, function()
     local session = require("review.session")
-    session.load()
-    require("review.state").pending(session.files[1].key)
+    session.reload()
+    require("review.session").needs_review(session.files[1].repo_path)
 end)
 -- What the watcher does once git moved HEAD.
-bench("refresh", 10, require("review.watch").refresh)
-bench("panel", 20, require("review.panel").refresh)
+bench("refresh", 10, require("review").refresh)
+bench("panel", 20, require("review.ui.panel").refresh)
 bench("toggle", 10, function()
     review.panel()
     review.panel()
@@ -236,7 +236,7 @@ end)
 -- Wiped first, in another buffer so its window stays.
 local scratch = vim.api.nvim_create_buf(false, true)
 bench("open deleted", 10, function()
-    local deleted = require("review.deleted")
+    local deleted = require("review.ui.deleted")
     vim.api.nvim_win_set_buf(main, scratch)
     deleted.wipe()
     vim.api.nvim_win_set_buf(main, deleted.open("deleted.lua"))
@@ -262,12 +262,12 @@ end)
 local session = require("review.session")
 local changed = {}
 for i = 1, 50 do
-    local file = session.by_key[session.prefix .. "dir" .. (i * 4 - 3) % 20 .. "/sub" .. (i * 4 - 3) % 3 .. "/" .. modified[i]]
-    require("review.state").review({ file.key }, 1)
+    local file = session.by_repo_path[session.cwd_prefix .. "dir" .. (i * 4 - 3) % 20 .. "/sub" .. (i * 4 - 3) % 3 .. "/" .. modified[i]]
+    require("review.session").review({ file.repo_path }, 1)
     changed[file.path] = h.edit(h.lines((i * 4 - 3) % 30 + 10), { [3] = "changed", [5] = false, [7] = "since" })
 end
 h.commit(changed)
-bench("refresh since review", 10, require("review.watch").refresh)
+bench("refresh since review", 10, require("review").refresh)
 review.view("all")
 bench("panel redraw", 50, function()
     vim.api.nvim_buf_call(panel_buf, function()

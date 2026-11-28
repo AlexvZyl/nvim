@@ -89,7 +89,7 @@ function M.open()
     assert(require("review.session").start("dev"))
     vim.cmd.edit("file.txt")
     local buf = vim.api.nvim_get_current_buf()
-    require("review.render").attach(buf)
+    require("review.ui.render").attach(buf)
     M.flush()
     return buf
 end
@@ -150,7 +150,7 @@ end
 -- Runs normal mode keys like typed, with the render after TextChanged and SafeState once it settles. Without
 -- settle, like keys typed faster than the screen settles. With remap, mappings like gcc run too.
 function M.keys(keys, settle, remap)
-    local render = require("review.render")
+    local render = require("review.ui.render")
     vim.cmd("silent normal" .. (remap and " " or "! ") .. keys)
     vim.cmd("redraw")
     render.update(vim.api.nvim_get_current_buf())
@@ -164,7 +164,7 @@ end
 function M.place(line, offset)
     vim.cmd(("normal! %dGzt%dG"):format(math.max(line - offset, 1), line))
     vim.cmd("redraw")
-    require("review.render").settled()
+    require("review.ui.render").settled()
 end
 
 function M.view()

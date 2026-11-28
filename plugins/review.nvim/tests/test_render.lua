@@ -123,7 +123,7 @@ function T.deleted_lines_expand_tabs_and_scroll()
     local width
     local function text(leftcol)
         vim.fn.winrestview({ leftcol = leftcol })
-        require("review.render").update(buf)
+        require("review.ui.render").update(buf)
         local chunks = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines[1]
         local texts = vim.tbl_map(function(chunk)
             return chunk[1]
@@ -163,15 +163,15 @@ end
 function T.edits_without_text_changed_render_once_settled()
     h.repo(h.lines(5), h.lines(5))
     local buf = h.open()
-    local render = require("review.render")
+    local render = require("review.ui.render")
     h.keys("ggdG")
     vim.api.nvim_buf_set_lines(buf, 1, 1, false, { "added" })
     vim.api.nvim_win_set_cursor(0, { 2, 0 })
     render.settled()
-    local changed = render.changed(buf)[2]
+    local changed = render.changed_lines(buf)[2]
     vim.api.nvim_buf_set_lines(buf, 1, 2, false, {})
     local ok, err = pcall(render.update, buf)
-    assert(changed == "ReviewLocalAdd", vim.inspect(render.changed(buf)))
+    assert(changed == "ReviewLocalAdd", vim.inspect(render.changed_lines(buf)))
     assert(ok, err)
 end
 
@@ -203,7 +203,7 @@ function T.reloading_drops_the_line_the_cursor_was_on()
     h.keys("Goadded\27")
     vim.cmd("edit!")
     vim.v.errmsg = ""
-    local ok, err = pcall(require("review.render").settled)
+    local ok, err = pcall(require("review.ui.render").settled)
     h.flush()
     local active = require("review").active()
     h.start()
@@ -220,11 +220,11 @@ function T.typing_with_the_completion_menu_open_renders()
     vim.o.completeopt = "menu,menuone,noinsert"
     h.input("2GA<C-n>")
     h.input("e")
-    local open, changed = vim.fn.pumvisible(), require("review.render").changed(buf)[2]
+    local open, changed = vim.fn.pumvisible(), require("review.ui.render").changed_lines(buf)[2]
     h.input("<C-e><Esc>")
     vim.o.completeopt = completeopt
     assert(open == 1, "the menu closed")
-    assert(changed == "ReviewLocalAdd", vim.inspect(require("review.render").changed(buf)))
+    assert(changed == "ReviewLocalAdd", vim.inspect(require("review.ui.render").changed_lines(buf)))
 end
 
 function T.stopping_clears_the_buffers()
@@ -257,7 +257,7 @@ function T.deleted_lines_render_before_the_redraw()
     h.repo(h.lines(12), h.lines(12))
     local buf = h.open()
     vim.cmd("normal! 5Gdd")
-    require("review.render").update(buf)
+    require("review.ui.render").update(buf)
     local deleted = h.virt_lines(h.marks(buf, "review_deleted", 1, 12)[1] or { 0, 0, 0, {} })
     assert(#deleted == 1 and deleted[1].text == "line 5", vim.inspect(deleted))
 end
@@ -302,7 +302,7 @@ function T.deleted_lines_keep_the_gutter_width_while_editing()
     h.keys("u")
     local width = textoff()
     vim.cmd("normal! 5Gdd")
-    require("review.render").update(buf)
+    require("review.ui.render").update(buf)
     local drawn = gutter(buf)
     vim.wo.number, vim.wo.relativenumber, vim.wo.statuscolumn = false, false, ""
     assert(drawn == width, ("gutter %d, window %d"):format(drawn, width))
@@ -325,7 +325,7 @@ function T.deleted_lines_are_padded_to_the_edge_after_a_resize()
     local buf = h.open()
     vim.o.columns = 260
     vim.cmd("redraw")
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, 5)[1][4].virt_lines[1]
     local width = vim.fn.strdisplaywidth(table.concat(vim.tbl_map(function(chunk)
         return chunk[1]
@@ -341,7 +341,7 @@ function T.deleted_lines_keep_their_background_over_syntax_with_its_own()
     h.repo({ "local x = 1", "keep" }, { "keep" })
     local buf = h.open()
     vim.bo[buf].filetype = "lua"
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines[1]
     vim.api.nvim_set_hl(0, "@keyword.lua", keyword)
     vim.bo[buf].filetype = ""
@@ -360,7 +360,7 @@ function T.deleted_lines_are_highlighted_in_the_language_they_are_in()
     vim.bo[buf].filetype = "markdown"
     -- Which parses what is shown.
     vim.cmd.redraw()
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, #block)[1][4].virt_lines[1]
     vim.bo[buf].filetype = ""
     assert(vim.iter(chunks):any(function(chunk)
@@ -384,7 +384,7 @@ function T.deleted_lines_are_highlighted_with_the_code_around_them()
     h.repo(lines, h.edit(lines, { [2] = false }))
     local buf = h.open()
     vim.bo[buf].filetype = "lua"
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local name, chunks = deleted_highlight(buf, "f", #lines)
     vim.bo[buf].filetype = ""
     assert(name == "@function.lua", vim.inspect(chunks))
@@ -398,7 +398,7 @@ function T.deleted_lines_are_highlighted_with_code_opened_far_above_them()
     h.repo(lines, h.edit(lines, { [36] = false }))
     local buf = h.open()
     vim.bo[buf].filetype = "lua"
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local name, chunks = deleted_highlight(buf, "a", #lines)
     vim.bo[buf].filetype = ""
     assert(name == "@comment.lua", vim.inspect(chunks))
@@ -410,7 +410,7 @@ function T.deleted_lines_are_highlighted_in_the_languages_injected_in_them()
     h.repo(lines, { lines[2], lines[4] })
     local buf = h.open()
     vim.bo[buf].filetype = "lua"
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local marks = h.marks(buf, "review_deleted", 1, #lines)
     local names = vim.tbl_map(function(mark)
         for _, chunk in ipairs(mark[4].virt_lines[1]) do
@@ -428,7 +428,7 @@ function T.deleted_lines_are_highlighted_again_when_the_filetype_changes()
     h.repo({ "local x = 1", "keep" }, { "keep" })
     local buf = h.open()
     vim.bo[buf].filetype = "lua"
-    require("review.render").settled()
+    require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines[1]
     vim.bo[buf].filetype = ""
     assert(vim.iter(chunks):any(function(chunk)
@@ -457,7 +457,7 @@ function T.the_cursor_line_number_keeps_its_highlight_on_changed_lines()
     local buf = h.open()
     local function number_at(line)
         vim.api.nvim_win_set_cursor(0, { line, 0 })
-        require("review.render").settled()
+        require("review.ui.render").settled()
         for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, { details = true })) do
             if (mark[4].number_hl_group or ""):match("CursorNr$") then
                 return mark[2] + 1, mark[4].number_hl_group
@@ -486,7 +486,7 @@ function T.the_cursor_line_number_shows_only_in_its_window()
     vim.cmd("normal! 3G")
     vim.cmd("split")
     vim.cmd("normal! 10G")
-    require("review.render").settled()
+    require("review.ui.render").settled()
     vim.cmd("redraw!")
     -- The highlight of the number of the line in the window.
     local function number(win, line)
@@ -500,7 +500,7 @@ function T.the_cursor_line_number_shows_only_in_its_window()
     vim.wo.cursorline, vim.wo.cursorlineopt, vim.wo.number = false, "both", false
     vim.o.termguicolors = false
     vim.cmd.highlight("clear")
-    require("review.highlights").set()
+    require("review.config").set_highlights()
     assert(seen[1] == plain and seen[4] == plain, "the other window's cursor line number shows: " .. vim.inspect(seen))
     assert(seen[2] ~= plain and seen[3] ~= plain, "the cursor line number does not show: " .. vim.inspect(seen))
 end
@@ -575,7 +575,7 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
         return mark[4].virt_lines, mark[4].virt_lines_leftcol
     end
     local changed, leftcol = chunks()
-    require("review.diagnostics").apply(buf)
+    require("review.ui.diagnostics").apply(buf)
     local shown_again = #chunks()[1]
     require("review").stop()
     local stopped, stopped_leftcol = chunks()
@@ -606,8 +606,8 @@ function T.untracked_and_binary_files_are_not_rendered()
     for _, name in ipairs({ "binary.bin", "untracked.txt" }) do
         vim.cmd.edit(name)
         local buf = vim.api.nvim_get_current_buf()
-        require("review.render").attach(buf)
-        assert(not require("review.render").first_hunk(buf), name .. " attached")
+        require("review.ui.render").attach(buf)
+        assert(not require("review.ui.render").first_hunk(buf), name .. " attached")
         assert(#h.marks(buf, "review", 1, 2) == 0, name .. " has marks")
     end
 end
@@ -639,7 +639,7 @@ end
 function T.an_error_stops_the_review_with_a_message()
     h.repo(h.lines(5), h.lines(6))
     h.review("file.txt")
-    local diagnostics = require("review.diagnostics")
+    local diagnostics = require("review.ui.diagnostics")
     local apply, notify, messages = diagnostics.apply, vim.notify, {}
     diagnostics.apply = function()
         error("broken")
@@ -672,7 +672,7 @@ function T.an_invalid_ref_keeps_the_review()
     h.review()
     local message = warning("nope")
     local session = require("review.session")
-    local ref, open = session.ref, require("review.panel").is_open()
+    local ref, open = session.base_ref, require("review.ui.panel").is_open()
     require("review").stop()
     assert(ref == "dev" and open, vim.inspect({ ref, open }))
     assert(message == "Cannot review against nope: Not a valid object name nope", message)

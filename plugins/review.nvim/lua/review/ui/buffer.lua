@@ -287,6 +287,17 @@ function Buffer:gutter(uncommitted, kind)
     return gutter_chunks(self.gutter_width, uncommitted, kind)
 end
 
+-- Width of the window's number and sign columns. Until the window draws the buffer, a statuscolumn still has its
+-- width for the buffer before, so it is measured at the last line number, like the window will.
+local function measure_gutter(winid, bufnr)
+    local statuscolumn = vim.wo[winid].statuscolumn
+    if statuscolumn ~= "" then
+        local last_line = vim.api.nvim_buf_line_count(bufnr)
+        return vim.api.nvim_eval_statusline(statuscolumn, { winid = winid, use_statuscol_lnum = last_line }).width
+    end
+    return vim.fn.getwininfo(winid)[1].textoff
+end
+
 -- Multi-line injected languages, like markdown code blocks: { first_row, last_row, lang }, inner ones last.
 local function injected_blocks(bufnr, lang)
     local blocks = {}
@@ -408,8 +419,8 @@ end
 -- Keeps marks already showing the right lines in the right place.
 function Buffer:draw_deleted_lines()
     local bufnr = self.bufnr
-    -- Measured before the redraw, a statuscolumn is too narrow.
-    self.gutter_width = self.gutter_width or vim.fn.getwininfo(self:display_window())[1].textoff
+    -- Kept once measured: right after an edit, a statuscolumn is too narrow until the redraw.
+    self.gutter_width = self.gutter_width or measure_gutter(self:display_window(), bufnr)
     local style = self:deleted_style()
     if self.style_key ~= style.key then
         vim.api.nvim_buf_clear_namespace(bufnr, deleted_namespace, 0, -1)

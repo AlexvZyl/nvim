@@ -308,6 +308,31 @@ function T.deleted_lines_keep_the_gutter_width_while_editing()
     assert(drawn == width, ("gutter %d, window %d"):format(drawn, width))
 end
 
+-- Attached before the window first draws it, the gutter still has the width of the buffer shown before.
+local function first_drawn_gutter(statuscolumn)
+    h.repo(h.lines(2000), h.edit(h.lines(2000), { [3] = false }))
+    vim.cmd("silent! %bwipeout!")
+    vim.wo.number, vim.wo.relativenumber, vim.wo.statuscolumn = true, true, statuscolumn
+    vim.cmd("redraw")
+    assert(require("review.session").start("dev"))
+    vim.cmd.edit("file.txt")
+    local buf = vim.api.nvim_get_current_buf()
+    require("review.ui.render").attach(buf)
+    local drawn = gutter(buf)
+    h.flush()
+    local width = textoff()
+    vim.wo.number, vim.wo.relativenumber, vim.wo.statuscolumn = false, false, ""
+    assert(drawn == width, ("first drawn with gutter %d, window %d"):format(drawn, width))
+end
+
+function T.deleted_lines_are_first_drawn_in_the_gutter_of_a_statuscolumn()
+    first_drawn_gutter("%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ")
+end
+
+function T.deleted_lines_are_first_drawn_in_the_gutter_of_line_numbers()
+    first_drawn_gutter("")
+end
+
 function T.deleted_lines_follow_the_gutter_when_numbers_are_shown()
     h.repo(h.lines(20), h.lines(20))
     local buf = h.open()

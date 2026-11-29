@@ -369,7 +369,7 @@ function View:map()
         local nearest = self:nearest_editable("i")
         local draft = state.drafts:get(self.thread, nearest.comment)
         if draft then
-            Reply.send(self.bufnr, self.thread, nearest.comment, vim.trim(draft))
+            Reply.send(self.bufnr, self.line, self.thread, nearest.comment, vim.trim(draft))
         end
     end)
     map({ "u", "<C-r>" }, function(key)

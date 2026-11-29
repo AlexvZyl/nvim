@@ -24,26 +24,31 @@ end
 
 -- Sends the body of the thread's comment of the index as its edit, deleting it when empty, or as the thread's reply.
 -- Spins while sending, and drops the draft once sent.
-function Reply.send(bufnr, thread, comment, body)
+function Reply.send(bufnr, line, thread, comment, body)
+    local function redraw()
+        if vim.api.nvim_buf_is_loaded(bufnr) then
+            marks.mark_line(bufnr, line)
+        end
+    end
     -- Nothing to send, so not kept as a draft either.
     if
         (body == "" and not comment)
         or (comment and not changes(body, thread.comments[comment].body))
     then
         state.drafts:drop(thread, comment)
-        return marks.redraw(bufnr)
+        return redraw()
     end
     local posting, key = state.generation, Drafts.key(thread, comment)
     state.drafts:send_started(key)
     marks.spin()
-    marks.redraw(bufnr)
+    redraw()
     local function posted(_, reason)
         if posting ~= state.generation then
             return
         end
         state.drafts:send_done(key)
         if reason then
-            marks.redraw(bufnr)
+            redraw()
             return state.warn(reason)
         end
         state.drafts:drop(thread, comment)
@@ -177,7 +182,7 @@ function Reply:map(on_close)
         local cursor = self.comment and self:cursor() or nil
         vim.cmd.stopinsert()
         leave_with(cursor)
-        Reply.send(self.bufnr, self.thread, self.comment, body)
+        Reply.send(self.bufnr, self.line, self.thread, self.comment, body)
     end)
 end
 

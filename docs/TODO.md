@@ -10,6 +10,12 @@
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the
   code they were on, and whether the panel counts them apart.
 - [ ] opencode and Claude as integrations, to talk to agents from threads.
+- [ ] Threads, open from the editing UI work:
+  - [ ] Starting a thread on a line without one.
+  - [ ] Stepping into a thread under the last line, and stepping in when typing fast.
+  - [ ] Long draft lines wrap in the thread but not in the reply or edit float.
+  - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
+  - [ ] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 
 ## lang.nvim

@@ -43,13 +43,18 @@ end
 -- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
 -- highlight. Layout has gutter, line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail,
 -- reply_prompt, draft, replying and editing, the index and body of the comment being edited, both making the thread
--- as wide as it gets. Also returns the prompt's row, column and text width, and each comment's, for its text.
+-- as wide as it gets, edit_drafts by comment index, author, whose comments are editable, and editable_mark, next to
+-- the rail on what is. Drafts are grey. Also returns the prompt's row, column and text width, and each comment's,
+-- for its text.
 function M.rail(thread, layout)
     local groups = thread.resolved
-            and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
-        or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThreadText" }
-    -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
+            and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", editable = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
+        or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", editable = "ReviewThreadEditable", header = "ReviewThreadHeader", text = "ReviewThreadText" }
+    local draft_group = "ReviewThreadResolved"
+    -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads', the
+    -- first with the editable mark on what is, against the rail.
     local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { "  ", groups.rail } }
+    local editable_rail = { rail[1], { layout.editable_mark, { groups.rail, groups.editable } }, { " ", groups.rail } }
     local text_col = vim.fn.strdisplaywidth(layout.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
@@ -80,8 +85,15 @@ function M.rail(thread, layout)
         for _, part in ipairs(header) do
             header_width = header_width + vim.fn.strdisplaywidth(part[1])
         end
-        local body = editing.index == i and editing.body or comment.body
-        comments[i] = { header = header, header_width = header_width, lines = wrap(body, max_inner) }
+        local draft = editing.index ~= i and (layout.edit_drafts or {})[i]
+        local body = editing.index == i and editing.body or draft or comment.body
+        comments[i] = {
+            header = header,
+            header_width = header_width,
+            lines = wrap(body, max_inner),
+            group = draft and draft_group or groups.text,
+            editable = comment.author == layout.author,
+        }
         widest = math.max(widest, header_width)
         for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
@@ -94,8 +106,8 @@ function M.rail(thread, layout)
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
-    local function add(text, group)
-        table.insert(rows, vim.list_extend(vim.deepcopy(rail), { { pad(text, inner) .. " ", group } }))
+    local function add(text, group, editable)
+        table.insert(rows, vim.list_extend(vim.deepcopy(editable and editable_rail or rail), { { pad(text, inner) .. " ", group } }))
     end
     -- Padded with the text's background, past headers wider than the rest.
     local function add_header(comment)
@@ -112,18 +124,14 @@ function M.rail(thread, layout)
         texts[i] = { header_row = #rows + 1, row = #rows + 2, rows = #comment.lines, col = gutter_width + text_col, width = inner }
         add_header(comment)
         for _, line in ipairs(comment.lines) do
-            add(line, groups.text)
+            add(line, comment.group, comment.editable)
         end
     end
     add("", groups.text)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
-        local row = vim.list_extend(vim.deepcopy(rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
-        if (layout.draft or "") == "" then
-            table.insert(row, { pad("Reply", inner - 2) .. " ", "ReviewThreadResolved" })
-        else
-            table.insert(row, { pad(line, inner - 2) .. " ", groups.text })
-        end
+        local row = vim.list_extend(vim.deepcopy(editable_rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
+        table.insert(row, { pad((layout.draft or "") == "" and "Reply" or line, inner - 2) .. " ", draft_group })
         table.insert(rows, row)
     end
     local right = math.max(room - inner, 0)

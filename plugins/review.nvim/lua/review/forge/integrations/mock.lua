@@ -75,4 +75,26 @@ function Mock:edit(thread, index, body, callback)
     later(callback, nil, "No comment " .. index .. " in thread " .. thread.id)
 end
 
+-- Deletes the thread's comment of the index, when it is ours, and the thread with its last comment, calling back
+-- with true, or nil and why it was not deleted.
+function Mock:delete(thread, index, callback)
+    local state = Mock.read(self.file)
+    for _, request in ipairs(state.requests) do
+        for position, stored in ipairs(request.threads) do
+            local comment = stored.id == thread.id and stored.comments[index]
+            if comment and comment.author == self.author then
+                table.remove(stored.comments, index)
+                if #stored.comments == 0 then
+                    table.remove(request.threads, position)
+                end
+                Mock.write(self.file, state)
+                return later(callback, true)
+            elseif comment then
+                return later(callback, nil, "Not your comment")
+            end
+        end
+    end
+    later(callback, nil, "No comment " .. index .. " in thread " .. thread.id)
+end
+
 return Mock

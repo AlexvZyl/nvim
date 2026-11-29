@@ -23,6 +23,7 @@ local defaults = {
         max_width = 80,
         -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         rail = "🮇",
+        editable_mark = "▎",
         thread_icon = "󰅺",
         outdated_icon = "",
         -- Before a reply, one cell.
@@ -83,6 +84,7 @@ function M.set_highlights()
     -- Only the rails' colour, over the line's background.
     vim.api.nvim_set_hl(0, "ReviewThreadRail", { fg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).fg })
     vim.api.nvim_set_hl(0, "ReviewThreadResolvedRail", { fg = comment.fg })
+    vim.api.nvim_set_hl(0, "ReviewThreadEditable", { link = "ReviewThreadRail", default = true })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

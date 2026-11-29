@@ -22,6 +22,8 @@ M.open_counts = {}
 M.shown = true
 -- Drafts of replies by thread id, kept when the reply closes unsent.
 M.drafts = {}
+-- Drafts of edits by comment index, by thread id, kept when the edit closes unsaved.
+M.edit_drafts = {}
 -- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
 -- first row and rows in the mark, and its reply prompt's and comments' texts: their rows in the mark, column and
 -- width.
@@ -172,6 +174,9 @@ local function mark(bufnr)
                 rail = options.rail,
                 reply_prompt = options.reply_prompt,
                 draft = M.drafts[thread.id],
+                edit_drafts = M.edit_drafts[thread.id],
+                author = integration.author,
+                editable_mark = options.editable_mark,
                 replying = ours and not replying.comment,
                 editing = ours and replying.comment and { index = replying.comment, body = replying.body } or nil,
             })
@@ -323,7 +328,7 @@ function M.stop()
         end
     end
     integration, M.threads, M.missing_reason, M.open_counts, rails_by_mark, texts_at = nil, {}, nil, {}, {}, {}
-    M.drafts = {}
+    M.drafts, M.edit_drafts = {}, {}
     drawn_widths = {}
 end
 
@@ -435,13 +440,14 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     -- As last loaded, like after an edit was saved.
     thread = (rail_of(bufnr, line, thread) or {}).thread or thread
     local original = comment and thread.comments[comment].body
-    replying = { bufnr = bufnr, thread = thread, parent = winid, line = line, comment = comment, body = original }
+    local edit_drafts = M.edit_drafts[thread.id] or {}
+    replying = { bufnr = bufnr, thread = thread, parent = winid, line = line, comment = comment, body = comment and (edit_drafts[comment] or original) }
     mark(bufnr)
     local text = text_of(rail_of(bufnr, line, thread), comment)
     local input = vim.api.nvim_create_buf(false, true)
     vim.bo[input].bufhidden = "wipe"
     vim.bo[input].filetype = "markdown"
-    vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(original or M.drafts[thread.id] or "", "\n"))
+    vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(replying.body or M.drafts[thread.id] or "", "\n"))
     replying.winid = vim.api.nvim_open_win(input, true, vim.tbl_extend("force", reply_position(), {
         width = math.max(text.width, 1),
         height = math.max(vim.api.nvim_buf_line_count(input), 1),
@@ -456,8 +462,13 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     local function close()
         if replying == opened then
             -- Kept, as TextChangedI waits for typed keys to run out.
+            local text = table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n")
             if not comment then
-                M.drafts[thread.id] = table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n")
+                M.drafts[thread.id] = text
+            else
+                -- Not kept unchanged or emptied.
+                edit_drafts[comment] = text ~= original and vim.trim(text) ~= "" and text or nil
+                M.edit_drafts[thread.id] = edit_drafts
             end
             close_reply()
             M.redraw(bufnr)
@@ -491,9 +502,8 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         end),
     })
     vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
-    -- Esc leaves a reply from insert mode too, like a chat's box. An edit is changed in normal mode too, so Esc in
-    -- insert mode goes there.
-    vim.keymap.set(comment and "n" or { "i", "n" }, "<Esc>", function()
+    -- Esc leaves from insert mode too, like a chat's box.
+    vim.keymap.set({ "i", "n" }, "<Esc>", function()
         local cursor = draft_cursor()
         vim.cmd.stopinsert()
         close_and_return(cursor)
@@ -508,7 +518,8 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         local cursor = comment and draft_cursor() or nil
         vim.cmd.stopinsert()
         close_and_return(cursor)
-        if body == "" or body == original then
+        -- An emptied comment is deleted.
+        if (body == "" and not comment) or body == original then
             return
         end
         local posting = generation
@@ -519,12 +530,16 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
             if reason then
                 return warn(reason)
             end
-            if not comment then
+            if comment then
+                edit_drafts[comment] = nil
+            else
                 M.drafts[thread.id] = nil
             end
             M.load()
         end
-        if comment then
+        if comment and body == "" then
+            integration:delete(thread, comment, guarded(posted))
+        elseif comment then
             integration:edit(thread, comment, body, guarded(posted))
         else
             integration:reply(thread, body, guarded(posted))
@@ -532,7 +547,7 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     end, { buffer = input })
     if start then
         local row = math.min(start.row, vim.api.nvim_buf_line_count(input))
-        local col = vim.fn.virtcol2col(replying.winid, row, start.offset + 1)
+        local col = vim.fn.virtcol2col(replying.winid, row, math.min(start.offset, vim.v.maxcol - 1) + 1)
         vim.api.nvim_win_set_cursor(replying.winid, { row, math.max(col - 1, 0) })
         -- Before keys typed after it, like the motion of dw.
         vim.api.nvim_feedkeys(start.key, "ni", false)
@@ -634,34 +649,52 @@ local function step_out(down)
     go_to_line(left.parent, down and left.line + 1 or left.line)
 end
 
--- The index of the comment the view's cursor is on, and the cursor's row and display column in its text, when it
--- is by whoever posts the replies.
-local function own_comment_at_cursor()
+-- The editable text nearest the view's cursor, of our comments and the prompt: the comment's index, nil for the
+-- prompt, how far it is, and where in a comment the cursor goes by the key: where it is when on it, else at the
+-- start of text below it or the end of text above it.
+local function nearest_editable(key)
     local rail = rail_of(viewing.bufnr, viewing.line, viewing.thread)
-    local mark_row = rail.first_row + vim.fn.line(".") - 1
+    local mark_row, column = rail.first_row + vim.fn.line(".") - 1, vim.fn.virtcol(".") - 1
+    local opens_line = key == "o" or key == "O"
+    local nearest
+    local function consider(comment, text, last_row)
+        local distance = math.max(text.row - mark_row, mark_row - last_row, 0)
+        if nearest and distance >= nearest.distance then
+            return
+        end
+        local start
+        if distance == 0 then
+            start = { row = mark_row - text.row + 1, offset = math.max(column - text.col, 0), key = key }
+        elseif mark_row > last_row then
+            start = { row = last_row - text.row + 1, offset = math.huge, key = opens_line and key or "A" }
+        else
+            start = { row = 1, offset = 0, key = opens_line and key or "i" }
+        end
+        nearest = { comment = comment, distance = distance, start = comment and start }
+    end
     for i, text in ipairs(rail.texts) do
-        if mark_row >= text.header_row and mark_row < text.row + text.rows then
-            if viewing.thread.comments[i].author ~= integration.author then
-                return nil
-            end
-            return i, { row = math.max(mark_row - text.row + 1, 1), offset = math.max(vim.fn.virtcol(".") - 1 - text.col, 0) }
+        if viewing.thread.comments[i].author == integration.author then
+            consider(i, text, text.row + text.rows - 1)
         end
     end
+    consider(nil, rail.prompt, rail.first_row + rail.rows - 1)
+    return nearest
 end
 
--- Edits the comment the cursor is on when it is ours, from the cursor by the key, else replies, or with only_edit
--- does nothing.
+-- Writes in the editable text nearest the cursor by the key, editing our comment or replying. With only_edit, only
+-- on our comment's text.
 local function write_from_view(key, only_edit)
     local left = viewing
-    local comment, start = own_comment_at_cursor()
-    if only_edit and not comment then
+    local nearest = nearest_editable(key)
+    local comment, start = nearest.comment, nearest.start
+    if only_edit and not (comment and nearest.distance == 0) then
         return
     end
     close_view()
     vim.api.nvim_set_current_win(left.parent)
     open_reply(left.parent, left.bufnr, left.line, left.thread, function(cursor)
         open_view(left.parent, left.bufnr, left.line, left.thread, true, cursor)
-    end, comment, start and vim.tbl_extend("force", start, { key = key }))
+    end, comment, start)
 end
 
 -- Opens the view on the thread under the line of the window, the cursor on its first row or its prompt, or where
@@ -688,9 +721,9 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
     -- On the text, after the gutter, the rail and its space.
-    local rail_text = config.options.forge.rail
-    local rail_start = vim.api.nvim_buf_get_lines(view_buf, 0, 1, false)[1]:find(rail_text, 1, true) or 1
-    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, rail_start - 1 + #rail_text + 2 })
+    local first_text = rail.texts[1] or rail.prompt
+    local start_row = at_prompt and rows or 1
+    vim.api.nvim_win_set_cursor(winid, { start_row, math.max(vim.fn.virtcol2col(winid, start_row, first_text.col + 1) - 1, 0) })
     local text = draft_cursor and text_of(rail, draft_cursor.comment)
     if text then
         local row = math.min(text.row - rail.first_row + draft_cursor.row, rows)

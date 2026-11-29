@@ -111,9 +111,9 @@ local function width_of(chunks)
     return width
 end
 
--- A rail row's text without the rail.
+-- A rail row's text without the rail and the editable mark.
 local function row_text(chunks)
-    return vim.trim(vim.fn.strcharpart(rail_row(chunks), 1))
+    return vim.trim(vim.fn.strcharpart(rail_row(chunks), 2))
 end
 
 -- What the rail under each line says, by line: its headers and lines, without the rail and the reply prompt.
@@ -861,10 +861,11 @@ end
 -- Editing
 
 -- Steps into a thread on line 3 with a reviewer's comment, then the tests' git user's, onto that comment's text.
-local function step_to_own_comment(body)
+local function step_to_own_comment(body, more_comments)
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local replied = thread(3, "Why?")
     table.insert(replied.comments, { author = "test", body = body or "Because" })
+    vim.list_extend(replied.comments, more_comments or {})
     local buf = review({ replied })
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
@@ -898,22 +899,17 @@ function T.i_on_your_comment_edits_it_over_its_text()
     assert(shown[#shown] == "Because more", vim.inspect(shown))
 end
 
--- Esc in insert mode stays in the edit, in normal mode, then leaves it.
-function T.esc_cancels_the_edit_back_on_the_comment()
+function T.esc_leaves_the_edit_back_on_the_comment_keeping_its_draft()
     local buf, main = step_to_own_comment()
     local view = vim.api.nvim_get_current_win()
     h.input("A")
     h.input(" more<Esc>")
-    local editor, editor_mode = vim.api.nvim_get_current_win(), vim.api.nvim_get_mode().mode
-    local edited = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-    h.input("<Esc>")
     local back, row, rows, comments = vim.api.nvim_get_current_win() ~= main, vim.fn.line("."), rows_under(buf, 3), stored_comments()
     local mode = vim.api.nvim_get_mode().mode
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(editor ~= view and editor_mode == "n" and vim.deep_equal(edited, { "Because more" }), vim.inspect({ editor_mode, edited }))
     assert(back and mode == "n" and row == 5, vim.inspect({ back, mode, row, view }))
-    assert(rows[5] == "Because" and comments[2].body == "Because", vim.inspect({ rows, comments }))
+    assert(rows[5] == "Because more" and comments[2].body == "Because", vim.inspect({ rows, comments }))
 end
 
 -- The thread view keeps the threads as they load again.
@@ -953,15 +949,89 @@ function T.changes_on_your_comment_edit_it()
     assert(comments[2].body == "of", vim.inspect(comments))
 end
 
-function T.i_on_someone_elses_comment_replies()
-    local _, main = step_to_own_comment()
-    h.input("4k")
+-- The chunk after the rail of each row under the line.
+local function marks_after_rail(buf, line)
+    return vim.tbl_map(function(chunks)
+        for i, chunk in ipairs(chunks) do
+            if chunk[1] == config.options.forge.rail then
+                return chunks[i + 1]
+            end
+        end
+    end, h.marks(buf, "review_threads", line, line)[1][4].virt_lines)
+end
+
+-- Rows: the reviewer's, then ours from 4, then the prompt's on 7.
+function T.your_comments_text_and_the_prompt_are_marked_editable_next_to_the_rail()
+    local buf, main = step_to_own_comment()
+    local after = marks_after_rail(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local mark = config.options.forge.editable_mark
+    for row, chunk in ipairs(after) do
+        local editable = row == 5 or row == 7
+        assert(chunk[1] == (editable and mark or "  "), vim.inspect({ row, after }))
+    end
+    assert(vim.deep_equal(after[5][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(after[5]))
+    local editable_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadEditable", link = false })
+    local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadRail", link = false })
+    assert(editable_hl.fg == rail_hl.fg and editable_hl.bg == nil, vim.inspect(editable_hl))
+end
+
+-- Rows: the reviewer's, ours on 5, another of the reviewer's on 8, the prompt on 10.
+function T.saving_an_emptied_comment_deletes_it()
+    local buf, main = step_to_own_comment()
+    h.input("dd")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return #stored_comments() == 1
+    end)
+    vim.wait(1000, function()
+        return not vim.tbl_contains(marked(buf)[3] or {}, "test")
+    end)
+    local comments, shown = stored_comments(), marked(buf)[3]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(#comments == 1 and comments[1].author == "reviewer", vim.inspect(comments))
+    assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
+end
+
+function T.i_goes_to_the_nearest_editable_text()
+    local _, main = step_to_own_comment(nil, { { author = "reviewer", body = "No" } })
+    h.input("3k")
     h.input("i")
-    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    local from_above = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.input("<Esc>")
+    h.input("3j")
+    h.input("i")
+    local from_below = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(vim.deep_equal(editing, { "" }), vim.inspect(editing))
+    assert(vim.deep_equal(from_above, { "Because" }), vim.inspect(from_above))
+    assert(vim.deep_equal(from_below, { "" }), vim.inspect(from_below))
+end
+
+function T.drafts_are_grey_like_the_reply_placeholder()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<Esc>")
+    h.input("2j")
+    h.input("A")
+    h.input("Half<Esc>")
+    local chunks = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    -- Before the rest of the row.
+    local function text_group(row)
+        return chunks[row][#chunks[row] - 1][2]
+    end
+    local edit_group, reply_group = text_group(5), text_group(7)
+    h.input("2k")
+    h.input("A")
+    local reopened = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(edit_group == "ReviewThreadResolved" and reply_group == "ReviewThreadResolved", vim.inspect({ edit_group, reply_group }))
+    assert(vim.deep_equal(reopened, { "Because more" }), vim.inspect(reopened))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

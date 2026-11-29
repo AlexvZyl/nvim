@@ -42,14 +42,15 @@ end
 -- The thread as virtual lines from the window's first column, each its chunks: the gutter's chunks, then a rail with
 -- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
 -- highlight. Layout has gutter, line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail,
--- reply_prompt, draft and replying, which makes the thread as wide as it gets. Also returns the prompt's row, column
--- and text width.
+-- reply_prompt, draft, replying and editing, the index and body of the comment being edited, both making the thread
+-- as wide as it gets. Also returns the prompt's row, column and text width, and each comment's, for its text.
 function M.rail(thread, layout)
     local groups = thread.resolved
             and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThreadText" }
-    -- The rail's cell has the line's background, as the rail is at its edge, then a space in the threads'.
-    local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { " ", groups.rail } }
+    -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
+    local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { "  ", groups.rail } }
+    local text_col = vim.fn.strdisplaywidth(layout.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
@@ -58,12 +59,14 @@ function M.rail(thread, layout)
     local function columns(width)
         return width < 1 and math.floor(text_width * width) or width
     end
-    -- The rail and a space before the text, and a space after it.
-    local room = text_width - 3
+    -- The rail and its spaces before the text, and a space after it.
+    local room = text_width - text_col - 1
     local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
     local tags = vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {})
     -- Each comment as its header, then its lines.
-    local comments, widest = {}, math.min(columns(layout.replying and max_inner or layout.min_width), max_inner)
+    local editing = layout.editing or {}
+    local full = layout.replying or layout.editing ~= nil
+    local comments, widest = {}, math.min(columns(full and max_inner or layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
         -- The icon and name bold in the name's colour, then the labels.
         local header = { { comment.author, groups.header } }
@@ -77,7 +80,8 @@ function M.rail(thread, layout)
         for _, part in ipairs(header) do
             header_width = header_width + vim.fn.strdisplaywidth(part[1])
         end
-        comments[i] = { header = header, header_width = header_width, lines = wrap(comment.body, max_inner) }
+        local body = editing.index == i and editing.body or comment.body
+        comments[i] = { header = header, header_width = header_width, lines = wrap(body, max_inner) }
         widest = math.max(widest, header_width)
         for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
@@ -99,10 +103,13 @@ function M.rail(thread, layout)
         table.insert(row, { string.rep(" ", math.max(inner - comment.header_width, 0) + 1), groups.text })
         table.insert(rows, row)
     end
+    -- Where each comment's text is.
+    local texts = {}
     for i, comment in ipairs(comments) do
         if i > 1 then
             add("", groups.text)
         end
+        texts[i] = { header_row = #rows + 1, row = #rows + 2, rows = #comment.lines, col = gutter_width + text_col, width = inner }
         add_header(comment)
         for _, line in ipairs(comment.lines) do
             add(line, groups.text)
@@ -126,9 +133,9 @@ function M.rail(thread, layout)
     end, rows), {
         row = prompt_row,
         -- After the rail, the prompt and their spaces.
-        col = gutter_width + vim.fn.strdisplaywidth(layout.rail .. " " .. layout.reply_prompt .. " "),
+        col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
         width = inner - 2,
-    }
+    }, texts
 end
 
 -- Float

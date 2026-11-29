@@ -32,6 +32,8 @@ local changed_app = h.edit(app, {
 
 -- The base on dev, the pull request's branch from it, then an uncommitted line at the top.
 local dir = h.repo({ "# Sandbox", "", "A repo to try threads in." }, { "# Sandbox", "", "A repo to try review threads in." })
+-- Replies are by git's user, so the comments by "you" are yours to edit.
+h.git("config", "user.name", "you")
 h.write("lua/app.lua", app)
 h.git("checkout", "-q", "dev")
 h.git("add", ".")
@@ -72,4 +74,4 @@ require("review").setup({ base = "dev", forge = { enabled = true } })
 vim.keymap.set("n", "<leader>t", require("review").toggle_threads)
 vim.cmd.edit("lua/app.lua")
 require("review").start()
-print("Sandbox in " .. dir .. ". :ReviewThread on a marked line, :ReviewThreads for all, <leader>t toggles. j steps into a thread, i replies.")
+print("Sandbox in " .. dir .. ". :ReviewThread on a marked line, :ReviewThreads for all, <leader>t toggles. j steps into a thread, i replies or edits your comment.")

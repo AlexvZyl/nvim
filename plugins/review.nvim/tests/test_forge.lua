@@ -161,7 +161,8 @@ function T.threads_show_under_their_line()
     finish()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
-    assert(vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
+    -- Two cells after the rail.
+    assert(vim.startswith(rail_row(chunks), config.options.forge.rail .. "  " .. icon), vim.inspect(chunks))
 end
 
 -- On the statuscolumn's third last cell, with the cells before it and the rail's own in the diff background on a
@@ -326,8 +327,8 @@ function T.short_threads_are_as_wide_as_the_min_width_in_columns_or_a_ratio()
     local text_width = vim.api.nvim_win_get_width(0)
     config.options.forge.min_width = min_width
     finish()
-    assert(in_columns[1] == 33 and in_columns[#in_columns] == 33, vim.inspect(in_columns))
-    assert(as_ratio[1] == math.floor(text_width / 2) + 3, vim.inspect({ as_ratio, text_width }))
+    assert(in_columns[1] == 34 and in_columns[#in_columns] == 34, vim.inspect(in_columns))
+    assert(as_ratio[1] == math.floor(text_width / 2) + 4, vim.inspect({ as_ratio, text_width }))
 end
 
 function T.jumping_goes_to_the_next_and_previous_threads()
@@ -354,7 +355,7 @@ function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()
     assert(shown[3][2] == "indented code", vim.inspect(shown))
     assert(#shown[3] > 3, vim.inspect(shown))
     for _, width in ipairs(widths) do
-        assert(width == widths[1] and width <= config.options.forge.max_width + 3 and width > 60, vim.inspect(widths))
+        assert(width == widths[1] and width <= config.options.forge.max_width + 4 and width > 60, vim.inspect(widths))
     end
 end
 
@@ -551,7 +552,7 @@ function T.the_reply_opens_over_the_prompt()
     vim.cmd.redraw()
     local float_top, prompt_top = vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + prompt_row
     -- After the rail, the prompt and their spaces, from the window's first column.
-    local float_left, prompt_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 4
+    local float_left, prompt_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 5
     vim.api.nvim_set_current_win(main)
     finish()
     assert(float.relative ~= "", vim.inspect(float))
@@ -855,6 +856,70 @@ function T.threads_on_one_line_are_stepped_through_in_order()
     assert(first == "First" and first_offset == 1, vim.inspect({ first, first_offset }))
     assert(second == "Second" and second_offset == 1 + first_rows, vim.inspect({ second, second_offset, first_rows }))
     assert(out and line == 4, vim.inspect({ out, line }))
+end
+
+-- Editing
+
+-- Steps into a thread on line 3 with a reviewer's comment, then the tests' git user's, onto that comment's text.
+local function step_to_own_comment()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local replied = thread(3, "Why?")
+    table.insert(replied.comments, { author = "test", body = "Because" })
+    local buf = review({ replied })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("4j")
+    return buf, main
+end
+
+function T.i_on_your_comment_edits_it_over_its_text()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.redraw()
+    local float_top, text_top = vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + 5
+    local float_left, text_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 3
+    h.input(" more<CR>")
+    vim.wait(1000, function()
+        return stored_comments()[2].body ~= "Because"
+    end)
+    vim.wait(1000, function()
+        return vim.tbl_contains(marked(buf)[3] or {}, "Because more")
+    end)
+    local comments, shown, row = stored_comments(), marked(buf)[3], vim.fn.line(".")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(editing, { "Because" }), vim.inspect(editing))
+    assert(row == 5, row)
+    assert(float_top == text_top and float_left == text_left, vim.inspect({ float_top, text_top, float_left, text_left }))
+    assert(#comments == 2 and comments[2].body == "Because more", vim.inspect(comments))
+    assert(shown[#shown] == "Because more", vim.inspect(shown))
+end
+
+function T.esc_cancels_the_edit_back_on_the_comment()
+    local buf, main = step_to_own_comment()
+    local view = vim.api.nvim_get_current_win()
+    h.input("A")
+    h.input(" more<Esc>")
+    local back, row, rows, comments = vim.api.nvim_get_current_win() ~= main, vim.fn.line("."), rows_under(buf, 3), stored_comments()
+    local mode = vim.api.nvim_get_mode().mode
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(back and mode == "n" and row == 5, vim.inspect({ back, mode, row, view }))
+    assert(rows[5] == "Because" and comments[2].body == "Because", vim.inspect({ rows, comments }))
+end
+
+function T.i_on_someone_elses_comment_replies()
+    local _, main = step_to_own_comment()
+    h.input("4k")
+    h.input("i")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(editing, { "" }), vim.inspect(editing))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

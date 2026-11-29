@@ -45,7 +45,7 @@ require("review").setup({
 | `:ReviewReset` | `require("review").reset()` | Forgets which files were reviewed. |
 | `:ReviewThread` | `require("review").thread()` | Shows the thread on the cursor line. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
-| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread on the cursor line, Enter in normal mode posts it, q keeps the draft. |
+| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread on the cursor line, Enter posts it, Esc or q keeps the draft. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Jumps to a thread. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |

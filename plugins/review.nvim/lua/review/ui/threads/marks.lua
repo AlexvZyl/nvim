@@ -85,7 +85,8 @@ local function threads_by_line(bufnr)
     local repo_path = locate.repo_path_of(bufnr)
     local by_line, lines, text, diffs = {}, {}, nil, {}
     for _, thread in ipairs(state.threads) do
-        if thread.path == repo_path then
+        local shown = config.options.forge.show_resolved or not thread.resolved
+        if shown and thread.path == repo_path then
             text = text or locate.buffer_text(bufnr)
             local line, outdated = locate.line_in(thread, text, diffs)
             if line then

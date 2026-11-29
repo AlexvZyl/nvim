@@ -76,6 +76,8 @@ local function review(threads, mock_delay)
     store({ { id = 1, branch = "branch", threads = threads } })
     config.options.forge.enabled = true
     config.options.forge.mock_delay = mock_delay or 0
+    -- Shown, as most tests have one.
+    config.options.forge.show_resolved = true
     local main, _, panel_buf = h.review("file.txt")
     wait_for_threads()
     return vim.api.nvim_win_get_buf(main), panel_buf
@@ -84,6 +86,7 @@ end
 local function finish()
     require("review").stop()
     config.options.forge.enabled = false
+    config.options.forge.show_resolved = false
 end
 
 -- In the threads' highlights, the rail's over the line's background too.
@@ -319,6 +322,19 @@ function T.listing_reads_a_file_not_loaded_from_disk_not_a_buffer_its_name_match
     vim.cmd.cclose()
     finish()
     assert(vim.deep_equal(listed, { { 3, "reviewer: In e" } }), vim.inspect(listed))
+end
+
+function T.resolved_threads_are_hidden_unless_shown()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Open"), thread(5, "Done", { id = 5, resolved = true }) })
+    local shown = vim.tbl_keys(marked(buf))
+    config.options.forge.show_resolved = false
+    require("review.forge").redraw(buf)
+    local hidden = vim.tbl_keys(marked(buf))
+    finish()
+    table.sort(shown)
+    assert(vim.deep_equal(shown, { 3, 5 }), vim.inspect(shown))
+    assert(vim.deep_equal(hidden, { 3 }), vim.inspect(hidden))
 end
 
 function T.toggling_hides_the_threads_and_shows_them_again()

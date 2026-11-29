@@ -21,6 +21,8 @@ local defaults = {
         mock_file = nil,
         -- Seconds between loading the threads again, for comments others post. 0 to only load on refresh.
         refresh_interval = 60,
+        -- Whether resolved threads show under their lines. The picker and quickfix list them either way.
+        show_resolved = false,
         -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
         mock_delay = 800,
         -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.

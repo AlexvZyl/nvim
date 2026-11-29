@@ -53,6 +53,15 @@ function T.toggles_are_highlighted_by_whether_they_are_enabled()
     assert(toggles == "%#StatuslineOn#on%*%#StatuslineOff#off%*", toggles)
 end
 
+function T.separators_show_between_toggles()
+    local options = require("statusline.config").options
+    local toggles = options.toggles
+    options.toggles = { toggles[1], { separator = "|" }, toggles[2] }
+    local drawn = parts.toggles()
+    options.toggles = toggles
+    assert(drawn == "%#StatuslineOn#on%*%#StatuslineSeparator#|%*%#StatuslineOff#off%*", drawn)
+end
+
 function T.diagnostics_are_counted_by_severity()
     local ns = vim.api.nvim_create_namespace("statusline_test")
     local severity = vim.diagnostic.severity

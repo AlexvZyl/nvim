@@ -88,7 +88,11 @@ end
 function M.toggles()
     local parts = {}
     for i, toggle in ipairs(config.options.toggles) do
-        parts[i] = highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
+        if toggle.separator then
+            parts[i] = highlight("StatuslineSeparator", toggle.separator)
+        else
+            parts[i] = highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
+        end
     end
     return table.concat(parts)
 end

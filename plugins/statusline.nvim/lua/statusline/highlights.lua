@@ -12,6 +12,7 @@ local groups = {
     StatuslineModeUnknown = "ErrorMsg",
     StatuslineOn = "DiagnosticOk",
     StatuslineOff = "Comment",
+    StatuslineSeparator = "WinSeparator",
     StatuslineDiagError = "DiagnosticError",
     StatuslineDiagWarn = "DiagnosticWarn",
     StatuslineDiagInfo = "DiagnosticInfo",

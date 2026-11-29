@@ -6,6 +6,7 @@ require("statusline").setup({
             end,
             icon = " ",
         },
+        { separator = "│ " },
         {
             enabled = function()
                 return package.loaded.lang ~= nil and require("lang").virtual_diagnostics_enabled
@@ -30,6 +31,7 @@ require("statusline").setup({
             end,
             icon = " ",
         },
+        { separator = "│ " },
         {
             enabled = function()
                 return package.loaded.review ~= nil and require("review").threads_shown()

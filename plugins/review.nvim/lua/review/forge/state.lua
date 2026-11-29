@@ -19,6 +19,11 @@ local M = {
     generation = 0,
 }
 
+-- Where the cursor is in the window, to tell how it moved next.
+function M.cursor_at(bufnr, line)
+    return { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+end
+
 function M.warn(message)
     vim.notify(message, vim.log.levels.WARN)
 end

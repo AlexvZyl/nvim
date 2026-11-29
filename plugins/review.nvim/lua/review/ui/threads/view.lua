@@ -23,7 +23,7 @@ local editable_namespace = vim.api.nvim_create_namespace("review_thread_editable
 local function go_to_line(winid, line)
     local bufnr = vim.api.nvim_win_get_buf(winid)
     line = math.max(math.min(line, vim.api.nvim_buf_line_count(bufnr)), 1)
-    state.cursors[winid] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    state.cursors[winid] = state.cursor_at(bufnr, line)
     vim.api.nvim_set_current_win(winid)
     vim.api.nvim_win_set_cursor(winid, { line, vim.api.nvim_win_get_cursor(winid)[2] })
 end
@@ -328,14 +328,14 @@ function View:scroll_key(key)
     end
 end
 
--- Moves the cursor by the key through its rows, stepping out past them.
-function View:move(key, down)
+-- Moves the cursor down or up through its rows, stepping out past them.
+function View:move(down)
     local past = down and vim.fn.line(".") + vim.v.count1 > vim.fn.line("$")
         or not down and vim.fn.line(".") - vim.v.count1 < 1
     if past then
         return self:step_out(down)
     end
-    vim.cmd("normal! " .. vim.v.count1 .. key)
+    vim.cmd("normal! " .. vim.v.count1 .. (down and "j" or "k"))
     self:keep_cursor_shown()
     self:refresh()
 end
@@ -353,11 +353,8 @@ function View:map()
             )
         end
     end
-    map({ "j", "<Down>" }, function()
-        self:move("j", true)
-    end)
-    map({ "k", "<Up>" }, function()
-        self:move("k", false)
+    map({ "j", "<Down>", "k", "<Up>" }, function(key)
+        self:move(key == "j" or key == "<Down>")
     end)
     -- Esc stays, like after leaving a reply with it.
     map({ "q" }, function()
@@ -375,11 +372,8 @@ function View:map()
             Reply.send(self.bufnr, self.thread, nearest.comment, vim.trim(draft))
         end
     end)
-    map({ "u" }, function()
-        self:undo_marked(false)
-    end)
-    map({ "<C-r>" }, function()
-        self:undo_marked(true)
+    map({ "u", "<C-r>" }, function(key)
+        self:undo_marked(key == "<C-r>")
     end)
     map(change_keys, function(key)
         self:write((vim.v.count > 0 and vim.v.count or "") .. key, true)
@@ -451,7 +445,7 @@ function View.open(parent, bufnr, line, thread, at_prompt, draft_cursor)
     vim.wo[self.winid].wrap = false
     -- The code's cursor on the thread's line, for its cursorline, unless scrolled off, as the code would scroll back
     -- to it.
-    state.cursors[parent] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    state.cursors[parent] = state.cursor_at(bufnr, line)
     if vim.fn.screenpos(parent, line, 1).row ~= 0 then
         vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
     end
@@ -492,7 +486,7 @@ function View.step_in()
     local winid, bufnr, line =
         vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
     local before = state.cursors[winid]
-    state.cursors[winid] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    state.cursors[winid] = state.cursor_at(bufnr, line)
     if
         not before
         or before.bufnr ~= bufnr
@@ -501,15 +495,13 @@ function View.step_in()
     then
         return
     end
-    if line == before.line + 1 then
-        local threads = marks.threads_on(bufnr, before.line)
-        if threads[1] then
-            View.open(winid, bufnr, before.line, threads[1], false)
-        end
-    elseif line == before.line - 1 then
-        local threads = marks.threads_on(bufnr, line)
-        if #threads > 0 then
-            View.open(winid, bufnr, line, threads[#threads], true)
+    -- Down into the first thread under the line before, or up into the last under this one, at its prompt.
+    local down = line == before.line + 1
+    if down or line == before.line - 1 then
+        local threads = marks.threads_on(bufnr, down and before.line or line)
+        local thread = down and threads[1] or threads[#threads]
+        if thread then
+            View.open(winid, bufnr, down and before.line or line, thread, not down)
         end
     end
 end

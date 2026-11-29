@@ -63,11 +63,7 @@ end
 -- Where the cursor starts, as CursorMoved only fires once it moves from where it last fired.
 local function remember_cursor(winid)
     local bufnr = vim.api.nvim_win_get_buf(winid)
-    state.cursors[winid] = {
-        bufnr = bufnr,
-        line = vim.api.nvim_win_get_cursor(winid)[1],
-        tick = vim.b[bufnr].changedtick,
-    }
+    state.cursors[winid] = state.cursor_at(bufnr, vim.api.nvim_win_get_cursor(winid)[1])
 end
 
 M.start = guarded(function()

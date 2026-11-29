@@ -23,6 +23,12 @@ function T.a_file_shows_its_icon_and_directory()
     assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
 end
 
+function T.a_percent_in_the_name_shows_as_is()
+    edit("dir/100%.lua")
+    local shown = vim.api.nvim_eval_statusline(vim.wo.winbar, { use_winbar = true }).str
+    assert(shown == "  <lua> dir/100%.lua", shown)
+end
+
 -- Opened with the options of the window it opened from, which for the winbar is cleared to see it is left alone.
 function T.floating_windows_are_left_alone()
     edit()

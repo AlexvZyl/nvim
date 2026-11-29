@@ -3,7 +3,7 @@ local config = require("winbar.config")
 
 local M = {}
 
-function M.get_winbar()
+local function text()
     local prefix = "  "
     local modified = not buffer.modifiable() and " " or vim.bo.modified and " ●" or ""
 
@@ -20,6 +20,11 @@ function M.get_winbar()
         icon = " "
     end
     return prefix .. icon .. " " .. buffer.parent() .. name .. modified
+end
+
+-- Escaped, as the winbar is a statusline format where % starts an item.
+function M.get_winbar()
+    return (text():gsub("%%", "%%%%"))
 end
 
 function M.set_winbar()

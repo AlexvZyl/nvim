@@ -23,7 +23,12 @@ local function collect(root)
 end
 
 function M.run(root)
-    local tests = collect(root)
+    -- A file that does not load would leave Neovim open, as nothing else exits.
+    local loaded, tests = pcall(collect, root)
+    if not loaded then
+        io.stdout:write("FAIL  " .. tostring(tests) .. "\n")
+        os.exit(1)
+    end
     local failed, passed = 0, 0
     local function run(i)
         local test = tests[i]

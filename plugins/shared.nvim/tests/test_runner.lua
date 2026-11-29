@@ -2,12 +2,13 @@ local T = {}
 
 local shared = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 
--- Runs a plugin with a test of the body in a new process, which the runner exits, with the environment.
-local function exit_code(body, env)
+-- Runs a plugin with a test of the body, or the source of a test file, in a new process, which the runner exits,
+-- with the environment.
+local function exit_code(body, env, source)
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/tests", "p")
     vim.fn.writefile(
-        { "return { test = function() " .. body .. " end }" },
+        { source or ("return { test = function() " .. body .. " end }") },
         root .. "/tests/test_it.lua"
     )
     local run = ("lua vim.opt.rtp:prepend(%q) require('shared.test').run(%q)"):format(shared, root)
@@ -22,6 +23,12 @@ end
 function T.the_exit_code_is_whether_the_tests_passed()
     local passed, failed = exit_code(""), exit_code("error('x')")
     assert(passed == 0 and failed == 1, vim.inspect({ passed, failed }))
+end
+
+-- Like a syntax error, failing the run rather than leaving it open.
+function T.a_test_file_that_does_not_load_fails_the_run()
+    local code = exit_code(nil, nil, "return {")
+    assert(code == 1, vim.inspect(code))
 end
 
 -- A test stuck waiting, like on a key, fails the run rather than hanging it.

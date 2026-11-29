@@ -86,65 +86,49 @@ function M.set_highlights()
         ReviewThreadAuthor = "Title",
     }
     require("shared.plugin").link(groups)
-    -- On the threads' background: dimmed when resolved, the text, and the authors.
-    local thread_bg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).bg
-    local comment = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
-    vim.api.nvim_set_hl(
-        0,
-        "ReviewThreadResolved",
-        { fg = comment.fg, bg = thread_bg, italic = comment.italic }
-    )
-    vim.api.nvim_set_hl(
-        0,
-        "ReviewThreadResolvedHeader",
-        { fg = comment.fg, bg = thread_bg, italic = comment.italic, bold = true }
-    )
-    local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
-    local author = vim.api.nvim_get_hl(0, { name = "ReviewThreadAuthor", link = false })
-    vim.api.nvim_set_hl(0, "ReviewThreadText", { fg = normal.fg, bg = thread_bg })
-    vim.api.nvim_set_hl(0, "ReviewThreadHeader", { fg = author.fg, bg = thread_bg, bold = true })
-    -- Only the rails' colour, over the line's background.
-    vim.api.nvim_set_hl(
-        0,
-        "ReviewThreadRail",
-        { fg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).fg }
-    )
-    vim.api.nvim_set_hl(0, "ReviewThreadResolvedRail", { fg = comment.fg })
-    -- Only the colour, over the thread's background.
-    vim.api.nvim_set_hl(
-        0,
-        "ReviewThreadEditable",
-        { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg }
-    )
-    vim.api.nvim_set_hl(
-        0,
-        "ReviewThreadSynced",
-        { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg, bg = thread_bg }
-    )
-    vim.api.nvim_set_hl(0, "ReviewThreadUnsynced", { fg = author.fg, bg = thread_bg })
-    vim.api.nvim_set_hl(0, "ReviewThreadDirty", { fg = author.fg, bg = thread_bg })
-    vim.api.nvim_set_hl(0, "ReviewThreadSending", { fg = author.fg, bg = thread_bg })
-    -- Background only, to put over syntax highlights.
-    for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
-        vim.api.nvim_set_hl(
-            0,
-            group .. "Background",
-            { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg }
-        )
+    local function hl(name)
+        return vim.api.nvim_get_hl(0, { name = name, link = false })
+    end
+    local thread, comment, author, added =
+        hl("ReviewThread"), hl("Comment"), hl("ReviewThreadAuthor"), hl("Added")
+    local derived = {
+        -- On the threads' background: dimmed when resolved, the text, and the authors.
+        ReviewThreadResolved = { fg = comment.fg, bg = thread.bg, italic = comment.italic },
+        ReviewThreadResolvedHeader = {
+            fg = comment.fg,
+            bg = thread.bg,
+            italic = comment.italic,
+            bold = true,
+        },
+        ReviewThreadText = { fg = hl("Normal").fg, bg = thread.bg },
+        ReviewThreadHeader = { fg = author.fg, bg = thread.bg, bold = true },
+        ReviewThreadSynced = { fg = added.fg, bg = thread.bg },
+        ReviewThreadUnsynced = { fg = author.fg, bg = thread.bg },
+        ReviewThreadDirty = { fg = author.fg, bg = thread.bg },
+        ReviewThreadSending = { fg = author.fg, bg = thread.bg },
+        -- Only the colour, over the line's or the thread's background.
+        ReviewThreadRail = { fg = thread.fg },
+        ReviewThreadResolvedRail = { fg = comment.fg },
+        ReviewThreadEditable = { fg = added.fg },
+        -- Background only, to put over syntax highlights.
+        ReviewDeleteBackground = { bg = hl("ReviewDelete").bg },
+        ReviewLocalDeleteBackground = { bg = hl("ReviewLocalDelete").bg },
+    }
+    for group, attributes in pairs(derived) do
+        vim.api.nvim_set_hl(0, group, attributes)
     end
     -- CursorLineNr on changed lines, with their background.
-    local cursor = vim.api.nvim_get_hl(0, { name = "CursorLineNr", link = false })
+    local cursor = hl("CursorLineNr")
     for _, group in ipairs({
         "ReviewAddNr",
         "ReviewLocalAddNr",
         "ReviewDeleteNr",
         "ReviewLocalDeleteNr",
     }) do
-        local bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg
         vim.api.nvim_set_hl(
             0,
             group:gsub("Nr$", "CursorNr"),
-            vim.tbl_extend("force", cursor, { bg = bg })
+            vim.tbl_extend("force", cursor, { bg = hl(group).bg })
         )
     end
 end

@@ -293,4 +293,88 @@ bench("panel redraw", 50, function()
 end)
 require("shared.bench").memory("memory at end")
 review.stop()
+
+-- Threads: 100 on a file of 3000 lines, a comment by us in each, the file changed by the branch and locally.
+local config = require("review.config")
+local thread_lines = h.lines(3000)
+h.repo(
+    thread_lines,
+    h.edit(thread_lines, { [10] = "changed", [20] = false }),
+    h.edit(thread_lines, { [100] = { "added", "lines" } })
+)
+h.git("config", "user.name", "you")
+local head = vim.trim(h.git("rev-parse", "HEAD"))
+local threads = {}
+for i = 1, 100 do
+    threads[i] = {
+        id = i,
+        path = "file.txt",
+        line = i * 30,
+        commit = head,
+        resolved = i % 5 == 0,
+        comments = {
+            { author = "reviewer", body = "Why this line?\nIt looks off." },
+            { author = "you", body = "Because." },
+        },
+    }
+end
+require("review.forge.integrations.mock").write(
+    vim.trim(h.git("rev-parse", "--absolute-git-dir")) .. "/review/mock-forge.json",
+    { requests = { { id = 1, branch = "branch", threads = threads } } }
+)
+config.options.forge.enabled, config.options.forge.mock_delay = true, 0
+config.options.forge.refresh_interval = 0
+local forge = require("review.forge")
+local thread_win = h.review("file.txt")
+vim.wait(1000, function()
+    return #forge.threads > 0
+end)
+local thread_buf = vim.api.nvim_win_get_buf(thread_win)
+vim.api.nvim_set_current_win(thread_win)
+vim.cmd("normal! 1500Gzz")
+local marks = require("review.ui.threads.marks")
+local View = require("review.ui.threads.view")
+bench("threads mark", 20, function()
+    marks.mark(thread_buf)
+end)
+bench("threads list", 10, function()
+    forge.list()
+    vim.cmd.cclose()
+end)
+-- Stepping into a thread, drawn, and out again.
+local thread_line = vim.fn.line(".")
+for line = thread_line, 3000 do
+    if marks.threads_on(thread_buf, line)[1] then
+        thread_line = line
+        break
+    end
+end
+vim.cmd("normal! " .. thread_line .. "Gzz")
+bench("threads step in", 20, function()
+    View.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], false)
+    vim.cmd("redraw")
+    require("review.forge.state").open_view:close()
+end)
+-- Scrolling the code from a thread, which follows it.
+View.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], false)
+local view = require("review.forge.state").open_view
+bench("threads scroll", 20, function()
+    view:scroll_key("<C-e>")
+    view:scroll_key("<C-y>")
+end)
+view:close()
+-- A key typed in a reply, which draws the thread again once its status changes or it grows.
+vim.api.nvim_set_current_win(thread_win)
+vim.cmd("normal! " .. thread_line .. "G")
+forge.reply()
+vim.cmd.stopinsert()
+local typed = 0
+bench("threads type", 20, function()
+    typed = typed + 1
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { string.rep("x", typed % 3) })
+    require("review.forge.state").open_reply:changed()
+end)
+require("review.forge.state").open_reply:close()
+review.stop()
+config.options.forge.enabled = false
 require("shared.bench").finish()

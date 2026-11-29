@@ -10,6 +10,8 @@
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the
   code they were on, and whether the panel counts them apart.
 - [ ] opencode and Claude as integrations, to talk to agents from threads.
+- [ ] Starting a review: how to tell which integration to use, like from the remote's host, and how to find the
+  branch's existing pull or merge request.
 - [ ] Threads, open from the editing UI work:
   - [ ] Starting a thread on a line without one.
   - [ ] Stepping into a thread under the last line, and stepping in when typing fast.

@@ -187,9 +187,13 @@ M.list = guarded(function()
     if #state.threads == 0 then
         return warn(state.missing_reason or "No threads")
     end
-    local items, diffs_by_path = {}, {}
+    -- Each file read and diffed once, for all its threads.
+    local items, texts, diffs_by_path = {}, {}, {}
     for _, thread in ipairs(state.threads) do
-        local text = locate.current_text(thread.path)
+        if texts[thread.path] == nil then
+            texts[thread.path] = locate.current_text(thread.path) or false
+        end
+        local text = texts[thread.path] or nil
         diffs_by_path[thread.path] = diffs_by_path[thread.path] or {}
         local line, outdated = nil, false
         if text then

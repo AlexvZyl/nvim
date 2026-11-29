@@ -12,7 +12,13 @@ require("review").setup({
     sign_priority = 6,
     view = "since_review", -- Or "all" for every change against the base.
     signs = { committed = "│", uncommitted = "╎" },
-    forge = { enabled = false, integration = "mock", thread_icon = "" }, -- Pull request threads, new.
+    -- Pull request threads, new and off by default.
+    forge = {
+        enabled = false,
+        integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
+        mock_file = nil, -- The mock's file, by default in the git dir.
+        thread_icon = "",
+    },
     keymaps = {
         open = "<CR>",
         mark_reviewed = "d",

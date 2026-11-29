@@ -43,8 +43,8 @@ end
 -- under its author, with the indent and the rest of the window in the line's highlight. Layout has gutter, indent,
 -- line_group, window_width, min_width, max_width, outdated, icon and rail.
 function M.rail(thread, layout)
-    local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolved", text = "ReviewThreadResolved" }
-        or { rail = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThread" }
+    local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
+        or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
@@ -60,9 +60,20 @@ function M.rail(thread, layout)
     -- Each comment as its header, then its lines.
     local comments, widest = {}, math.min(columns(layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
-        local header = i == 1 and table.concat(vim.list_extend({ layout.icon .. " " .. comment.author }, tags), " · ") or comment.author
-        comments[i] = { header = vim.fn.strcharpart(header, 0, max_inner), lines = wrap(comment.body, max_inner) }
-        widest = math.max(widest, vim.fn.strdisplaywidth(comments[i].header))
+        -- The icon like the rail, the name bold, then the labels.
+        local header = { { comment.author, groups.header } }
+        if i == 1 then
+            table.insert(header, 1, { layout.icon .. " ", groups.rail })
+            if #tags > 0 then
+                table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
+            end
+        end
+        local header_width = 0
+        for _, part in ipairs(header) do
+            header_width = header_width + vim.fn.strdisplaywidth(part[1])
+        end
+        comments[i] = { header = header, header_width = header_width, lines = wrap(comment.body, max_inner) }
+        widest = math.max(widest, header_width)
         for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
@@ -72,11 +83,17 @@ function M.rail(thread, layout)
     local function add(text, group)
         table.insert(rows, { { layout.rail .. " ", groups.rail }, { pad(text, inner) .. " ", group } })
     end
+    -- Padded with the text's background, past headers wider than the rest.
+    local function add_header(comment)
+        local row = vim.list_extend({ { layout.rail .. " ", groups.rail } }, vim.deepcopy(comment.header))
+        table.insert(row, { string.rep(" ", math.max(inner - comment.header_width, 0) + 1), groups.text })
+        table.insert(rows, row)
+    end
     for i, comment in ipairs(comments) do
         if i > 1 then
             add("", groups.text)
         end
-        add(comment.header, groups.header)
+        add_header(comment)
         for _, line in ipairs(comment.lines) do
             add(line, groups.text)
         end

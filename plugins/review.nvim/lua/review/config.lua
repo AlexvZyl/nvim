@@ -68,13 +68,14 @@ function M.set_highlights()
         ReviewThreadAuthor = "Title",
     }
     require("shared.plugin").link(groups)
-    -- On the threads' background: dimmed when resolved, the rail, and the authors.
+    -- On the threads' background: dimmed when resolved, the text, and the authors.
     local thread_bg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).bg
     local comment = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
     vim.api.nvim_set_hl(0, "ReviewThreadResolved", { fg = comment.fg, bg = thread_bg, italic = comment.italic })
-    local border = vim.api.nvim_get_hl(0, { name = "FloatBorder", link = false })
+    vim.api.nvim_set_hl(0, "ReviewThreadResolvedHeader", { fg = comment.fg, bg = thread_bg, italic = comment.italic, bold = true })
+    local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
     local author = vim.api.nvim_get_hl(0, { name = "ReviewThreadAuthor", link = false })
-    vim.api.nvim_set_hl(0, "ReviewThreadRail", { fg = border.fg, bg = thread_bg })
+    vim.api.nvim_set_hl(0, "ReviewThreadText", { fg = normal.fg, bg = thread_bg })
     vim.api.nvim_set_hl(0, "ReviewThreadHeader", { fg = author.fg, bg = thread_bg, bold = true })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do

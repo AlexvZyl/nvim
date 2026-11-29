@@ -233,10 +233,16 @@ end
 function T.threads_have_the_virtual_lines_background_resolved_ones_too()
     vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
     config.set_highlights()
-    local open_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
+    vim.api.nvim_set_hl(0, "Normal", { fg = "#ffffff" })
+    config.set_highlights()
+    local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
+    local text_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadText", link = false })
     local resolved_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
-    vim.cmd("hi clear DiagnosticVirtualLinesInfo")
-    assert(open_hl.bg == 0x111111 and resolved_hl.bg == 0x111111, vim.inspect({ open_hl, resolved_hl }))
+    vim.cmd("hi clear DiagnosticVirtualLinesInfo | hi clear Normal")
+    config.set_highlights()
+    -- A blue rail, white text.
+    assert(rail_hl.fg == 0x0000ff and text_hl.fg == 0xffffff, vim.inspect({ rail_hl, text_hl }))
+    assert(rail_hl.bg == 0x111111 and text_hl.bg == 0x111111 and resolved_hl.bg == 0x111111, vim.inspect({ rail_hl, text_hl, resolved_hl }))
 end
 
 function T.every_comment_shows_under_its_author()
@@ -346,6 +352,23 @@ function T.threads_follow_the_gutter_when_it_widens()
     vim.o.number = false
     finish()
     assert(#gutter == textoff, #gutter .. " " .. textoff)
+end
+
+function T.author_names_are_bold_in_open_and_resolved_threads()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Open"), thread(5, "Done", { id = 5, resolved = true }) })
+    local function name_group(line)
+        for _, chunk in ipairs(h.marks(buf, "review_threads", line, line)[1][4].virt_lines[1]) do
+            if chunk[1] == "reviewer" then
+                return chunk[2]
+            end
+        end
+    end
+    local open_group, resolved_group = name_group(3), name_group(5)
+    finish()
+    for _, group in ipairs({ open_group, resolved_group }) do
+        assert(group and vim.api.nvim_get_hl(0, { name = group, link = false }).bold, vim.inspect({ open_group, resolved_group }))
+    end
 end
 
 function T.resolved_threads_are_dimmed()

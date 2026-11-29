@@ -709,6 +709,21 @@ function T.esc_leaves_the_reply_keeping_its_draft()
     assert(rows[#rows] == "> Half", vim.inspect(rows))
 end
 
+-- On the draft in the thread, a character left like Esc leaves insert mode.
+function T.leaving_the_reply_keeps_the_cursor_on_the_draft()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    h.input("Hello<Esc>")
+    local row, last_row = vim.fn.line("."), vim.fn.line("$")
+    local text = vim.api.nvim_get_current_line()
+    local under = vim.fn.strcharpart(text, vim.fn.charcol(".") - 1, 1)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(row == last_row and under == "o", vim.inspect({ row, last_row, under, text }))
+end
+
 -- Its line rather than the one below, for the cursorline.
 function T.the_code_cursor_stays_on_the_threads_line_while_in_it()
     local _, main = review_to_step()
@@ -777,6 +792,26 @@ function T.thread_floats_have_no_border_whatever_winborder_is()
     finish()
     vim.o.winborder = winborder
     assert(view_border == "none" and reply_border == "none", vim.inspect({ view_border, reply_border }))
+end
+
+-- Run in the code's window, which the thread follows, as the thread has no lines to scroll.
+function T.scrolling_in_a_thread_scrolls_the_code()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local buf = review({ thread(50, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    local view = vim.api.nvim_get_current_win()
+    h.input("zz")
+    vim.cmd.redraw()
+    local centered_top, still_in = vim.fn.line("w0", main), vim.api.nvim_get_current_win() == view
+    local view_top, thread_top = vim.fn.win_screenpos(view)[1], vim.fn.screenpos(main, 50, 1).row + 1
+    h.input("<C-d>")
+    local stepped_out, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    finish()
+    assert(still_in and centered_top < 50 and view_top == thread_top, vim.inspect({ still_in, centered_top, view_top, thread_top }))
+    assert(stepped_out and line > 50, vim.inspect({ stepped_out, line }))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

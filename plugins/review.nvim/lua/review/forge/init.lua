@@ -401,7 +401,8 @@ function place_reply()
 end
 
 -- Opens a float over the prompt of the thread under the line of the window, to write a reply in. Enter in normal
--- mode posts it, q or leaving keeps the draft. On q or Enter, then calls back.
+-- mode posts it, q or leaving keeps the draft. On q, Esc or Enter, then calls back, with where the cursor was on the
+-- draft on q or Esc.
 local function open_reply(winid, bufnr, line, thread, on_close)
     close_reply()
     replying = { bufnr = bufnr, thread = thread, parent = winid, line = line }
@@ -430,11 +431,16 @@ local function open_reply(winid, bufnr, line, thread, on_close)
             M.redraw(bufnr)
         end
     end
-    local function close_and_return()
+    local function close_and_return(cursor)
         close()
         if on_close then
-            on_close()
+            on_close(cursor)
         end
+    end
+    -- Its row and display column in the draft. Leaving insert mode then moves it a character left, where it lands.
+    local function draft_cursor()
+        local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+        return { row = row, offset = vim.fn.strdisplaywidth(vim.api.nvim_get_current_line():sub(1, col)) }
     end
     -- The prompt grows with the draft, then the float.
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
@@ -451,10 +457,13 @@ local function open_reply(winid, bufnr, line, thread, on_close)
     vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
     -- Esc leaves from insert mode too, like a chat's box.
     vim.keymap.set({ "i", "n" }, "<Esc>", function()
+        local cursor = draft_cursor()
         vim.cmd.stopinsert()
-        close_and_return()
+        close_and_return(cursor)
     end, { buffer = input })
-    vim.keymap.set("n", "q", close_and_return, { buffer = input })
+    vim.keymap.set("n", "q", function()
+        close_and_return(draft_cursor())
+    end, { buffer = input })
     -- Enter posts, Ctrl-j is a new line.
     vim.keymap.set({ "i", "n" }, "<CR>", function()
         local body = vim.trim(table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n"))
@@ -573,13 +582,14 @@ local function reply_from_view()
     local left = viewing
     close_view()
     vim.api.nvim_set_current_win(left.parent)
-    open_reply(left.parent, left.bufnr, left.line, left.thread, function()
-        open_view(left.parent, left.bufnr, left.line, left.thread, true)
+    open_reply(left.parent, left.bufnr, left.line, left.thread, function(cursor)
+        open_view(left.parent, left.bufnr, left.line, left.thread, true, cursor)
     end)
 end
 
--- Opens the view on the thread under the line of the window, the cursor on its first row or its prompt.
-function open_view(parent, bufnr, line, thread, at_prompt)
+-- Opens the view on the thread under the line of the window, the cursor on its first row or its prompt, or where
+-- the cursor was on the draft, as far as the draft shows the same.
+function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     close_view()
     local view_buf = vim.api.nvim_create_buf(false, true)
     vim.bo[view_buf].bufhidden = "wipe"
@@ -604,6 +614,12 @@ function open_view(parent, bufnr, line, thread, at_prompt)
     local rail = config.options.forge.rail
     local rail_start = vim.api.nvim_buf_get_lines(view_buf, 0, 1, false)[1]:find(rail, 1, true) or 1
     vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, rail_start - 1 + #rail + 1 })
+    local prompt = prompts_by_mark[bufnr][mark_id]
+    if draft_cursor and prompt then
+        local row = math.min(prompt.row + draft_cursor.row - 1, rows)
+        local col = vim.fn.virtcol2col(winid, row, prompt.col + draft_cursor.offset + 1)
+        vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
+    end
     local function map(keys, fn)
         for _, key in ipairs(keys) do
             vim.keymap.set("n", key, guarded(fn), { buffer = view_buf, nowait = true })
@@ -627,6 +643,30 @@ function open_view(parent, bufnr, line, thread, at_prompt)
         go_to_line(left.parent, left.line)
     end)
     map({ "i", "a", "I", "A", "o", "O", "<CR>" }, reply_from_view)
+    -- The thread has no lines to scroll, so these scroll the code, which it follows. Scrolled off screen, the cursor
+    -- goes to the code.
+    for _, key in ipairs({ "zz", "zt", "zb", "z<CR>", "z.", "z-", "<C-e>", "<C-y>" }) do
+        map({ key }, function()
+            local left, count = viewing, vim.v.count > 0 and vim.v.count or ""
+            vim.api.nvim_win_call(left.parent, function()
+                vim.cmd("normal! " .. count .. vim.keycode(key))
+            end)
+            refresh_view()
+            if viewing and vim.api.nvim_win_get_config(viewing.winid).hide then
+                close_view()
+                go_to_line(left.parent, vim.api.nvim_win_get_cursor(left.parent)[1])
+            end
+        end)
+    end
+    -- These move the cursor through the code, so they run there.
+    for _, key in ipairs({ "<C-d>", "<C-u>", "<C-f>", "<C-b>" }) do
+        map({ key }, function()
+            local left, count = viewing, vim.v.count > 0 and vim.v.count or ""
+            close_view()
+            go_to_line(left.parent, left.line)
+            vim.cmd("normal! " .. count .. vim.keycode(key))
+        end)
+    end
     -- Leaving it another way, like with the mouse, closes it.
     vim.api.nvim_create_autocmd("WinLeave", {
         buffer = view_buf,

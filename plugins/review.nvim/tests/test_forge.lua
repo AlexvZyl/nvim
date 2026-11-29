@@ -1130,6 +1130,28 @@ function T.drafts_are_grey_like_the_reply_placeholder()
     assert(vim.deep_equal(reopened, { "Because more" }), vim.inspect(reopened))
 end
 
+-- As soon as the reply or the edit changes, and synced again when undone.
+function T.a_thread_is_dirty_while_writing_a_change()
+    local buf, main = step_to_own_comment()
+    local options = config.options.forge
+    h.input("A")
+    local opened = status_chunk(buf, 3)[1]
+    h.input(" more")
+    local edited = status_chunk(buf, 3)[1]
+    h.input("<BS><BS><BS><BS><BS>")
+    local undone = status_chunk(buf, 3)[1]
+    h.input("<Esc>")
+    h.input("2j")
+    h.input("A")
+    h.input("Hi")
+    local replying = status_chunk(buf, 3)[1]
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(opened == options.synced_icon and undone == options.synced_icon, vim.inspect({ opened, undone }))
+    assert(edited == options.dirty_icon and replying == options.dirty_icon, vim.inspect({ edited, replying }))
+end
+
 function T.q_in_a_thread_goes_back_to_its_line()
     local _, main = review_to_step()
     h.input("3G")

@@ -26,11 +26,6 @@ M.drafts = {}
 M.edit_drafts = {}
 -- Replies, edits and deletes sent and not done, by thread id.
 local sending = {}
-
--- Whether the thread has a draft or something sending.
-local function dirty(thread)
-    return vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or (sending[thread.id] or 0) > 0
-end
 -- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
 -- first row and rows in the mark, and its reply prompt's and comments' texts: their rows in the mark, column and
 -- width.
@@ -55,6 +50,12 @@ local drawn_widths = {}
 local texts_at = {}
 -- Callbacks of a stopped forge are dropped.
 local generation = 0
+
+-- Whether the thread has a draft, an open edit that changed it, or something sending.
+local function dirty(thread)
+    local changing = replying ~= nil and replying.thread.id == thread.id and replying.comment ~= nil and replying.body ~= replying.original
+    return changing or vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or (sending[thread.id] or 0) > 0
+end
 
 local function text_at(commit, repo_path)
     local key = commit .. ":" .. repo_path
@@ -452,7 +453,8 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     thread = (rail_of(bufnr, line, thread) or {}).thread or thread
     local original = comment and thread.comments[comment].body
     local edit_drafts = M.edit_drafts[thread.id] or {}
-    replying = { bufnr = bufnr, thread = thread, parent = winid, line = line, comment = comment, body = comment and (edit_drafts[comment] or original) }
+    replying = { bufnr = bufnr, thread = thread, parent = winid, line = line, comment = comment, original = original }
+    replying.body = comment and (edit_drafts[comment] or original)
     mark(bufnr)
     local text = text_of(rail_of(bufnr, line, thread), comment)
     local input = vim.api.nvim_create_buf(false, true)
@@ -496,18 +498,25 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         local row, col = unpack(vim.api.nvim_win_get_cursor(0))
         return { comment = comment, row = row, offset = vim.fn.strdisplaywidth(vim.api.nvim_get_current_line():sub(1, col)) }
     end
-    -- The prompt grows with the draft, then the float.
+    -- The prompt grows with the draft, then the float. The thread says when it turns dirty or back.
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
         buffer = input,
         callback = guarded(function()
+            local was_dirty = dirty(thread)
             local lines = vim.api.nvim_buf_get_lines(input, 0, -1, false)
             if comment then
                 opened.body = table.concat(lines, "\n")
             else
                 M.drafts[thread.id] = table.concat(lines, "\n")
             end
-            if replying == opened and vim.api.nvim_win_get_height(opened.winid) ~= #lines then
+            if replying ~= opened then
+                return
+            end
+            local grew = vim.api.nvim_win_get_height(opened.winid) ~= #lines
+            if grew or dirty(thread) ~= was_dirty then
                 mark(bufnr)
+            end
+            if grew then
                 vim.api.nvim_win_set_config(opened.winid, { height = #lines })
             end
         end),

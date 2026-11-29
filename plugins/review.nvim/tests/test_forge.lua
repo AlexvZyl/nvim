@@ -568,6 +568,13 @@ function T.threads_end_in_a_reply_prompt_of_the_option()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
     local rows = rows_under(buf, 3)
+    local prompt_chunks = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[#rows]
+    local placeholder_group
+    for _, chunk in ipairs(prompt_chunks) do
+        if vim.startswith(chunk[1], "Reply") then
+            placeholder_group = chunk[2]
+        end
+    end
     config.options.forge.reply_prompt = "\u{eb70}"
     require("review.forge").redraw(buf)
     local option_rows = rows_under(buf, 3)
@@ -575,6 +582,7 @@ function T.threads_end_in_a_reply_prompt_of_the_option()
     finish()
     assert(rows[#rows] == "> Reply" and rows[#rows - 1] == "", vim.inspect(rows))
     assert(option_rows[#option_rows] == "\u{eb70} Reply", vim.inspect(option_rows))
+    assert(placeholder_group == "ReviewThreadResolved", vim.inspect(prompt_chunks))
 end
 
 function T.the_reply_opens_over_the_prompt()
@@ -1266,17 +1274,18 @@ function T.saving_an_emptied_comment_deletes_it()
     assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
 end
 
-function T.changing_someone_elses_comment_warns()
-    local _, main = step_to_own_comment()
+-- Quietly, as warnings for it get in the way.
+function T.changing_someone_elses_comment_does_nothing()
+    local buf, main = step_to_own_comment()
     h.input("4k")
     local messages = notified(function()
         h.input("dd")
     end)
-    local stayed = vim.api.nvim_get_current_win() ~= main and not vim.bo.modifiable
+    local stayed, rows = vim.api.nvim_get_current_win() ~= main and not vim.bo.modifiable, rows_under(buf, 3)
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(stayed, "left the thread")
-    assert(vim.deep_equal(messages, { { message = "Only your comments can be changed", level = vim.log.levels.WARN } }), vim.inspect(messages))
+    assert(stayed and rows[2] == "Why?", vim.inspect(rows))
+    assert(#messages == 0, vim.inspect(messages))
 end
 
 -- Undo
@@ -1366,7 +1375,8 @@ function T.i_goes_to_the_nearest_editable_text()
     assert(vim.deep_equal(from_below, { "" }), vim.inspect(from_below))
 end
 
-function T.drafts_are_grey_like_the_reply_placeholder()
+-- As their status says they are drafts. Only the Reply placeholder is grey.
+function T.drafts_are_in_the_text_colour()
     local buf, main = step_to_own_comment()
     h.input("A")
     h.input(" more<Esc>")
@@ -1388,7 +1398,7 @@ function T.drafts_are_grey_like_the_reply_placeholder()
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(edit_group == "ReviewThreadResolved" and reply_group == "ReviewThreadResolved", vim.inspect({ edit_group, reply_group }))
+    assert(edit_group == "ReviewThreadText" and reply_group == "ReviewThreadText", vim.inspect({ edit_group, reply_group }))
     assert(vim.deep_equal(reopened, { "Because more" }), vim.inspect(reopened))
 end
 
@@ -1412,6 +1422,22 @@ function T.a_comment_is_dirty_while_writing_a_change()
     finish()
     assert(opened == nil and undone == nil and comment_after == nil, vim.inspect({ opened, undone, comment_after }))
     assert(edited == dirty and replying == dirty, vim.inspect({ edited, replying }))
+end
+
+-- Also when the thread already has a draft, so is unsynced already.
+function T.a_comment_is_dirty_while_typing_with_another_draft_in_the_thread()
+    local buf, main = step_to_own_comment()
+    h.input("2j")
+    h.input("A")
+    h.input("Half<Esc>")
+    h.input("2k")
+    h.input("A")
+    h.input(" more")
+    local typing = (status_at(buf, 3, 4) or {})[1]
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(typing == config.options.forge.dirty_icon, vim.inspect(typing))
 end
 
 -- Saving an edit spins on the comment, not the reply.
@@ -1468,6 +1494,23 @@ function T.the_thread_view_spins_while_sending()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(in_view and first and later and first ~= later, vim.inspect({ in_view, first, later }))
+end
+
+-- In the last cell, but for the space after the text, but on the first row, left of the thread's.
+function T.comment_and_reply_statuses_are_right_aligned()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<Esc>")
+    h.input("2j")
+    h.input("A")
+    h.input("Half<Esc>")
+    local rows = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local dirty = { config.options.forge.dirty_icon, "ReviewThreadDirty" }
+    for _, row in ipairs({ rows[4], rows[7] }) do
+        assert(vim.deep_equal(row[#row - 2], dirty) and row[#row - 1][1] == " ", vim.inspect(row))
+    end
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

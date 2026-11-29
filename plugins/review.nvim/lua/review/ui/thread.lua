@@ -45,20 +45,22 @@ end
 -- reply_prompt, draft, replying and editing, the index and body of the comment being edited, both making the thread
 -- as wide as it gets, with editable_mark against the rail on what is written in, and edit_drafts by comment index.
 -- statuses has a status chunk by comment index and for the reply, shown at its top right, and synced, synced_icon and
--- unsynced_icon say at the thread's top right whether all of it is. Drafts are grey. Also returns the prompt's row,
+-- unsynced_icon say at the thread's top right whether all of it is. Also returns the prompt's row,
 -- column and text width, and each comment's, for its text.
 function M.rail(thread, layout)
     local groups = thread.resolved
             and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThreadText" }
-    local draft_group = "ReviewThreadResolved"
+    local placeholder_group = "ReviewThreadResolved"
     -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
     local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { "  ", groups.rail } }
     local written_rail = { rail[1], { layout.editable_mark, { groups.rail, "ReviewThreadEditable" } }, { " ", groups.rail } }
     local thread_status = layout.synced and { layout.synced_icon, "ReviewThreadSynced" } or { layout.unsynced_icon, "ReviewThreadUnsynced" }
     local statuses = layout.statuses or {}
-    -- At the right of headers and the prompt: a comment's status, a space, the thread's.
-    local status_cells = 3
+    -- At the right of headers and the prompt: a comment's status, and on the first row then a space and the thread's.
+    local function status_cells(i)
+        return i == 1 and 3 or 1
+    end
     local text_col = vim.fn.strdisplaywidth(layout.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
@@ -90,14 +92,14 @@ function M.rail(thread, layout)
             header_width = header_width + vim.fn.strdisplaywidth(part[1])
         end
         -- Room for the statuses, kept so the thread keeps its width, a space after the header.
-        local room_width = header_width + 1 + status_cells
+        local room_width = header_width + 1 + status_cells(i)
         local draft = editing.index ~= i and (layout.edit_drafts or {})[i]
         local body = editing.index == i and editing.body or draft or comment.body
         comments[i] = {
             header = header,
             header_width = header_width,
             lines = wrap(body, max_inner),
-            group = draft and draft_group or groups.text,
+            group = groups.text,
         }
         widest = math.max(widest, room_width)
         for _, line in ipairs(comments[i].lines) do
@@ -105,7 +107,7 @@ function M.rail(thread, layout)
         end
     end
     -- The prompt's text is after the prompt and a space, and before a space and the statuses.
-    local prompt_room = 2 + 1 + status_cells
+    local prompt_room = 2 + 1 + status_cells()
     local draft_lines = wrap(layout.draft or "", math.max(max_inner - prompt_room, 1))
     for _, line in ipairs(draft_lines) do
         widest = math.max(widest, vim.fn.strdisplaywidth(line) + prompt_room)
@@ -119,11 +121,12 @@ function M.rail(thread, layout)
         table.insert(rows, vim.list_extend(vim.deepcopy(written and written_rail or rail), { { pad(text, inner) .. " ", group } }))
     end
     local blank = { " ", groups.text }
-    -- Padded with the text's background, the comment's status and the first's the thread's at the right.
+    -- Padded with the text's background, the comment's status at the right, and the first's the thread's after it.
     local function add_header(comment, i)
         local row = vim.list_extend(vim.deepcopy(editing_rows(i) and written_rail or rail), vim.deepcopy(comment.header))
-        table.insert(row, { string.rep(" ", math.max(inner - comment.header_width - status_cells, 1)), groups.text })
-        vim.list_extend(row, { statuses[i] or blank, blank, i == 1 and thread_status or blank, blank })
+        table.insert(row, { string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)), groups.text })
+        vim.list_extend(row, i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank })
+        table.insert(row, blank)
         table.insert(rows, row)
     end
     -- Where each comment's text is.
@@ -142,8 +145,9 @@ function M.rail(thread, layout)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
         local row = vim.list_extend(vim.deepcopy(layout.replying and written_rail or rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
-        table.insert(row, { pad((layout.draft or "") == "" and "Reply" or line, inner - prompt_room) .. " ", draft_group })
-        vim.list_extend(row, { i == 1 and statuses.reply or blank, blank, blank, blank })
+        local empty = (layout.draft or "") == ""
+        table.insert(row, { pad(empty and "Reply" or line, inner - prompt_room) .. " ", empty and placeholder_group or groups.text })
+        vim.list_extend(row, { i == 1 and statuses.reply or blank, blank })
         table.insert(rows, row)
     end
     local right = math.max(room - inner, 0)

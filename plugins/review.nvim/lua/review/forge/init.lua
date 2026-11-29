@@ -661,7 +661,7 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
         buffer = input,
         callback = guarded(function()
-            local was_dirty = dirty(thread)
+            local was = { dirty(thread), statuses_of(thread) }
             local lines = vim.api.nvim_buf_get_lines(input, 0, -1, false)
             if comment then
                 opened.body = table.concat(lines, "\n")
@@ -672,7 +672,8 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
                 return
             end
             local grew = vim.api.nvim_win_get_height(opened.winid) ~= #lines
-            if grew or dirty(thread) ~= was_dirty then
+            -- Or a status changed, the thread's or the comments'.
+            if grew or not vim.deep_equal(was, { dirty(thread), statuses_of(thread) }) then
                 mark(bufnr)
             end
             if grew then
@@ -1007,12 +1008,8 @@ local function write_from_view(key, only_edit)
     local left = viewing
     local nearest = nearest_editable(key)
     local comment, start = nearest.comment, nearest.start
+    -- Quietly, as a warning would get in the way.
     if only_edit and not (comment and nearest.start.on_text) then
-        warn("Only your comments can be changed")
-        -- With the motion or character it takes, like Neovim on text it can't change.
-        if vim.tbl_contains({ "d", "c", "<", ">", "r" }, key:sub(-1)) then
-            pcall(vim.fn.getcharstr)
-        end
         return
     end
     close_view()

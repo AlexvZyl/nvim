@@ -58,7 +58,7 @@ function M.set_highlights()
         ReviewPanelAdded = "Added",
         ReviewPanelRemoved = "Removed",
         ReviewPanelDeleted = { strikethrough = true },
-        ReviewThread = "DiagnosticInfo",
+        ReviewThread = "Normal",
         ReviewThreadResolved = "Comment",
         ReviewThreadAuthor = "Title",
     }

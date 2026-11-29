@@ -24,7 +24,10 @@ end
 local function normal_cdf(z)
     local x = math.abs(z) / math.sqrt(2)
     local t = 1 / (1 + 0.3275911 * x)
-    local erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * math.exp(-x * x)
+    local erf = 1
+        - t
+            * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+            * math.exp(-x * x)
     return z >= 0 and (1 + erf) / 2 or (1 - erf) / 2
 end
 

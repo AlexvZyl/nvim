@@ -175,7 +175,13 @@ end
 -- Extmarks of a review namespace from the line, with their details.
 function M.marks(buf, namespace, first, last)
     local id = vim.api.nvim_create_namespace(namespace)
-    return vim.api.nvim_buf_get_extmarks(buf, id, { first - 1, 0 }, { last - 1, 0 }, { details = true })
+    return vim.api.nvim_buf_get_extmarks(
+        buf,
+        id,
+        { first - 1, 0 },
+        { last - 1, 0 },
+        { details = true }
+    )
 end
 
 -- The text of the virtual lines of a mark, without the number and sign columns, and the sign of each.
@@ -186,7 +192,14 @@ function M.virt_lines(mark)
         for i = 3, #chunks do
             table.insert(text, chunks[i][1])
         end
-        table.insert(lines, { text = vim.trim(table.concat(text)), sign = vim.trim(chunks[2][1]), group = chunks[2][2] })
+        table.insert(
+            lines,
+            {
+                text = vim.trim(table.concat(text)),
+                sign = vim.trim(chunks[2][1]),
+                group = chunks[2][2],
+            }
+        )
     end
     return lines
 end

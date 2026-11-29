@@ -51,7 +51,14 @@ bench("render no lsp", 5000, statusline.render)
 vim.bo.filetype = "lua"
 local clients = {
     { name = "lua_ls" },
-    { name = "efm", config = { settings = { languages = { lua = { { lintSource = "luacheck" }, { lintSource = "selene" } } } } } },
+    {
+        name = "efm",
+        config = {
+            settings = {
+                languages = { lua = { { lintSource = "luacheck" }, { lintSource = "selene" } } },
+            },
+        },
+    },
 }
 vim.lsp.get_clients = function(_)
     return clients
@@ -71,6 +78,7 @@ bench("render signs", 5000, statusline.render)
 vim.bo.filetype = "TelescopePrompt"
 bench("render prompt", 5000, statusline.render)
 vim.bo.filetype = "lua"
-require("statusline.config").options.toggles = vim.list_extend(vim.deepcopy(toggles), vim.deepcopy(toggles))
+require("statusline.config").options.toggles =
+    vim.list_extend(vim.deepcopy(toggles), vim.deepcopy(toggles))
 bench("render toggles", 5000, statusline.render)
 require("shared.bench").finish()

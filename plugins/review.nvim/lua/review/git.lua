@@ -8,7 +8,8 @@ local function spawn(args, parse)
         if result.code == 0 then
             return parse(result.stdout)
         end
-        local reason = (result.stderr or ""):match("^fatal: ([^\n]+)") or (result.stderr or ""):match("^[^\n]+")
+        local reason = (result.stderr or ""):match("^fatal: ([^\n]+)")
+            or (result.stderr or ""):match("^[^\n]+")
         return nil, reason and (reason:gsub("^%l", string.upper))
     end
 end
@@ -26,14 +27,23 @@ end
 
 -- HEAD, its branch, the cwd's repo path and the git dir. Nil outside a repo.
 function M.repo_info()
-    return spawn({ "rev-parse", "HEAD", "--abbrev-ref", "HEAD", "--show-prefix", "--absolute-git-dir" }, function(output)
-        return unpack(vim.split(output, "\n"))
-    end)
+    return spawn(
+        { "rev-parse", "HEAD", "--abbrev-ref", "HEAD", "--show-prefix", "--absolute-git-dir" },
+        function(output)
+            return unpack(vim.split(output, "\n"))
+        end
+    )
 end
 
 -- Branches, remote branches and tags.
 function M.refs()
-    local refs = M.run("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes", "refs/tags") or ""
+    local refs = M.run(
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/heads",
+        "refs/remotes",
+        "refs/tags"
+    ) or ""
     return vim.split(refs, "\n", { trimempty = true })
 end
 
@@ -50,7 +60,8 @@ local ObjectReader = {}
 ObjectReader.__index = ObjectReader
 
 function ObjectReader.new(cwd)
-    local self = setmetatable({ cwd = cwd, chunks = {}, received = 0, exited = false }, ObjectReader)
+    local self =
+        setmetatable({ cwd = cwd, chunks = {}, received = 0, exited = false }, ObjectReader)
     local ok, process = pcall(vim.system, { "git", "-C", cwd, "cat-file", "--batch" }, {
         stdin = true,
         stdout = function(_, data)
@@ -96,7 +107,9 @@ function ObjectReader:read(objects)
             end
             answered = answered + 1
             -- Without carriage returns, like the buffer.
-            contents[answered] = object_type == "blob" and (rest:sub(header_end + 1, answer_end - 1):gsub("\r\n", "\n")) or nil
+            contents[answered] = object_type == "blob"
+                    and (rest:sub(header_end + 1, answer_end - 1):gsub("\r\n", "\n"))
+                or nil
             position = answer_end + 1
         end
         rest = rest:sub(position)
@@ -177,7 +190,10 @@ local function numstat(output)
     local files = {}
     for added, removed, path in output:gmatch("(%S+)\t(%S+)\t([^%z]+)%z") do
         -- Binary files count as "-".
-        table.insert(files, { path = path, lines_added = tonumber(added), lines_removed = tonumber(removed) })
+        table.insert(
+            files,
+            { path = path, lines_added = tonumber(added), lines_removed = tonumber(removed) }
+        )
     end
     return files
 end
@@ -194,15 +210,26 @@ local function untracked_file(path)
     end
     local _, newlines = data:gsub("\n", "")
     local unterminated = data ~= "" and data:sub(-1) ~= "\n"
-    return { path = path, lines_added = newlines + (unterminated and 1 or 0), lines_removed = 0, untracked = true }
+    return {
+        path = path,
+        lines_added = newlines + (unterminated and 1 or 0),
+        lines_removed = 0,
+        untracked = true,
+    }
 end
 
 -- Changed since the merge base, committed or not, and untracked files that are not ignored, under the cwd.
 function M.changed_files(ref)
-    local wait_for_diff = spawn({ "diff", "--merge-base", ref, "--numstat", "--relative", "-z", "--no-renames" }, numstat)
-    local wait_for_untracked = spawn({ "ls-files", "--others", "--exclude-standard", "-z" }, function(output)
-        return vim.split(output, "\0", { trimempty = true })
-    end)
+    local wait_for_diff = spawn(
+        { "diff", "--merge-base", ref, "--numstat", "--relative", "-z", "--no-renames" },
+        numstat
+    )
+    local wait_for_untracked = spawn(
+        { "ls-files", "--others", "--exclude-standard", "-z" },
+        function(output)
+            return vim.split(output, "\0", { trimempty = true })
+        end
+    )
     return function()
         local files, reason = wait_for_diff()
         local untracked = wait_for_untracked()
@@ -221,13 +248,18 @@ function M.head_hashes(paths)
     local hashes
     -- Without paths, the whole tree.
     local wait_for_tree = #paths > 0
-        and spawn({ "ls-tree", "-r", "-z", "--full-name", "HEAD", "--", unpack(paths) }, function(tree)
-            return tree
-        end)
+        and spawn(
+            { "ls-tree", "-r", "-z", "--full-name", "HEAD", "--", unpack(paths) },
+            function(tree)
+                return tree
+            end
+        )
     return function()
         if not hashes then
             hashes = {}
-            for hash, repo_path in (wait_for_tree and wait_for_tree() or ""):gmatch("%S+ blob (%S+)\t([^%z]+)%z") do
+            for hash, repo_path in
+                (wait_for_tree and wait_for_tree() or ""):gmatch("%S+ blob (%S+)\t([^%z]+)%z")
+            do
                 hashes[repo_path] = hash
             end
         end

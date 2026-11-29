@@ -49,13 +49,34 @@ end
 -- column and text width, and each comment's, for its text.
 function M.rail(thread, layout)
     local groups = thread.resolved
-            and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
-        or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThreadText" }
+            and {
+                rail = "ReviewThreadResolved",
+                rail_fg = "ReviewThreadResolvedRail",
+                header = "ReviewThreadResolvedHeader",
+                text = "ReviewThreadResolved",
+            }
+        or {
+            rail = "ReviewThread",
+            rail_fg = "ReviewThreadRail",
+            header = "ReviewThreadHeader",
+            text = "ReviewThreadText",
+        }
     local placeholder_group = "ReviewThreadResolved"
     -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
-    local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { "  ", groups.rail } }
-    local written_rail = { rail[1], { layout.editable_mark, { groups.rail, "ReviewThreadEditable" } }, { " ", groups.rail } }
-    local thread_status = layout.synced and { layout.synced_icon, "ReviewThreadSynced" } or { layout.unsynced_icon, "ReviewThreadUnsynced" }
+    local rail = {
+        {
+            layout.rail,
+            { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg },
+        },
+        { "  ", groups.rail },
+    }
+    local written_rail = {
+        rail[1],
+        { layout.editable_mark, { groups.rail, "ReviewThreadEditable" } },
+        { " ", groups.rail },
+    }
+    local thread_status = layout.synced and { layout.synced_icon, "ReviewThreadSynced" }
+        or { layout.unsynced_icon, "ReviewThreadUnsynced" }
     local statuses = layout.statuses or {}
     -- At the right of headers and the prompt: a comment's status, and on the first row then a space and the thread's.
     local function status_cells(i)
@@ -73,16 +94,24 @@ function M.rail(thread, layout)
     -- The rail and its spaces before the text, and a space after it.
     local room = text_width - text_col - 1
     local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
-    local tags = vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {})
+    local tags = vim.list_extend(
+        layout.outdated and { "outdated" } or {},
+        thread.resolved and { "resolved" } or {}
+    )
     -- Each comment as its header, then its lines.
     local editing = layout.editing or {}
     local full = layout.replying or layout.editing ~= nil
-    local comments, widest = {}, math.min(columns(full and max_inner or layout.min_width), max_inner)
+    local comments, widest =
+        {}, math.min(columns(full and max_inner or layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
         -- The icon and name bold in the name's colour, then the labels.
         local header = { { comment.author, groups.header } }
         if i == 1 then
-            table.insert(header, 1, { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.header })
+            table.insert(
+                header,
+                1,
+                { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.header }
+            )
             if #tags > 0 then
                 table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
             end
@@ -118,14 +147,32 @@ function M.rail(thread, layout)
         return editing.index == i
     end
     local function add(text, group, written)
-        table.insert(rows, vim.list_extend(vim.deepcopy(written and written_rail or rail), { { pad(text, inner) .. " ", group } }))
+        table.insert(
+            rows,
+            vim.list_extend(
+                vim.deepcopy(written and written_rail or rail),
+                { { pad(text, inner) .. " ", group } }
+            )
+        )
     end
     local blank = { " ", groups.text }
     -- Padded with the text's background, the comment's status at the right, and the first's the thread's after it.
     local function add_header(comment, i)
-        local row = vim.list_extend(vim.deepcopy(editing_rows(i) and written_rail or rail), vim.deepcopy(comment.header))
-        table.insert(row, { string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)), groups.text })
-        vim.list_extend(row, i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank })
+        local row = vim.list_extend(
+            vim.deepcopy(editing_rows(i) and written_rail or rail),
+            vim.deepcopy(comment.header)
+        )
+        table.insert(
+            row,
+            {
+                string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)),
+                groups.text,
+            }
+        )
+        vim.list_extend(
+            row,
+            i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank }
+        )
         table.insert(row, blank)
         table.insert(rows, row)
     end
@@ -135,7 +182,13 @@ function M.rail(thread, layout)
         if i > 1 then
             add("", groups.text)
         end
-        texts[i] = { header_row = #rows + 1, row = #rows + 2, rows = #comment.lines, col = gutter_width + text_col, width = inner }
+        texts[i] = {
+            header_row = #rows + 1,
+            row = #rows + 2,
+            rows = #comment.lines,
+            col = gutter_width + text_col,
+            width = inner,
+        }
         add_header(comment, i)
         for _, line in ipairs(comment.lines) do
             add(line, comment.group, editing_rows(i))
@@ -144,9 +197,18 @@ function M.rail(thread, layout)
     add("", groups.text)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
-        local row = vim.list_extend(vim.deepcopy(layout.replying and written_rail or rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
+        local row = vim.list_extend(
+            vim.deepcopy(layout.replying and written_rail or rail),
+            { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } }
+        )
         local empty = (layout.draft or "") == ""
-        table.insert(row, { pad(empty and "Reply" or line, inner - prompt_room) .. " ", empty and placeholder_group or groups.text })
+        table.insert(
+            row,
+            {
+                pad(empty and "Reply" or line, inner - prompt_room) .. " ",
+                empty and placeholder_group or groups.text,
+            }
+        )
         vim.list_extend(row, { i == 1 and statuses.reply or blank, blank })
         table.insert(rows, row)
     end
@@ -154,14 +216,16 @@ function M.rail(thread, layout)
     return vim.tbl_map(function(row)
         table.insert(row, { string.rep(" ", right), layout.line_group })
         return vim.list_extend(vim.deepcopy(layout.gutter), row)
-    end, rows), {
-        row = prompt_row,
-        -- The blank row above it is part of it, like a comment's header.
-        header_row = prompt_row - 1,
-        -- After the rail, the prompt and their spaces.
-        col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
-        width = inner - prompt_room,
-    }, texts
+    end, rows),
+        {
+            row = prompt_row,
+            -- The blank row above it is part of it, like a comment's header.
+            header_row = prompt_row - 1,
+            -- After the rail, the prompt and their spaces.
+            col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
+            width = inner - prompt_room,
+        },
+        texts
 end
 
 -- Float
@@ -188,7 +252,13 @@ function M.show(thread)
     local lines, author_rows = thread_lines(thread)
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
     for _, row in ipairs(author_rows) do
-        vim.api.nvim_buf_set_extmark(bufnr, namespace, row, 0, { end_col = #lines[row + 1], hl_group = "ReviewThreadAuthor" })
+        vim.api.nvim_buf_set_extmark(
+            bufnr,
+            namespace,
+            row,
+            0,
+            { end_col = #lines[row + 1], hl_group = "ReviewThreadAuthor" }
+        )
     end
     vim.bo[bufnr].modifiable = false
     vim.bo[bufnr].bufhidden = "wipe"

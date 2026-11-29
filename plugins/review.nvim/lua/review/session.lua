@@ -31,7 +31,12 @@ function M.load_progress()
             return file.repo_path
         end, M.files)
     local reviewed = type(decoded.reviewed) == "table" and decoded.reviewed or {}
-    saved = { reviewed = reviewed, seen = {}, undo = valid_snapshots(decoded.undo), redo = valid_snapshots(decoded.redo) }
+    saved = {
+        reviewed = reviewed,
+        seen = {},
+        undo = valid_snapshots(decoded.undo),
+        redo = valid_snapshots(decoded.redo),
+    }
     for _, repo_path in ipairs(seen) do
         saved.seen[repo_path] = true
     end
@@ -40,7 +45,12 @@ end
 local function save_progress()
     local path = progress_file()
     -- An empty table encodes as a list, which loads the same.
-    local encoded = vim.json.encode({ reviewed = saved.reviewed, seen = vim.tbl_keys(saved.seen), undo = saved.undo, redo = saved.redo })
+    local encoded = vim.json.encode({
+        reviewed = saved.reviewed,
+        seen = vim.tbl_keys(saved.seen),
+        undo = saved.undo,
+        redo = saved.redo,
+    })
     vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
     vim.fn.writefile({ encoded }, path .. ".tmp")
     vim.uv.fs_rename(path .. ".tmp", path)
@@ -77,7 +87,8 @@ end
 local function snapshot(repo_paths, cursor_line)
     local changes = {}
     for _, repo_path in ipairs(repo_paths) do
-        changes[repo_path] = { reviewed = saved.reviewed[repo_path] or false, seen = saved.seen[repo_path] or false }
+        changes[repo_path] =
+            { reviewed = saved.reviewed[repo_path] or false, seen = saved.seen[repo_path] or false }
     end
     return { changes = changes, cursor = cursor_line }
 end
@@ -108,7 +119,10 @@ local function restore(from_stack, to_stack, cursor_line)
     local snapshot_restored, any_changed
     repeat
         snapshot_restored = table.remove(saved[from_stack])
-        table.insert(saved[to_stack], snapshot(vim.tbl_keys(snapshot_restored.changes), cursor_line))
+        table.insert(
+            saved[to_stack],
+            snapshot(vim.tbl_keys(snapshot_restored.changes), cursor_line)
+        )
         for repo_path, before in pairs(snapshot_restored.changes) do
             any_changed = any_changed
                 or (saved.reviewed[repo_path] or false) ~= before.reviewed
@@ -213,11 +227,16 @@ function M.count_lines_since_review(files)
                 handle:close()
             end
             local lines_added, lines_removed = 0, 0
-            for _, hunk in ipairs(vim.text.diff(reviewed_content, current_content, { result_type = "indices" })) do
+            for _, hunk in
+                ipairs(
+                    vim.text.diff(reviewed_content, current_content, { result_type = "indices" })
+                )
+            do
                 local _, old_count, _, new_count = unpack(hunk)
                 lines_removed, lines_added = lines_removed + old_count, lines_added + new_count
             end
-            file.since_review.lines_added, file.since_review.lines_removed = lines_added, lines_removed
+            file.since_review.lines_added, file.since_review.lines_removed =
+                lines_added, lines_removed
         end
     end
 end
@@ -248,7 +267,8 @@ clear()
 local function set_files(entries)
     M.files, M.by_repo_path, M.total_progress_weight = {}, {}, 0
     for i, entry in ipairs(entries) do
-        local file = ChangedFile.new(entry.path, entry.lines_added, entry.lines_removed, entry.untracked)
+        local file =
+            ChangedFile.new(entry.path, entry.lines_added, entry.lines_removed, entry.untracked)
         M.files[i], M.by_repo_path[file.repo_path] = file, file
         M.total_progress_weight = M.total_progress_weight + file.progress_weight
     end
@@ -266,12 +286,17 @@ end
 -- False when there is no merge base or the diff failed.
 function M.start(base_ref)
     -- All at once, as the diff takes the longest.
-    local wait_for_files, wait_for_merge_base, wait_for_repo = git.changed_files(base_ref), git.merge_base(base_ref), git.repo_info()
+    local wait_for_files, wait_for_merge_base, wait_for_repo =
+        git.changed_files(base_ref), git.merge_base(base_ref), git.repo_info()
     local merge_base, merge_base_error = wait_for_merge_base()
     local entries, diff_error = wait_for_files()
     if not merge_base then
         -- Git gives no reason for unrelated histories.
-        warn(merge_base_error and "Cannot review against " .. base_ref or "HEAD shares no history with " .. base_ref, merge_base_error)
+        warn(
+            merge_base_error and "Cannot review against " .. base_ref
+                or "HEAD shares no history with " .. base_ref,
+            merge_base_error
+        )
         return false
     elseif not entries then
         warn("git diff " .. base_ref .. " failed", diff_error)
@@ -296,7 +321,8 @@ end
 -- Reloads the files from git. False when the diff failed.
 function M.reload()
     -- All at once, as the diff takes the longest.
-    local wait_for_files, wait_for_merge_base, wait_for_repo = git.changed_files(M.base_ref), git.merge_base(M.base_ref), git.repo_info()
+    local wait_for_files, wait_for_merge_base, wait_for_repo =
+        git.changed_files(M.base_ref), git.merge_base(M.base_ref), git.repo_info()
     local entries, diff_error = wait_for_files()
     if not entries then
         warn("git diff " .. M.base_ref .. " failed", diff_error)

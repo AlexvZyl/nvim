@@ -72,6 +72,10 @@ vim.cmd.enew()
 vim.cmd.terminal()
 bench("get terminal", 5000, winbar.get_winbar)
 
-vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), true, { relative = "editor", row = 1, col = 1, width = 20, height = 5 })
+vim.api.nvim_open_win(
+    vim.api.nvim_create_buf(false, true),
+    true,
+    { relative = "editor", row = 1, col = 1, width = 20, height = 5 }
+)
 bench("set float", 5000, winbar.set_winbar)
 require("shared.bench").finish()

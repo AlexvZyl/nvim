@@ -19,8 +19,16 @@ local spare_namespaces = {}
 -- The changed line's number group, nil when not changed or cursorline does not show numbers.
 local function number_group(winid, bufnr, row)
     local cursorlineopt = vim.wo[winid].cursorlineopt
-    if vim.wo[winid].cursorline and (cursorlineopt:find("number") or cursorlineopt:find("both")) then
-        local sign = vim.api.nvim_buf_get_extmarks(bufnr, Buffer.namespace, { row, 0 }, { row, 0 }, { details = true, overlap = true })[1]
+    if
+        vim.wo[winid].cursorline and (cursorlineopt:find("number") or cursorlineopt:find("both"))
+    then
+        local sign = vim.api.nvim_buf_get_extmarks(
+            bufnr,
+            Buffer.namespace,
+            { row, 0 },
+            { row, 0 },
+            { details = true, overlap = true }
+        )[1]
         return sign and sign[4].number_hl_group
     end
 end
@@ -28,8 +36,15 @@ end
 local function mark_cursor(winid)
     local bufnr = vim.api.nvim_win_get_buf(winid)
     local row = vim.api.nvim_win_get_cursor(winid)[1] - 1
-    local group, tick, mark = number_group(winid, bufnr, row), vim.b[bufnr].changedtick, cursor_marks[winid]
-    if mark and mark.bufnr == bufnr and mark.row == row and mark.group == group and mark.tick == tick then
+    local group, tick, mark =
+        number_group(winid, bufnr, row), vim.b[bufnr].changedtick, cursor_marks[winid]
+    if
+        mark
+        and mark.bufnr == bufnr
+        and mark.row == row
+        and mark.group == group
+        and mark.tick == tick
+    then
         return
     end
     if mark and mark.id and vim.api.nvim_buf_is_valid(mark.bufnr) then
@@ -105,8 +120,13 @@ function M.attach(bufnr, files)
     local exists = head and head.text or base and base.text
     local binary = head and head:is_binary() or base and base:is_binary()
     -- Untracked files are all added, unless binary, which have no counts.
-    local changed_file = session.by_repo_path[session.cwd_prefix .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")]
-    local untracked = changed_file and changed_file.is_untracked and changed_file.lines_added_since_merge_base
+    local changed_file = session.by_repo_path[session.cwd_prefix .. vim.fn.fnamemodify(
+        vim.api.nvim_buf_get_name(bufnr),
+        ":."
+    )]
+    local untracked = changed_file
+        and changed_file.is_untracked
+        and changed_file.lines_added_since_merge_base
     if not (exists or untracked) or binary then
         return M.detach(bufnr)
     end
@@ -141,9 +161,14 @@ function M.review_changed(repo_paths)
         changed[repo_path] = true
     end
     for bufnr, buffer in Buffer.each() do
-        local repo_path = session.cwd_prefix .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")
+        local repo_path = session.cwd_prefix
+            .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")
         local reviewed_hash = session.reviewed_hash(repo_path)
-        if changed[repo_path] and reviewed_hash and reviewed_hash == session.head_hashes()[repo_path] then
+        if
+            changed[repo_path]
+            and reviewed_hash
+            and reviewed_hash == session.head_hashes()[repo_path]
+        then
             -- Reviewed as in HEAD, which is already read.
             M.attach(bufnr, { buffer.head, nil, buffer.head })
         elseif changed[repo_path] then
@@ -186,10 +211,18 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_delet
         for winid, bufnr in pairs(redrawn_winids) do
             local buffer = Buffer.get(bufnr)
             local gutter_width = vim.fn.getwininfo(winid)[1].textoff
-            if buffer and winid == buffer:display_window() and gutter_width ~= buffer.gutter_width then
+            if
+                buffer
+                and winid == buffer:display_window()
+                and gutter_width ~= buffer.gutter_width
+            then
                 vim.schedule(function()
                     buffer = Buffer.get(bufnr)
-                    if buffer and vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_win_is_valid(winid) then
+                    if
+                        buffer
+                        and vim.api.nvim_buf_is_valid(bufnr)
+                        and vim.api.nvim_win_is_valid(winid)
+                    then
                         buffer.gutter_width = gutter_width
                         buffer:refresh()
                         -- Threads draw their gutter too, only when loaded.
@@ -221,7 +254,9 @@ end
 function M.scrolled()
     for key in pairs(vim.v.event) do
         local winid = tonumber(key)
-        local buffer = winid and vim.api.nvim_win_is_valid(winid) and Buffer.get(vim.api.nvim_win_get_buf(winid))
+        local buffer = winid
+            and vim.api.nvim_win_is_valid(winid)
+            and Buffer.get(vim.api.nvim_win_get_buf(winid))
         if buffer then
             buffer:refresh()
         end

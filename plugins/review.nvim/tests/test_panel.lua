@@ -27,9 +27,13 @@ end
 local function check(main, panel, panel_buf, name, line)
     assert(vim.api.nvim_win_get_buf(panel) == panel_buf, "panel lost its buffer")
     assert(vim.api.nvim_get_current_win() == main, "focus not on the previous window")
-    local opened = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main)), ":t")
+    local opened =
+        vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main)), ":t")
     assert(opened == name, opened)
-    assert(vim.api.nvim_win_get_cursor(main)[1] == line, vim.inspect(vim.api.nvim_win_get_cursor(main)))
+    assert(
+        vim.api.nvim_win_get_cursor(main)[1] == line,
+        vim.inspect(vim.api.nvim_win_get_cursor(main))
+    )
 end
 
 function T.editing_from_the_panel_opens_in_the_previous_window()
@@ -59,7 +63,10 @@ function T.opening_from_the_panel_keeps_its_scroll()
     vim.cmd("edit other.txt")
     vim.cmd("redraw")
     local after = vim.api.nvim_win_call(panel, vim.fn.winsaveview)
-    assert(before.topline == after.topline and before.lnum == after.lnum, vim.inspect({ before, after }))
+    assert(
+        before.topline == after.topline and before.lnum == after.lnum,
+        vim.inspect({ before, after })
+    )
     teardown()
 end
 
@@ -77,7 +84,10 @@ function T.the_width_is_in_columns_or_a_ratio_kept_as_the_editor_resizes()
     local resized = vim.api.nvim_win_get_width(ratio)
     options.width = 60
     teardown()
-    assert(columns == 60 and quarter == 50 and resized == 25, vim.inspect({ columns, quarter, resized }))
+    assert(
+        columns == 60 and quarter == 50 and resized == 25,
+        vim.inspect({ columns, quarter, resized })
+    )
 end
 
 function T.the_panel_opens_on_the_file_it_is_opened_from()
@@ -93,7 +103,10 @@ function T.the_panel_opens_on_the_file_it_is_opened_from()
     require("review").panel()
     local unchanged = vim.api.nvim_get_current_line()
     teardown()
-    assert(started:match(" file.txt$") and reopened:match(" f50.txt$") and unchanged == reopened, vim.inspect({ started, reopened, unchanged }))
+    assert(
+        started:match(" file.txt$") and reopened:match(" f50.txt$") and unchanged == reopened,
+        vim.inspect({ started, reopened, unchanged })
+    )
 end
 
 -- Like a file removed by another program while the panel was closed, which leaves the review as the branch added it.
@@ -124,13 +137,19 @@ function T.a_first_review_lists_the_files_as_a_tree()
     local topfill = vim.api.nvim_win_call(panel, vim.fn.winsaveview).topfill
     local function branch(row)
         vim.api.nvim_win_set_cursor(panel, { row, 0 })
-        return vim.api.nvim_eval_statusline(vim.wo[panel].statuscolumn, { winid = panel, use_statuscol_lnum = row }).str
+        return vim.api.nvim_eval_statusline(
+            vim.wo[panel].statuscolumn,
+            { winid = panel, use_statuscol_lnum = row }
+        ).str
     end
     local first, last = branch(1), branch(vim.api.nvim_buf_line_count(panel_buf))
     teardown()
     assert(#dots == 0, vim.inspect(dots))
     assert(topfill == 1, topfill)
-    assert(first:find("├─", 1, true) and last:find("└─", 1, true), vim.inspect({ first, last }))
+    assert(
+        first:find("├─", 1, true) and last:find("└─", 1, true),
+        vim.inspect({ first, last })
+    )
 end
 
 -- Like a toggle of relative numbers in the config, which sets them for every window with :set.
@@ -138,7 +157,10 @@ function T.setting_line_numbers_keeps_the_branches()
     local _, panel = setup()
     vim.o.relativenumber = true
     vim.o.statuscolumn = "%{v:relnum?v:relnum:v:lnum}"
-    local shown = vim.api.nvim_eval_statusline(vim.wo[panel].statuscolumn, { winid = panel, use_statuscol_lnum = 1 }).str
+    local shown = vim.api.nvim_eval_statusline(
+        vim.wo[panel].statuscolumn,
+        { winid = panel, use_statuscol_lnum = 1 }
+    ).str
     local relative = vim.wo[panel].relativenumber
     vim.o.relativenumber, vim.o.statuscolumn = false, ""
     teardown()
@@ -166,7 +188,10 @@ function T.reviewing_files_hides_them_until_undone()
     local done = h.marks(panel_buf, "review_panel_done", 1, 1)
     local winbar = require("review.ui.panel").winbar()
     teardown()
-    assert(after_dd == all - 1 and after_visual == all - 3, vim.inspect({ all, after_dd, after_visual }))
+    assert(
+        after_dd == all - 1 and after_visual == all - 3,
+        vim.inspect({ all, after_dd, after_visual })
+    )
     assert(after_undo == all - 1 and after_redo == all - 3, vim.inspect({ after_undo, after_redo }))
     assert(redo_cleared == all - 2, vim.inspect({ all, redo_cleared }))
     assert(#done == 1 and winbar:find("100%%"), vim.inspect({ done, winbar }))
@@ -183,7 +208,10 @@ function T.resetting_forgets_the_reviewed_files()
     h.review()
     local reloaded = vim.api.nvim_buf_line_count(vim.api.nvim_get_current_buf())
     teardown()
-    assert(reviewed == all - 2 and reset == all and reloaded == all, vim.inspect({ all, reviewed, reset, reloaded }))
+    assert(
+        reviewed == all - 2 and reset == all and reloaded == all,
+        vim.inspect({ all, reviewed, reset, reloaded })
+    )
 end
 
 -- From a directory in the repo, only the files under it, by their path from there.
@@ -204,7 +232,10 @@ function T.reviewing_from_a_directory_lists_the_files_under_it()
     vim.cmd.cd(root)
     assert(#listed == 1 and listed[1]:match("inner.txt$"), vim.inspect(listed))
     assert(opened == vim.fs.normalize(root .. "/sub/inner.txt"), opened)
-    assert(vim.deep_equal(reviewed, { "" }) and saved:find('"sub/inner.txt"', 1, true), vim.inspect({ reviewed, saved }))
+    assert(
+        vim.deep_equal(reviewed, { "" }) and saved:find('"sub/inner.txt"', 1, true),
+        vim.inspect({ reviewed, saved })
+    )
 end
 
 -- Grouped by their first two directories, with any characters in their names.
@@ -213,19 +244,32 @@ function T.files_are_grouped_by_directory_whatever_their_names()
     h.commit({ ["a/b/c/with space.txt"] = { "x" }, ["é.txt"] = { "x" } })
     local main, _, panel_buf = h.review()
     local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
-    local headers = vim.tbl_map(function(mark)
-        return vim.trim(mark[4].virt_lines[1][1][1])
-    end, vim.tbl_filter(function(mark)
-        return mark[4].virt_lines ~= nil
-    end, h.marks(panel_buf, "review_panel", 1, #listed)))
+    local headers = vim.tbl_map(
+        function(mark)
+            return vim.trim(mark[4].virt_lines[1][1][1])
+        end,
+        vim.tbl_filter(function(mark)
+            return mark[4].virt_lines ~= nil
+        end, h.marks(panel_buf, "review_panel", 1, #listed))
+    )
     h.pick("with space.txt")
     local opened = vim.api.nvim_win_get_buf(main)
-    local name, lines = vim.api.nvim_buf_get_name(opened), vim.api.nvim_buf_get_lines(opened, 0, -1, false)
+    local name, lines =
+        vim.api.nvim_buf_get_name(opened), vim.api.nvim_buf_get_lines(opened, 0, -1, false)
     local signed = #h.marks(opened, "review", 1, 1)
     teardown()
-    assert(#listed == 2 and listed[1]:match("é.txt$") and listed[2]:match("with space.txt$"), vim.inspect(listed))
-    assert(#headers == 2 and not headers[1]:find("%w") and headers[2]:match(" a/b$"), vim.inspect(headers))
-    assert(name:match("a/b/c/with space.txt$") and lines[1] == "x" and signed == 1, vim.inspect({ name, lines, signed }))
+    assert(
+        #listed == 2 and listed[1]:match("é.txt$") and listed[2]:match("with space.txt$"),
+        vim.inspect(listed)
+    )
+    assert(
+        #headers == 2 and not headers[1]:find("%w") and headers[2]:match(" a/b$"),
+        vim.inspect(headers)
+    )
+    assert(
+        name:match("a/b/c/with space.txt$") and lines[1] == "x" and signed == 1,
+        vim.inspect({ name, lines, signed })
+    )
 end
 
 -- Right aligned, what each file added in green and removed in red, and nothing for a binary file.
@@ -250,7 +294,10 @@ function T.files_show_the_lines_they_added_and_removed()
     local percent = require("review.ui.panel").winbar():match("(%d+)%%%%")
     teardown()
     assert(percent == "85", percent)
-    assert(vim.deep_equal(file, { { "+1 ", "ReviewPanelAdded" }, { "-2 ", "ReviewPanelRemoved" } }), vim.inspect(file))
+    assert(
+        vim.deep_equal(file, { { "+1 ", "ReviewPanelAdded" }, { "-2 ", "ReviewPanelRemoved" } }),
+        vim.inspect(file)
+    )
     assert(vim.deep_equal(added, { { "+3 ", "ReviewPanelAdded" } }), vim.inspect(added))
     assert(binary == nil, vim.inspect(binary))
 end
@@ -269,7 +316,10 @@ function T.untracked_files_show_as_added_but_ignored_ones_do_not()
     end, counts)
     teardown()
     assert(row > 0 and not listed:find("ignored.txt", 1, true), listed)
-    assert(vim.deep_equal(counts[1][4].virt_text, { { "+2 ", "ReviewPanelAdded" } }), vim.inspect(counts))
+    assert(
+        vim.deep_equal(counts[1][4].virt_text, { { "+2 ", "ReviewPanelAdded" } }),
+        vim.inspect(counts)
+    )
 end
 
 -- Progress counts changed lines, committed or not, so a small file left is a little of the review.
@@ -298,7 +348,10 @@ function T.progress_counts_files_only_changed_locally()
     h.git("checkout", "-q", "branch")
     h.git("merge", "-q", "--no-edit", "dev")
     for _, name in ipairs({ "file.txt", "other.txt", "more.txt" }) do
-        h.write(name, name == "file.txt" and h.edit(h.lines(5), { [2] = "changed" }) or { "changed" })
+        h.write(
+            name,
+            name == "file.txt" and h.edit(h.lines(5), { [2] = "changed" }) or { "changed" }
+        )
     end
     h.review()
     local panel = require("review.ui.panel")
@@ -318,7 +371,10 @@ function T.an_empty_review_is_done()
     local message = h.marks(panel_buf, "review_panel_done", 1, 1)[1][4].virt_lines
     local winbar = require("review.ui.panel").winbar()
     teardown()
-    assert(message[#message][2][1] == "Nothing to review" and winbar:find("100%%"), vim.inspect({ message, winbar }))
+    assert(
+        message[#message][2][1] == "Nothing to review" and winbar:find("100%%"),
+        vim.inspect({ message, winbar })
+    )
 end
 
 -- Alone, the panel opens files in a new window next to it.
@@ -357,7 +413,10 @@ function T.broken_saved_state_loads_what_it_can()
         _, _, panel_buf = h.review()
         local reloaded = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
         teardown()
-        assert(#listed == 1 and vim.deep_equal(listed, undone) and vim.deep_equal(listed, reloaded), vim.inspect({ text, listed, undone, reloaded }))
+        assert(
+            #listed == 1 and vim.deep_equal(listed, undone) and vim.deep_equal(listed, reloaded),
+            vim.inspect({ text, listed, undone, reloaded })
+        )
     end
 end
 
@@ -375,14 +434,22 @@ function T.deleted_files_show_struck_through_and_open_as_deleted_lines()
     assert(struck, "not struck through")
     h.press("<CR>")
     local opened = vim.api.nvim_win_get_buf(main)
-    assert(vim.api.nvim_buf_get_name(opened) == "review://file.txt", vim.api.nvim_buf_get_name(opened))
-    assert(vim.deep_equal(vim.api.nvim_buf_get_lines(opened, 0, -1, false), h.lines(5)), "not the old contents")
+    assert(
+        vim.api.nvim_buf_get_name(opened) == "review://file.txt",
+        vim.api.nvim_buf_get_name(opened)
+    )
+    assert(
+        vim.deep_equal(vim.api.nvim_buf_get_lines(opened, 0, -1, false), h.lines(5)),
+        "not the old contents"
+    )
     assert(not vim.bo[opened].modifiable, "modifiable")
     local marks = h.marks(opened, "review", 1, 6)
-    assert(#marks == 1 and marks[1][4].end_row == 4 and marks[1][4].line_hl_group == "ReviewDelete", vim.inspect(marks))
+    assert(
+        #marks == 1 and marks[1][4].end_row == 4 and marks[1][4].line_hl_group == "ReviewDelete",
+        vim.inspect(marks)
+    )
     teardown()
 end
-
 
 function T.a_commit_sha_works_as_the_base()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "changed" }))

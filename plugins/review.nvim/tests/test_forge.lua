@@ -10,7 +10,10 @@ local T = {}
 -- Anchor
 
 local function new_lines(old, new)
-    local diff = Diff.new(Text.new(table.concat(old, "\n") .. "\n"), Text.new(table.concat(new, "\n") .. "\n"))
+    local diff = Diff.new(
+        Text.new(table.concat(old, "\n") .. "\n"),
+        Text.new(table.concat(new, "\n") .. "\n")
+    )
     local lines = {}
     for line = 1, #old do
         lines[line] = anchor.new_line(diff, line) or false
@@ -29,7 +32,8 @@ function T.lines_shift_past_lines_deleted_above()
 end
 
 function T.changed_lines_have_no_new_line()
-    local lines = new_lines(h.lines(4), h.edit(h.lines(4), { [2] = "changed", [3] = { "changed", "more" } }))
+    local lines =
+        new_lines(h.lines(4), h.edit(h.lines(4), { [2] = "changed", [3] = { "changed", "more" } }))
     assert(vim.deep_equal(lines, { 1, false, false, 5 }), vim.inspect(lines))
 end
 
@@ -45,7 +49,18 @@ end
 
 local function thread(line, body, fields)
     local comments = { { author = "reviewer", body = body } }
-    return vim.tbl_extend("force", { id = line, path = "file.txt", line = line, commit = head(), resolved = false, comments = comments }, fields or {})
+    return vim.tbl_extend(
+        "force",
+        {
+            id = line,
+            path = "file.txt",
+            line = line,
+            commit = head(),
+            resolved = false,
+            comments = comments,
+        },
+        fields or {}
+    )
 end
 
 local function store(requests)
@@ -116,7 +131,14 @@ end
 local function row_text(chunks)
     local options = config.options.forge
     local text = vim.trim(vim.fn.strcharpart(rail_row(chunks), 2))
-    for _, icon in ipairs(vim.list_extend({ options.synced_icon, options.unsynced_icon, options.dirty_icon }, options.sending_icons)) do
+    for _, icon in
+        ipairs(
+            vim.list_extend(
+                { options.synced_icon, options.unsynced_icon, options.dirty_icon },
+                options.sending_icons
+            )
+        )
+    do
         if vim.endswith(text, icon) then
             text = vim.trim(text:sub(1, -#icon - 1))
         end
@@ -168,9 +190,15 @@ function T.threads_show_under_their_line()
     local shown, chunks = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
     finish()
     local icon = config.options.forge.thread_icon
-    assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }),
+        vim.inspect(shown)
+    )
     -- Two cells after the rail.
-    assert(vim.startswith(rail_row(chunks), config.options.forge.rail .. "  " .. icon), vim.inspect(chunks))
+    assert(
+        vim.startswith(rail_row(chunks), config.options.forge.rail .. "  " .. icon),
+        vim.inspect(chunks)
+    )
 end
 
 -- On the statuscolumn's third last cell, with the cells before it and the rail's own in the diff background on a
@@ -189,22 +217,40 @@ function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
     vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
-    assert(width_of(changed) == textoff - 3 and width_of(plain) == textoff - 3, vim.inspect({ changed, plain, textoff }))
+    assert(
+        width_of(changed) == textoff - 3 and width_of(plain) == textoff - 3,
+        vim.inspect({ changed, plain, textoff })
+    )
     assert(vim.trim(changed[2][1]) == config.options.signs.committed, vim.inspect(changed))
-    assert(changed[1][2] == "LineNr" and vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }), vim.inspect(changed))
+    assert(
+        changed[1][2] == "LineNr"
+            and vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }),
+        vim.inspect(changed)
+    )
     for _, chunk in ipairs(plain) do
         assert(chunk[2] == "Normal", vim.inspect(plain))
     end
     local rail = config.options.forge.rail
-    assert(changed_rail[1] == rail and vim.deep_equal(changed_rail[2], { "ReviewAddNr", "ReviewThreadRail" }), vim.inspect(changed_rail))
-    assert(plain_rail[1] == rail and vim.deep_equal(plain_rail[2], { "Normal", "ReviewThreadRail" }), vim.inspect(plain_rail))
+    assert(
+        changed_rail[1] == rail
+            and vim.deep_equal(changed_rail[2], { "ReviewAddNr", "ReviewThreadRail" }),
+        vim.inspect(changed_rail)
+    )
+    assert(
+        plain_rail[1] == rail and vim.deep_equal(plain_rail[2], { "Normal", "ReviewThreadRail" }),
+        vim.inspect(plain_rail)
+    )
     local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadRail", link = false })
     local thread_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
     assert(rail_hl.fg == thread_hl.fg and rail_hl.bg == nil, vim.inspect(rail_hl))
 end
 
 function T.threads_follow_their_line_past_local_changes()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }), h.edit(h.edit(h.lines(5), { [3] = "mod 3" }), { [1] = { "new", "line 1" } }))
+    h.repo(
+        h.lines(5),
+        h.edit(h.lines(5), { [3] = "mod 3" }),
+        h.edit(h.edit(h.lines(5), { [3] = "mod 3" }), { [1] = { "new", "line 1" } })
+    )
     local buf = review({ thread(3, "Moved") })
     local shown = vim.tbl_keys(marked(buf))
     finish()
@@ -224,7 +270,10 @@ end
 function T.outdated_threads_show_where_their_line_was_and_say_so()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = { "mod 3", "more" } }))
     local base = vim.trim(h.git("rev-parse", "dev"))
-    local buf = review({ thread(3, "Old", { id = 1, commit = base }), thread(5, "Current", { id = 2, resolved = true }) })
+    local buf = review({
+        thread(3, "Old", { id = 1, commit = base }),
+        thread(5, "Current", { id = 2, resolved = true }),
+    })
     local shown = marked(buf)
     require("review").threads()
     local listed = vim.tbl_map(function(item)
@@ -238,7 +287,13 @@ function T.outdated_threads_show_where_their_line_was_and_say_so()
         [5] = { options.thread_icon .. " reviewer · resolved", "Current" },
     }
     assert(vim.deep_equal(shown, expected), vim.inspect(shown))
-    assert(vim.deep_equal(listed, { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }), vim.inspect(listed))
+    assert(
+        vim.deep_equal(
+            listed,
+            { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }
+        ),
+        vim.inspect(listed)
+    )
 end
 
 -- Not by a pattern, which "e.txt" is of the loaded "file.txt".
@@ -264,7 +319,10 @@ function T.toggling_hides_the_threads_and_shows_them_again()
     require("review").toggle_threads()
     local shown, said_shown = vim.tbl_keys(marked(buf)), require("review").threads_shown()
     finish()
-    assert(vim.deep_equal(hidden, {}) and vim.deep_equal(shown, { 3 }), vim.inspect({ hidden, shown }))
+    assert(
+        vim.deep_equal(hidden, {}) and vim.deep_equal(shown, { 3 }),
+        vim.inspect({ hidden, shown })
+    )
     assert(said_hidden == false and said_shown == true, vim.inspect({ said_hidden, said_shown }))
     assert(require("review").threads_shown() == false, "shown after the review stopped")
 end
@@ -311,7 +369,10 @@ function T.threads_have_the_virtual_lines_background_resolved_ones_too()
     config.set_highlights()
     -- A blue rail, white text.
     assert(rail_hl.fg == 0x0000ff and text_hl.fg == 0xffffff, vim.inspect({ rail_hl, text_hl }))
-    assert(rail_hl.bg == 0x111111 and text_hl.bg == 0x111111 and resolved_hl.bg == 0x111111, vim.inspect({ rail_hl, text_hl, resolved_hl }))
+    assert(
+        rail_hl.bg == 0x111111 and text_hl.bg == 0x111111 and resolved_hl.bg == 0x111111,
+        vim.inspect({ rail_hl, text_hl, resolved_hl })
+    )
 end
 
 function T.every_comment_shows_under_its_author()
@@ -321,7 +382,13 @@ function T.every_comment_shows_under_its_author()
     local buf = review({ replied })
     local shown = marked(buf)
     finish()
-    assert(vim.deep_equal(shown[3], { config.options.forge.thread_icon .. " reviewer", "Why?", "you", "Because" }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(
+            shown[3],
+            { config.options.forge.thread_icon .. " reviewer", "Why?", "you", "Because" }
+        ),
+        vim.inspect(shown)
+    )
 end
 
 -- Only the rail has the threads' background, the rest of the row is like the line above it.
@@ -329,12 +396,16 @@ function T.the_row_after_the_rail_keeps_the_line_background()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     vim.o.number = true
     local buf = review({ thread(3, "Changed"), thread(5, "Unchanged", { id = 5 }) })
-    local changed, unchanged = h.marks(buf, "review_threads", 3, 3)[1][4], h.marks(buf, "review_threads", 5, 5)[1][4]
+    local changed, unchanged =
+        h.marks(buf, "review_threads", 3, 3)[1][4], h.marks(buf, "review_threads", 5, 5)[1][4]
     local window_width = vim.api.nvim_win_get_width(0)
     vim.o.number = false
     finish()
     local row, plain = changed.virt_lines[2], unchanged.virt_lines[2]
-    assert(changed.virt_lines_leftcol and row[#row][2] == "ReviewAdd" and plain[#plain][2] == nil, vim.inspect({ row, plain }))
+    assert(
+        changed.virt_lines_leftcol and row[#row][2] == "ReviewAdd" and plain[#plain][2] == nil,
+        vim.inspect({ row, plain })
+    )
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 
@@ -360,7 +431,13 @@ function T.jumping_goes_to_the_next_and_previous_threads()
     local review_api = require("review")
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     local lines = {}
-    for _, jump in ipairs({ "next_thread", "next_thread", "next_thread", "prev_thread", "prev_thread" }) do
+    for _, jump in ipairs({
+        "next_thread",
+        "next_thread",
+        "next_thread",
+        "prev_thread",
+        "prev_thread",
+    }) do
         review_api[jump]()
         table.insert(lines, vim.fn.line("."))
     end
@@ -378,7 +455,10 @@ function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()
     assert(shown[3][2] == "indented code", vim.inspect(shown))
     assert(#shown[3] > 3, vim.inspect(shown))
     for _, width in ipairs(widths) do
-        assert(width == widths[1] and width <= config.options.forge.max_width + 4 and width > 60, vim.inspect(widths))
+        assert(
+            width == widths[1] and width <= config.options.forge.max_width + 4 and width > 60,
+            vim.inspect(widths)
+        )
     end
 end
 
@@ -410,7 +490,10 @@ function T.author_names_are_bold_in_open_and_resolved_threads()
     local open_group, resolved_group = name_group(3), name_group(5)
     finish()
     for _, group in ipairs({ open_group, resolved_group }) do
-        assert(group and vim.api.nvim_get_hl(0, { name = group, link = false }).bold, vim.inspect({ open_group, resolved_group }))
+        assert(
+            group and vim.api.nvim_get_hl(0, { name = group, link = false }).bold,
+            vim.inspect({ open_group, resolved_group })
+        )
     end
 end
 
@@ -436,7 +519,13 @@ function T.resolved_threads_are_dimmed()
     local mark = h.marks(buf, "review_threads", 3, 3)[1]
     finish()
     local rail = mark and vim.tbl_filter(is_rail, mark[4].virt_lines[1])
-    assert(rail and #rail > 1 and rail[1][2][2] == "ReviewThreadResolvedRail" and rail[2][2] == "ReviewThreadResolved", vim.inspect(mark))
+    assert(
+        rail
+            and #rail > 1
+            and rail[1][2][2] == "ReviewThreadResolvedRail"
+            and rail[2][2] == "ReviewThreadResolved",
+        vim.inspect(mark)
+    )
 end
 
 function T.a_thread_opens_in_a_float_with_its_comments()
@@ -452,7 +541,10 @@ function T.a_thread_opens_in_a_float_with_its_comments()
     local closed = vim.api.nvim_win_get_config(0).relative == ""
     finish()
     assert(float.relative ~= "", "not a float")
-    assert(vim.deep_equal(lines, { "reviewer", "Why?", "", "you", "Because", "reasons" }), vim.inspect(lines))
+    assert(
+        vim.deep_equal(lines, { "reviewer", "Why?", "", "you", "Because", "reasons" }),
+        vim.inspect(lines)
+    )
     assert(closed, "q did not close it")
 end
 
@@ -516,7 +608,13 @@ end
 function T.threads_load_again_on_refresh()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "First") })
-    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    store({
+        {
+            id = 1,
+            branch = "branch",
+            threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) },
+        },
+    })
     require("review").refresh()
     vim.wait(1000, function()
         return #forge().threads == 2
@@ -532,7 +630,13 @@ function T.threads_load_again_every_refresh_interval()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     config.options.forge.refresh_interval = 0.2
     local buf = review({ thread(3, "First") })
-    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    store({
+        {
+            id = 1,
+            branch = "branch",
+            threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) },
+        },
+    })
     local loaded = vim.wait(2000, function()
         return #forge().threads == 2
     end)
@@ -557,7 +661,13 @@ function T.a_load_waits_for_the_last_one()
         end, 200)
     end
     forge().load()
-    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    store({
+        {
+            id = 1,
+            branch = "branch",
+            threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) },
+        },
+    })
     forge().load()
     forge().load()
     vim.wait(800)
@@ -648,7 +758,8 @@ function T.the_reply_opens_over_the_prompt()
     local float = vim.api.nvim_win_get_config(0)
     local prompt_row = #rows_under(buf, 3)
     vim.cmd.redraw()
-    local float_top, prompt_top = vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + prompt_row
+    local float_top, prompt_top =
+        vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + prompt_row
     -- After the rail, the prompt and their spaces, from the window's first column.
     local float_left, prompt_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 5
     vim.api.nvim_set_current_win(main)
@@ -675,13 +786,18 @@ function T.the_reply_follows_its_line_and_hides_off_screen()
         vim.api.nvim_exec_autocmds("WinScrolled", { group = "review_forge" })
         vim.cmd.redraw()
         local prompt_top = vim.fn.screenpos(main, 50, 1).row + #rows_under(buf, 50)
-        return vim.fn.win_screenpos(reply_win)[1], prompt_top, vim.api.nvim_win_get_config(reply_win).hide
+        return vim.fn.win_screenpos(reply_win)[1],
+            prompt_top,
+            vim.api.nvim_win_get_config(reply_win).hide
     end
     local moved_top, moved_prompt, moved_hidden = scroll("40Gzt")
     local _, _, off_hidden = scroll("80Gzt")
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(moved_top == moved_prompt and not moved_hidden, vim.inspect({ moved_top, moved_prompt, moved_hidden }))
+    assert(
+        moved_top == moved_prompt and not moved_hidden,
+        vim.inspect({ moved_top, moved_prompt, moved_hidden })
+    )
     assert(off_hidden, "shown with its line off screen")
 end
 
@@ -693,10 +809,14 @@ function T.a_reply_posts_to_the_thread_and_shows_under_it()
     vim.wait(1000, function()
         return #(marked(buf)[3] or {}) > 2
     end)
-    local comments, shown, in_float = stored_comments(), marked(buf), vim.api.nvim_win_get_config(0).relative ~= ""
+    local comments, shown, in_float =
+        stored_comments(), marked(buf), vim.api.nvim_win_get_config(0).relative ~= ""
     finish()
     assert(#comments == 2 and comments[2].body == "Because\nreasons", vim.inspect(comments))
-    assert(vim.deep_equal(vim.list_slice(shown[3], 3), { comments[2].author, "Because", "reasons" }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(vim.list_slice(shown[3], 3), { comments[2].author, "Because", "reasons" }),
+        vim.inspect(shown)
+    )
     assert(not in_float, "the reply stayed open")
 end
 
@@ -729,13 +849,32 @@ function T.threads_say_at_the_top_right_whether_all_of_them_is_synced()
     local unsynced = thread_status(buf, 3)
     finish()
     local options = config.options.forge
-    assert(vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }), vim.inspect(synced))
-    assert(vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }), vim.inspect(unsynced))
+    assert(
+        vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }),
+        vim.inspect(synced)
+    )
+    assert(
+        vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }),
+        vim.inspect(unsynced)
+    )
     -- Last but for the space after the text.
-    assert(synced_row[#synced_row - 2][2] == "ReviewThreadSynced" and synced_row[#synced_row - 1][1] == " ", vim.inspect(synced_row))
-    local synced_hl, added_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadSynced", link = false }), vim.api.nvim_get_hl(0, { name = "Added", link = false })
-    local unsynced_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadUnsynced", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
-    assert(synced_hl.fg == added_hl.fg and unsynced_hl.fg == header_hl.fg and synced_hl.bg == header_hl.bg, vim.inspect({ synced_hl, unsynced_hl }))
+    assert(
+        synced_row[#synced_row - 2][2] == "ReviewThreadSynced"
+            and synced_row[#synced_row - 1][1] == " ",
+        vim.inspect(synced_row)
+    )
+    local synced_hl, added_hl =
+        vim.api.nvim_get_hl(0, { name = "ReviewThreadSynced", link = false }),
+        vim.api.nvim_get_hl(0, { name = "Added", link = false })
+    local unsynced_hl, header_hl =
+        vim.api.nvim_get_hl(0, { name = "ReviewThreadUnsynced", link = false }),
+        vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
+    assert(
+        synced_hl.fg == added_hl.fg
+            and unsynced_hl.fg == header_hl.fg
+            and synced_hl.bg == header_hl.bg,
+        vim.inspect({ synced_hl, unsynced_hl })
+    )
 end
 
 -- Rows: the reviewer's comment, ours from 4, the prompt on 7.
@@ -753,12 +892,24 @@ function T.only_comments_and_replies_with_changes_show_a_status_at_their_top_rig
     finish()
     local dirty = { config.options.forge.dirty_icon, "ReviewThreadDirty" }
     assert(#vim.tbl_keys(before) == 0, vim.inspect(before))
-    assert(replied_statuses[1] == nil and replied_statuses[2] == nil and vim.deep_equal(replied_statuses[3], dirty), vim.inspect(replied_statuses))
+    assert(
+        replied_statuses[1] == nil
+            and replied_statuses[2] == nil
+            and vim.deep_equal(replied_statuses[3], dirty),
+        vim.inspect(replied_statuses)
+    )
     -- Room kept, so the thread keeps its width.
     assert(vim.deep_equal(widths, dirty_widths), vim.inspect({ widths, dirty_widths }))
-    local dirty_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadDirty", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
+    local dirty_hl, header_hl =
+        vim.api.nvim_get_hl(0, { name = "ReviewThreadDirty", link = false }),
+        vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
     local sending_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadSending", link = false })
-    assert(dirty_hl.fg == header_hl.fg and dirty_hl.bg == header_hl.bg and sending_hl.fg == header_hl.fg, vim.inspect({ dirty_hl, sending_hl }))
+    assert(
+        dirty_hl.fg == header_hl.fg
+            and dirty_hl.bg == header_hl.bg
+            and sending_hl.fg == header_hl.fg,
+        vim.inspect({ dirty_hl, sending_hl })
+    )
 end
 
 -- Spinning, as a forge's process takes a while, then nothing once it is up to date.
@@ -817,7 +968,10 @@ function T.the_prompt_grows_with_the_draft()
     h.press("q")
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(vim.deep_equal(vim.list_slice(rows, #rows - 1), { "> One", "Two" }) and height == 2, vim.inspect({ rows, height }))
+    assert(
+        vim.deep_equal(vim.list_slice(rows, #rows - 1), { "> One", "Two" }) and height == 2,
+        vim.inspect({ rows, height })
+    )
 end
 
 -- Stepping into threads
@@ -840,10 +994,12 @@ function T.j_on_a_threads_line_steps_into_it_over_the_thread()
     local buf, main = review_to_step()
     h.input("3G")
     h.input("j")
-    local stepped_in, view_lines, cursor = in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.fn.line(".")
+    local stepped_in, view_lines, cursor =
+        in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.fn.line(".")
     vim.cmd.redraw()
     local view_top, view_left = unpack(vim.fn.win_screenpos(0))
-    local thread_top, main_left = vim.fn.screenpos(main, 3, 1).row + 1, vim.fn.win_screenpos(main)[2]
+    local thread_top, main_left =
+        vim.fn.screenpos(main, 3, 1).row + 1, vim.fn.win_screenpos(main)[2]
     local rows = vim.tbl_map(function(chunks)
         return table.concat(vim.tbl_map(function(chunk)
             return chunk[1]
@@ -853,7 +1009,10 @@ function T.j_on_a_threads_line_steps_into_it_over_the_thread()
     finish()
     assert(stepped_in and cursor == 1, vim.inspect({ stepped_in, cursor }))
     assert(vim.deep_equal(view_lines, rows), vim.inspect({ view_lines, rows }))
-    assert(view_top == thread_top and view_left == main_left, vim.inspect({ view_top, thread_top, view_left, main_left }))
+    assert(
+        view_top == thread_top and view_left == main_left,
+        vim.inspect({ view_top, thread_top, view_left, main_left })
+    )
 end
 
 function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
@@ -888,7 +1047,8 @@ function T.i_in_a_thread_writes_a_reply_on_its_prompt()
     h.input("3G")
     h.input("j")
     h.input("i")
-    local mode, writable = vim.api.nvim_get_mode().mode, vim.bo.modifiable and vim.bo.buftype == "nofile"
+    local mode, writable =
+        vim.api.nvim_get_mode().mode, vim.bo.modifiable and vim.bo.buftype == "nofile"
     -- Enter posts, Ctrl-j is a new line.
     h.input("Thanks<C-j>a lot<CR>")
     vim.wait(1000, function()
@@ -898,7 +1058,10 @@ function T.i_in_a_thread_writes_a_reply_on_its_prompt()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(mode == "i" and writable, vim.inspect({ mode, writable }))
-    assert(vim.deep_equal(vim.list_slice(shown, #shown - 1), { "Thanks", "a lot" }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(vim.list_slice(shown, #shown - 1), { "Thanks", "a lot" }),
+        vim.inspect(shown)
+    )
     assert(after_mode == "n", after_mode)
 end
 
@@ -909,7 +1072,10 @@ function T.esc_leaves_the_reply_keeping_its_draft()
     h.input("i")
     local reply_win = vim.api.nvim_get_current_win()
     h.input("Half<Esc>")
-    local left, mode, rows = vim.api.nvim_get_current_win() ~= reply_win, vim.api.nvim_get_mode().mode, rows_under(buf, 3)
+    local left, mode, rows =
+        vim.api.nvim_get_current_win() ~= reply_win,
+        vim.api.nvim_get_mode().mode,
+        rows_under(buf, 3)
     vim.api.nvim_set_current_win(main)
     finish()
     assert(left and mode == "n", vim.inspect({ left, mode }))
@@ -975,13 +1141,18 @@ function T.the_thread_view_follows_its_line_and_hides_off_screen()
         -- Headless Neovim has no screen to fire it.
         vim.api.nvim_exec_autocmds("WinScrolled", { group = "review_forge" })
         vim.cmd.redraw()
-        return vim.fn.win_screenpos(view)[1], vim.fn.screenpos(main, 50, 1).row + 1, vim.api.nvim_win_get_config(view).hide
+        return vim.fn.win_screenpos(view)[1],
+            vim.fn.screenpos(main, 50, 1).row + 1,
+            vim.api.nvim_win_get_config(view).hide
     end
     local moved_top, thread_top, moved_hidden = scroll("40Gzt")
     local _, _, off_hidden = scroll("80Gzt")
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(view ~= main and moved_top == thread_top and not moved_hidden, vim.inspect({ moved_top, thread_top, moved_hidden }))
+    assert(
+        view ~= main and moved_top == thread_top and not moved_hidden,
+        vim.inspect({ moved_top, thread_top, moved_hidden })
+    )
     assert(off_hidden, "shown with its line off screen")
 end
 
@@ -998,7 +1169,10 @@ function T.thread_floats_have_no_border_whatever_winborder_is()
     vim.api.nvim_set_current_win(main)
     finish()
     vim.o.winborder = winborder
-    assert(view_border == "none" and reply_border == "none", vim.inspect({ view_border, reply_border }))
+    assert(
+        view_border == "none" and reply_border == "none",
+        vim.inspect({ view_border, reply_border })
+    )
 end
 
 -- Run in the code's window, which the thread follows, as the thread has no lines to scroll.
@@ -1013,20 +1187,27 @@ function T.scrolling_in_a_thread_scrolls_the_code()
     h.input("zz")
     vim.cmd.redraw()
     local centered_top, still_in = vim.fn.line("w0", main), vim.api.nvim_get_current_win() == view
-    local view_top, thread_top = vim.fn.win_screenpos(view)[1], vim.fn.screenpos(main, 50, 1).row + 1
+    local view_top, thread_top =
+        vim.fn.win_screenpos(view)[1], vim.fn.screenpos(main, 50, 1).row + 1
     h.input("<C-d>")
     local stepped_out, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
     finish()
-    assert(still_in and centered_top < 50 and view_top == thread_top, vim.inspect({ still_in, centered_top, view_top, thread_top }))
+    assert(
+        still_in and centered_top < 50 and view_top == thread_top,
+        vim.inspect({ still_in, centered_top, view_top, thread_top })
+    )
     assert(stepped_out and line > 50, vim.inspect({ stepped_out, line }))
 end
 
 -- From any row of a thread, even with its line scrolled off, the thread showing only in the window.
 function T.zz_zt_and_zb_in_a_thread_move_its_cursor_row_like_in_code()
     h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
-    local body = table.concat(vim.tbl_map(function(i)
-        return "Line " .. i
-    end, vim.fn.range(1, 30)), "\n")
+    local body = table.concat(
+        vim.tbl_map(function(i)
+            return "Line " .. i
+        end, vim.fn.range(1, 30)),
+        "\n"
+    )
     local buf = review({ thread(50, body) })
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
@@ -1044,7 +1225,8 @@ function T.zz_zt_and_zb_in_a_thread_move_its_cursor_row_like_in_code()
             in_view = view ~= main,
             row = vim.fn.line("."),
             screen_row = vim.fn.screenpos(view, vim.fn.line("."), 1).row,
-            inside = view_top >= top and view_top + vim.api.nvim_win_get_height(view) - 1 <= top + height - 1,
+            inside = view_top >= top
+                and view_top + vim.api.nvim_win_get_height(view) - 1 <= top + height - 1,
         }
     end
     vim.api.nvim_set_current_win(main)
@@ -1059,9 +1241,12 @@ end
 -- A thread on line 50 of 100, by default with 30 lines of text, taller than half the window.
 local function review_tall_thread(body_lines)
     h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
-    local body = table.concat(vim.tbl_map(function(i)
-        return "Line " .. i
-    end, vim.fn.range(1, body_lines or 30)), "\n")
+    local body = table.concat(
+        vim.tbl_map(function(i)
+            return "Line " .. i
+        end, vim.fn.range(1, body_lines or 30)),
+        "\n"
+    )
     local buf = review({ thread(50, body) })
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
@@ -1074,7 +1259,8 @@ local function cursor_in_window(main)
     local top, height = vim.fn.win_screenpos(main)[1], vim.api.nvim_win_get_height(main)
     local row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
     local view_top = vim.fn.win_screenpos(0)[1]
-    local view_inside = view_top >= top and view_top + vim.api.nvim_win_get_height(0) - 1 <= top + height - 1
+    local view_inside = view_top >= top
+        and view_top + vim.api.nvim_win_get_height(0) - 1 <= top + height - 1
     return row >= top and row <= top + height - 1 and view_inside, row
 end
 
@@ -1090,14 +1276,18 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     local at_prompt = vim.fn.line(".") == vim.fn.line("$")
     -- At the window's bottom but for the next line, as Neovim shows the top line under virtual lines above it.
     local prompt_row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
-    local at_bottom = prompt_row == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 2
+    local at_bottom = prompt_row
+            == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 2
         and vim.fn.screenpos(main, 51, 1).row == prompt_row + 1
     h.input("47k")
     local above, above_row = cursor_in_window(main)
     local in_view = vim.api.nvim_get_current_win() ~= main
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(entered and under_line and below and above and at_prompt and at_bottom and in_view, vim.inspect({ entered_row, under_line, below_row, above_row, at_prompt, at_bottom, in_view }))
+    assert(
+        entered and under_line and below and above and at_prompt and at_bottom and in_view,
+        vim.inspect({ entered_row, under_line, below_row, above_row, at_prompt, at_bottom, in_view })
+    )
 end
 
 -- Its line scrolled off the top, the reply is still over its prompt.
@@ -1117,7 +1307,10 @@ function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
     local back, back_row = cursor_in_window(main)
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(mode == "i" and reply_top == prompt_top and prompt_top == window_top, vim.inspect({ mode, reply_top, prompt_top, window_top }))
+    assert(
+        mode == "i" and reply_top == prompt_top and prompt_top == window_top,
+        vim.inspect({ mode, reply_top, prompt_top, window_top })
+    )
     assert(back, back_row)
 end
 
@@ -1131,8 +1324,14 @@ function T.threads_on_one_line_are_stepped_through_in_order()
     local function view()
         vim.cmd.redraw()
         local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-        return vim.trim(vim.fn.strcharpart(lines[2], vim.fn.strchars(lines[2]:match("^[^" .. config.options.forge.rail .. "]*")) + 1)),
-            vim.fn.win_screenpos(0)[1] - vim.fn.screenpos(main, 3, 1).row, #lines
+        return vim.trim(
+            vim.fn.strcharpart(
+                lines[2],
+                vim.fn.strchars(lines[2]:match("^[^" .. config.options.forge.rail .. "]*")) + 1
+            )
+        ),
+            vim.fn.win_screenpos(0)[1] - vim.fn.screenpos(main, 3, 1).row,
+            #lines
     end
     h.input("3G")
     h.input("j")
@@ -1146,7 +1345,10 @@ function T.threads_on_one_line_are_stepped_through_in_order()
     finish()
     assert(marks == 1, marks)
     assert(first == "First" and first_offset == 1, vim.inspect({ first, first_offset }))
-    assert(second == "Second" and second_offset == 1 + first_rows, vim.inspect({ second, second_offset, first_rows }))
+    assert(
+        second == "Second" and second_offset == 1 + first_rows,
+        vim.inspect({ second, second_offset, first_rows })
+    )
     assert(out and line == 4, vim.inspect({ out, line }))
 end
 
@@ -1186,7 +1388,10 @@ function T.i_on_your_comment_edits_it_over_its_text()
     finish()
     assert(vim.deep_equal(editing, { "Because" }), vim.inspect(editing))
     assert(row == 5, row)
-    assert(float_top == text_top and float_left == text_left, vim.inspect({ float_top, text_top, float_left, text_left }))
+    assert(
+        float_top == text_top and float_left == text_left,
+        vim.inspect({ float_top, text_top, float_left, text_left })
+    )
     assert(#comments == 2 and comments[2].body == "Because more", vim.inspect(comments))
     assert(shown[#shown] == "Because more", vim.inspect(shown))
 end
@@ -1196,12 +1401,19 @@ function T.esc_leaves_the_edit_back_on_the_comment_keeping_its_draft()
     local view = vim.api.nvim_get_current_win()
     h.input("A")
     h.input(" more<Esc>")
-    local back, row, rows, comments = vim.api.nvim_get_current_win() ~= main, vim.fn.line("."), rows_under(buf, 3), stored_comments()
+    local back, row, rows, comments =
+        vim.api.nvim_get_current_win() ~= main,
+        vim.fn.line("."),
+        rows_under(buf, 3),
+        stored_comments()
     local mode = vim.api.nvim_get_mode().mode
     vim.api.nvim_set_current_win(main)
     finish()
     assert(back and mode == "n" and row == 5, vim.inspect({ back, mode, row, view }))
-    assert(rows[5] == "Because more" and comments[2].body == "Because", vim.inspect({ rows, comments }))
+    assert(
+        rows[5] == "Because more" and comments[2].body == "Because",
+        vim.inspect({ rows, comments })
+    )
 end
 
 -- The thread view keeps the threads as they load again.
@@ -1225,7 +1437,8 @@ end
 function T.changes_on_your_comment_edit_it()
     local _, main = step_to_own_comment("Because of\nreasons")
     h.input("dw")
-    local after_word, mode = vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.api.nvim_get_mode().mode
+    local after_word, mode =
+        vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.api.nvim_get_mode().mode
     h.input("j")
     h.input("dd")
     local after_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)
@@ -1236,7 +1449,10 @@ function T.changes_on_your_comment_edit_it()
     local comments = stored_comments()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(mode == "n" and vim.deep_equal(after_word, { "of", "reasons" }), vim.inspect({ mode, after_word }))
+    assert(
+        mode == "n" and vim.deep_equal(after_word, { "of", "reasons" }),
+        vim.inspect({ mode, after_word })
+    )
     assert(vim.deep_equal(after_line, { "of" }), vim.inspect(after_line))
     assert(comments[2].body == "of", vim.inspect(comments))
 end
@@ -1260,7 +1476,10 @@ function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
         local rows = {}
         for _, found in ipairs(h.marks(0, "review_thread_editable", 1, vim.fn.line("$") + 1)) do
             table.insert(rows, found[2] + 1)
-            assert(found[4].virt_text[1][1] == config.options.forge.editable_mark, vim.inspect(found))
+            assert(
+                found[4].virt_text[1][1] == config.options.forge.editable_mark,
+                vim.inspect(found)
+            )
         end
         return rows
     end
@@ -1274,7 +1493,10 @@ function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
     finish()
     assert(vim.deep_equal(on_comment, { 4, 5 }), vim.inspect(on_comment))
     assert(vim.deep_equal(on_prompt, { 7 }), vim.inspect(on_prompt))
-    assert(vim.deep_equal(view_mark[4].virt_text[1][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(view_mark))
+    assert(
+        vim.deep_equal(view_mark[4].virt_text[1][2], { "ReviewThread", "ReviewThreadEditable" }),
+        vim.inspect(view_mark)
+    )
     -- Not in the thread's virtual lines.
     for _, chunk in ipairs(after) do
         assert(chunk[1] == "  ", vim.inspect(after))
@@ -1336,7 +1558,8 @@ function T.changing_someone_elses_comment_does_nothing()
     local messages = notified(function()
         h.input("dd")
     end)
-    local stayed, rows = vim.api.nvim_get_current_win() ~= main and not vim.bo.modifiable, rows_under(buf, 3)
+    local stayed, rows =
+        vim.api.nvim_get_current_win() ~= main and not vim.bo.modifiable, rows_under(buf, 3)
     vim.api.nvim_set_current_win(main)
     finish()
     assert(stayed and rows[2] == "Why?", vim.inspect(rows))
@@ -1365,9 +1588,15 @@ function T.u_in_a_thread_undoes_the_marked_comments_changes()
     vim.api.nvim_set_current_win(main)
     finish()
     local options = config.options.forge
-    assert(once == "Because more" and once_status == options.dirty_icon, vim.inspect({ once, once_status }))
+    assert(
+        once == "Because more" and once_status == options.dirty_icon,
+        vim.inspect({ once, once_status })
+    )
     assert(twice == "Because" and twice_status == nil, vim.inspect({ twice, twice_status }))
-    assert(redone == "Because more" and redone_status == options.dirty_icon, vim.inspect({ redone, redone_status }))
+    assert(
+        redone == "Because more" and redone_status == options.dirty_icon,
+        vim.inspect({ redone, redone_status })
+    )
     assert(stored == "Because" and in_view, vim.inspect({ stored, in_view }))
 end
 
@@ -1377,17 +1606,25 @@ function T.u_after_saving_an_edit_brings_back_the_text_before_as_a_draft()
     h.input("A")
     h.input(" more<CR>")
     vim.wait(1000, function()
-        return stored_comments()[2].body == "Because more" and rows_under(buf, 3)[5] == "Because more"
+        return stored_comments()[2].body == "Because more"
+            and rows_under(buf, 3)[5] == "Because more"
     end)
     h.input("u")
-    local row, status, stored = rows_under(buf, 3)[5], (status_at(buf, 3, 4) or {})[1], stored_comments()[2].body
+    local row, status, stored =
+        rows_under(buf, 3)[5], (status_at(buf, 3, 4) or {})[1], stored_comments()[2].body
     h.input("A")
     local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(row == "Because" and status == config.options.forge.dirty_icon, vim.inspect({ row, status }))
-    assert(stored == "Because more" and vim.deep_equal(editing, { "Because" }), vim.inspect({ stored, editing }))
+    assert(
+        row == "Because" and status == config.options.forge.dirty_icon,
+        vim.inspect({ row, status })
+    )
+    assert(
+        stored == "Because more" and vim.deep_equal(editing, { "Because" }),
+        vim.inspect({ stored, editing })
+    )
 end
 
 function T.u_on_the_prompt_undoes_the_reply_draft()
@@ -1411,7 +1648,16 @@ function T.u_with_nothing_to_undo_warns()
     vim.api.nvim_set_current_win(main)
     finish()
     local warn = vim.log.levels.WARN
-    assert(vim.deep_equal(messages, { { message = "Nothing to undo", level = warn }, { message = "Nothing to redo", level = warn } }), vim.inspect(messages))
+    assert(
+        vim.deep_equal(
+            messages,
+            {
+                { message = "Nothing to undo", level = warn },
+                { message = "Nothing to redo", level = warn },
+            }
+        ),
+        vim.inspect(messages)
+    )
 end
 
 function T.i_goes_to_the_nearest_editable_text()
@@ -1453,7 +1699,10 @@ function T.drafts_are_in_the_text_colour()
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(edit_group == "ReviewThreadText" and reply_group == "ReviewThreadText", vim.inspect({ edit_group, reply_group }))
+    assert(
+        edit_group == "ReviewThreadText" and reply_group == "ReviewThreadText",
+        vim.inspect({ edit_group, reply_group })
+    )
     assert(vim.deep_equal(reopened, { "Because more" }), vim.inspect(reopened))
 end
 
@@ -1475,7 +1724,10 @@ function T.a_comment_is_dirty_while_writing_a_change()
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(opened == nil and undone == nil and comment_after == nil, vim.inspect({ opened, undone, comment_after }))
+    assert(
+        opened == nil and undone == nil and comment_after == nil,
+        vim.inspect({ opened, undone, comment_after })
+    )
     assert(edited == dirty and replying == dirty, vim.inspect({ edited, replying }))
 end
 
@@ -1507,7 +1759,10 @@ function T.an_edit_spins_on_its_comment_while_it_is_saved()
     local after = status_at(buf, 3, 4)
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(comment and comment[2] == "ReviewThreadSending" and prompt == nil, vim.inspect({ comment, prompt }))
+    assert(
+        comment and comment[2] == "ReviewThreadSending" and prompt == nil,
+        vim.inspect({ comment, prompt })
+    )
     assert(after == nil, vim.inspect(after))
 end
 
@@ -1519,7 +1774,8 @@ function T.esc_in_a_thread_stays_there()
     local view = vim.api.nvim_get_current_win()
     h.input("G")
     h.input("<Esc>")
-    local stayed, row, last_row = vim.api.nvim_get_current_win() == view, vim.fn.line("."), vim.fn.line("$")
+    local stayed, row, last_row =
+        vim.api.nvim_get_current_win() == view, vim.fn.line("."), vim.fn.line("$")
     vim.api.nvim_set_current_win(main)
     finish()
     assert(stayed and row == last_row, vim.inspect({ stayed, row, last_row }))
@@ -1578,7 +1834,8 @@ function T.enter_on_a_reply_of_spaces_clears_it()
     local typing = status_at(buf, 3, #rows_under(buf, 3))
     h.input("<CR>")
     vim.wait(200)
-    local rows, comments, status = rows_under(buf, 3), stored_comments(), status_at(buf, 3, #rows_under(buf, 3))
+    local rows, comments, status =
+        rows_under(buf, 3), stored_comments(), status_at(buf, 3, #rows_under(buf, 3))
     local in_view = vim.api.nvim_get_current_win() ~= main
     vim.api.nvim_set_current_win(main)
     finish()
@@ -1598,7 +1855,10 @@ function T.an_edit_of_only_spaces_is_dirty_but_not_saved()
     local after, stored = status_at(buf, 3, 4), stored_comments()[2].body
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(typing and typing[2] == "ReviewThreadDirty" and after == nil, vim.inspect({ typing, after }))
+    assert(
+        typing and typing[2] == "ReviewThreadDirty" and after == nil,
+        vim.inspect({ typing, after })
+    )
     assert(stored == "Because", stored)
 end
 
@@ -1640,11 +1900,18 @@ function T.enter_in_a_thread_sends_the_marked_draft()
     vim.wait(1000, function()
         return status_at(buf, 3, 4) == nil
     end)
-    local comments, status, in_view = stored_comments(), status_at(buf, 3, 4), vim.api.nvim_get_current_win() ~= main
+    local comments, status, in_view =
+        stored_comments(), status_at(buf, 3, 4), vim.api.nvim_get_current_win() ~= main
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(#after_reply == 3 and after_reply[3].body == "Thanks" and after_reply[2].body == "Because", vim.inspect(after_reply))
-    assert(comments[2].body == "Because more" and status == nil and in_view, vim.inspect({ comments, status, in_view }))
+    assert(
+        #after_reply == 3 and after_reply[3].body == "Thanks" and after_reply[2].body == "Because",
+        vim.inspect(after_reply)
+    )
+    assert(
+        comments[2].body == "Because more" and status == nil and in_view,
+        vim.inspect({ comments, status, in_view })
+    )
 end
 
 -- Without a draft there is nothing to send, so it stays.
@@ -1655,10 +1922,14 @@ function T.enter_in_a_thread_without_a_draft_does_nothing()
         h.input("<CR>")
     end)
     vim.wait(100)
-    local after, comments, in_view = vim.fn.line("."), stored_comments(), vim.api.nvim_get_current_win() ~= main
+    local after, comments, in_view =
+        vim.fn.line("."), stored_comments(), vim.api.nvim_get_current_win() ~= main
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(after == row and in_view and #comments == 2 and #messages == 0, vim.inspect({ row, after, comments, messages }))
+    assert(
+        after == row and in_view and #comments == 2 and #messages == 0,
+        vim.inspect({ row, after, comments, messages })
+    )
 end
 
 -- The character under the view's cursor.

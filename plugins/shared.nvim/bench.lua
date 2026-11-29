@@ -73,7 +73,11 @@ end
 -- A commit's kept results, when from this machine with as many runs.
 local function kept(plugin, hash)
     local kept_results = not filter and hash and read_json(results_path(plugin, hash))
-    if kept_results and vim.deep_equal(kept_results.machine, machine) and kept_results.runs >= options.runs then
+    if
+        kept_results
+        and vim.deep_equal(kept_results.machine, machine)
+        and kept_results.runs >= options.runs
+    then
         return kept_results.benchmarks
     end
 end
@@ -81,12 +85,17 @@ end
 -- The benchmarks in the plugin directory, by name, in a new process.
 local function run(plugin_dir)
     local out = vim.fn.tempname()
-    local command = { vim.v.progpath, "--clean", "--headless", "-c", "luafile tests/bench.lua", "-c", "cq" }
+    local command =
+        { vim.v.progpath, "--clean", "--headless", "-c", "luafile tests/bench.lua", "-c", "cq" }
     if machine.pinned then
         command = vim.list_extend({ "taskset", "-c", machine.pinned }, command)
     end
-    local result = vim.system(command, { cwd = plugin_dir, env = { BENCH_OUT = out }, text = true }):wait()
-    assert(result.code == 0, plugin_dir .. " benchmarks failed:\n" .. result.stdout .. result.stderr)
+    local result = vim.system(command, { cwd = plugin_dir, env = { BENCH_OUT = out }, text = true })
+        :wait()
+    assert(
+        result.code == 0,
+        plugin_dir .. " benchmarks failed:\n" .. result.stdout .. result.stderr
+    )
     local results = assert(read_json(out))
     os.remove(out)
     return results
@@ -95,7 +104,8 @@ end
 -- Adds each benchmark's median and fastest time.
 local function add(into, results)
     for name, result in pairs(results) do
-        into[name] = into[name] or { unit = result.unit, order = result.order, medians = {}, min = math.huge }
+        into[name] = into[name]
+            or { unit = result.unit, order = result.order, medians = {}, min = math.huge }
         table.insert(into[name].medians, result.median)
         into[name].min = math.min(into[name].min, result.min)
     end
@@ -119,7 +129,12 @@ local function compare(current, base)
     local benchmarks = {}
     for _, name in ipairs(names) do
         local now = current[name]
-        local entry = { name = name, unit = now.unit, median = stats.median(now.medians), spread = stats.spread(now.medians) }
+        local entry = {
+            name = name,
+            unit = now.unit,
+            median = stats.median(now.medians),
+            spread = stats.spread(now.medians),
+        }
         if compared[name] then
             compared[name].p = table.remove(adjusted, 1)
             entry.base_median = stats.median(base[name].medians)
@@ -143,7 +158,9 @@ local function compare(current, base)
     local farthest_apart = vim.tbl_map(function(x)
         return x + options.runs
     end, fewest)
-    local calibration = base.calibrate and current.calibrate and stats.compare(base.calibrate.medians, current.calibrate.medians)
+    local calibration = base.calibrate
+        and current.calibrate
+        and stats.compare(base.calibrate.medians, current.calibrate.medians)
     return {
         benchmarks = benchmarks,
         removed = removed,
@@ -201,13 +218,22 @@ local ok, err = pcall(function()
             io.stderr:write("\r\27[K")
             for side, hash in pairs({ current = current_hash, base = base_hash }) do
                 if runs[side] and hash and not filter then
-                    write_json(results_path(plugin, hash), { hash = hash, machine = machine, runs = options.runs, benchmarks = runs[side] })
+                    write_json(
+                        results_path(plugin, hash),
+                        {
+                            hash = hash,
+                            machine = machine,
+                            runs = options.runs,
+                            benchmarks = runs[side],
+                        }
+                    )
                 end
             end
             current, base = current or runs.current, base or runs.base
             comparison.plugins[plugin] = compare(current, base)
             comparison.plugins[plugin].dirty = dirty
-            comparison.plugins[plugin].reused = { current = runs.current == nil, base = runs.base == nil }
+            comparison.plugins[plugin].reused =
+                { current = runs.current == nil, base = runs.base == nil }
         end
     end
 end)
@@ -216,6 +242,11 @@ if worktree then
 end
 assert(ok, err)
 
-local path = ("%s/%s-%s-vs-%s.json"):format(data_dir, os.date("%Y-%m-%dT%H%M%S"), head:sub(1, 7), base_hash:sub(1, 7))
+local path = ("%s/%s-%s-vs-%s.json"):format(
+    data_dir,
+    os.date("%Y-%m-%dT%H%M%S"),
+    head:sub(1, 7),
+    base_hash:sub(1, 7)
+)
 write_json(path, comparison)
 io.stdout:write(path .. "\n")

@@ -16,7 +16,11 @@ local float_options = { border = "rounded", prefix = "  ", header = "", severity
 -- Sets attributes on top of what the colorscheme gave the groups.
 local function merge_highlights(groups)
     for group, attributes in pairs(groups) do
-        vim.api.nvim_set_hl(0, group, vim.tbl_extend("force", vim.api.nvim_get_hl(0, { name = group }), attributes))
+        vim.api.nvim_set_hl(
+            0,
+            group,
+            vim.tbl_extend("force", vim.api.nvim_get_hl(0, { name = group }), attributes)
+        )
     end
 end
 
@@ -44,7 +48,10 @@ function M.setup()
     })
     -- Still needed by telescope.
     for _, name in ipairs({ "Error", "Warn", "Info", "Hint" }) do
-        vim.fn.sign_define("DiagnosticSign" .. name, { text = "", numhl = "DiagnosticSign" .. name })
+        vim.fn.sign_define(
+            "DiagnosticSign" .. name,
+            { text = "", numhl = "DiagnosticSign" .. name }
+        )
     end
 end
 

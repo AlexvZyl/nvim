@@ -79,7 +79,10 @@ function T.since_review_shows_everything_when_the_reviewed_blob_is_gone()
     local buf = setup(true)
     local session = require("review.session")
     local name = (session.branch .. ".." .. session.base_ref):gsub("/", "%%")
-    h.write(session.git_dir .. "/review/" .. name .. ".json", vim.json.encode({ reviewed = { [session.files[1].repo_path] = ("0"):rep(40) } }))
+    h.write(
+        session.git_dir .. "/review/" .. name .. ".json",
+        vim.json.encode({ reviewed = { [session.files[1].repo_path] = ("0"):rep(40) } })
+    )
     require("review.session").load_progress()
     require("review").view("since_review")
     local since = signed(buf)

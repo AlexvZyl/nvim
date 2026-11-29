@@ -15,9 +15,18 @@ Diff.__index = Diff
 
 function Diff.new(old, new)
     local hunks = {}
-    for _, hunk in ipairs(vim.text.diff(old.data, new.data, { result_type = "indices", indent_heuristic = true })) do
+    for _, hunk in
+        ipairs(
+            vim.text.diff(old.data, new.data, { result_type = "indices", indent_heuristic = true })
+        )
+    do
         local old_start, old_count, new_start, new_count = unpack(hunk)
-        hunks[#hunks + 1] = { old_start = old_start, old_count = old_count, new_start = new_start, new_count = new_count }
+        hunks[#hunks + 1] = {
+            old_start = old_start,
+            old_count = old_count,
+            new_start = new_start,
+            new_count = new_count,
+        }
     end
     return setmetatable({ old_text = old, new_text = new, hunks = hunks }, Diff)
 end

@@ -15,7 +15,8 @@ local function record(name, times, unit)
     end
     table.sort(times)
     local median = times[math.ceil(#times / 2)]
-    results[name] = { unit = unit, median = median, min = times[1], order = vim.tbl_count(results) + 1 }
+    results[name] =
+        { unit = unit, median = median, min = times[1], order = vim.tbl_count(results) + 1 }
     io.stdout:write(("%-16s %8.2f %8.2f %s\n"):format(name, median, times[1], unit))
 end
 
@@ -83,11 +84,15 @@ function M.cold(name, count, fn, prepare, unit)
     local times = {}
     -- The first fills the cache of the modules.
     for i = 0, count do
-        local result = vim.system({ vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script }, {
-            cwd = vim.uv.cwd(),
-            env = { BENCH_COLD = name, BENCH_COLD_OUT = path },
-            text = true,
-        }):wait()
+        local result = vim.system(
+            { vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script },
+            {
+                cwd = vim.uv.cwd(),
+                env = { BENCH_COLD = name, BENCH_COLD_OUT = path },
+                text = true,
+            }
+        )
+            :wait()
         local file = io.open(path)
         assert(result.code == 0 and file, name .. " failed:\n" .. result.stdout .. result.stderr)
         times[i] = tonumber(file:read("a"))

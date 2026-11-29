@@ -11,7 +11,9 @@ local restyled = {}
 -- "<line group>_<diagnostic group>", so the diagnostic group can be recovered. Nil groups give the other.
 local function combine(group, line_group, background_group)
     local diagnostic_group = group and group:match("^Review%a*Add_(.+)$") or group
-    diagnostic_group = not (diagnostic_group and diagnostic_group:match("^Review%a*Add$")) and diagnostic_group or nil
+    diagnostic_group = not (diagnostic_group and diagnostic_group:match("^Review%a*Add$"))
+            and diagnostic_group
+        or nil
     if not line_group or not diagnostic_group then
         return line_group or diagnostic_group
     end
@@ -28,16 +30,26 @@ end
 -- Gives the mark its changed line's background, or its own back when line_group is nil.
 local function restyle(bufnr, ns, mark, line_group)
     local id, row, col = mark[1], mark[2], mark[3]
-    local details, needs_update = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, id, { details = true })[3], false
+    local details, needs_update =
+        vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, id, { details = true })[3], false
     if details.sign_hl_group then
-        local group = combine(details.sign_hl_group, line_group, line_group and "ReviewSign" .. line_group:sub(7))
+        local group = combine(
+            details.sign_hl_group,
+            line_group,
+            line_group and "ReviewSign" .. line_group:sub(7)
+        )
         needs_update, details.sign_hl_group = group ~= details.sign_hl_group, group
     end
     local had_gutter = details.virt_lines_leftcol
     for _, chunks in ipairs(details.virt_lines or { details.virt_text }) do
         -- Removes the padding and gutter added last time.
         local last = chunks[#chunks]
-        if details.virt_lines and last and last[1]:match("^ +$") and (last[2] or ""):match("^Review%a*Add$") then
+        if
+            details.virt_lines
+            and last
+            and last[1]:match("^ +$")
+            and (last[2] or ""):match("^Review%a*Add$")
+        then
             table.remove(chunks)
             needs_update = true
         end
@@ -55,7 +67,8 @@ local function restyle(bufnr, ns, mark, line_group)
         -- Virtual lines get the gutter and padding like changed lines.
         if details.virt_lines and line_group then
             table.insert(chunks, { string.rep(" ", vim.o.columns), line_group })
-            local gutter = require("review.ui.buffer").get(bufnr):gutter(line_group == "ReviewLocalAdd", "Add")
+            local gutter =
+                require("review.ui.buffer").get(bufnr):gutter(line_group == "ReviewLocalAdd", "Add")
             table.insert(chunks, 1, gutter[2])
             table.insert(chunks, 1, gutter[1])
         end

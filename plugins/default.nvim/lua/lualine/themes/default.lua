@@ -1,5 +1,4 @@
-local P = require('default.palette')
-
+local P = require("default.palette")
 
 local function create_group(mode_color)
     local DEFAULT_SECTION = {
@@ -12,7 +11,6 @@ local function create_group(mode_color)
         c = DEFAULT_SECTION,
     }
 end
-
 
 return {
     normal = create_group(P.blue),

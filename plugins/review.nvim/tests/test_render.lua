@@ -5,7 +5,11 @@ local T = {}
 -- Committed: line 10 modified. Uncommitted: line 5 modified, line 7 deleted and the committed line 10 deleted.
 local function setup()
     local committed = h.edit(h.lines(12), { [10] = "mod 10" })
-    h.repo(h.lines(12), committed, h.edit(committed, { [5] = "local 5", [7] = false, [10] = false }))
+    h.repo(
+        h.lines(12),
+        committed,
+        h.edit(committed, { [5] = "local 5", [7] = false, [10] = false })
+    )
     return h.open()
 end
 
@@ -22,7 +26,10 @@ function T.committed_lines_have_a_solid_sign_and_background()
     assert(mark[4].sign_text == "│ ", vim.inspect(mark[4].sign_text))
     assert(mark[4].line_hl_group == "ReviewAdd" and mark[4].priority == 6, vim.inspect(mark[4]))
     local deleted = h.virt_lines(find(buf, "review_deleted", 10))
-    assert(#deleted == 1 and deleted[1].text == "line 10" and deleted[1].sign == "│", vim.inspect(deleted))
+    assert(
+        #deleted == 1 and deleted[1].text == "line 10" and deleted[1].sign == "│",
+        vim.inspect(deleted)
+    )
     assert(deleted[1].group == "ReviewSignDelete")
 end
 
@@ -45,11 +52,20 @@ function T.uncommitted_deletions_are_shown_with_a_dashed_sign()
     for _, line in ipairs(deleted) do
         by_text[line.text] = line
     end
-    assert(by_text["line 5"] and by_text["line 5"].group == "ReviewSignLocalDelete", vim.inspect(deleted))
+    assert(
+        by_text["line 5"] and by_text["line 5"].group == "ReviewSignLocalDelete",
+        vim.inspect(deleted)
+    )
     assert(by_text["line 7"] and by_text["line 7"].sign == "╎", vim.inspect(deleted))
     -- Deleting a line added by a commit shows it as deleted locally, under the line it replaced.
-    assert(by_text["mod 10"] and by_text["mod 10"].group == "ReviewSignLocalDelete", vim.inspect(deleted))
-    assert(by_text["line 10"] and by_text["line 10"].group == "ReviewSignDelete", vim.inspect(deleted))
+    assert(
+        by_text["mod 10"] and by_text["mod 10"].group == "ReviewSignLocalDelete",
+        vim.inspect(deleted)
+    )
+    assert(
+        by_text["line 10"] and by_text["line 10"].group == "ReviewSignDelete",
+        vim.inspect(deleted)
+    )
 end
 
 -- The text of all deleted lines from the top, in the order they show.
@@ -135,7 +151,13 @@ function T.deleted_lines_expand_tabs_and_scroll()
     -- Past the é, which is two bytes and one cell, and through the 日, which is two cells and cut shows as <.
     local shown = { text(0), text(2), text(5), text(8), text(13) }
     vim.wo.wrap = true
-    assert(vim.deep_equal(shown, { "    café x  日y", "  café x  日y", "afé x  日y", " x  日y", "<y" }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(
+            shown,
+            { "    café x  日y", "  café x  日y", "afé x  日y", " x  日y", "<y" }
+        ),
+        vim.inspect(shown)
+    )
     assert(width >= vim.o.columns, width)
 end
 
@@ -144,9 +166,18 @@ function T.deleting_in_a_changed_run_shortens_it()
     h.repo(h.lines(20), h.edit(h.lines(20), { [10] = "mod 10", [11] = "mod 11" }))
     local buf = h.open()
     h.keys("11Gdd")
-    local covering = vim.tbl_filter(function(mark)
-        return mark[2] <= 10 and mark[4].end_row >= 10
-    end, vim.api.nvim_buf_get_extmarks(buf, vim.api.nvim_create_namespace("review"), 0, -1, { details = true }))
+    local covering = vim.tbl_filter(
+        function(mark)
+            return mark[2] <= 10 and mark[4].end_row >= 10
+        end,
+        vim.api.nvim_buf_get_extmarks(
+            buf,
+            vim.api.nvim_create_namespace("review"),
+            0,
+            -1,
+            { details = true }
+        )
+    )
     assert(#covering == 0, vim.inspect(covering))
 end
 
@@ -242,14 +273,20 @@ function T.a_file_without_a_line_break_at_the_end_is_unchanged()
     local buf = h.open()
     local mark = h.marks(buf, "review", 3, 3)[1]
     assert(mark and mark[4].sign_text == "│ ", vim.inspect(mark))
-    assert(#h.marks(buf, "review_deleted", 1, 3) == 0, vim.inspect(h.marks(buf, "review_deleted", 1, 3)))
+    assert(
+        #h.marks(buf, "review_deleted", 1, 3) == 0,
+        vim.inspect(h.marks(buf, "review_deleted", 1, 3))
+    )
 end
 
 -- Its buffer has the same one empty line as an empty file's.
 function T.a_file_of_one_empty_line_is_unchanged()
     h.repo({ "" }, { "" })
     local buf = h.open()
-    assert(#h.marks(buf, "review_deleted", 1, 1) == 0, vim.inspect(h.marks(buf, "review_deleted", 1, 1)))
+    assert(
+        #h.marks(buf, "review_deleted", 1, 1) == 0,
+        vim.inspect(h.marks(buf, "review_deleted", 1, 1))
+    )
 end
 
 -- TextChanged comes before the redraw, rendered later the edit flashes without the deleted lines.
@@ -388,7 +425,10 @@ function T.deleted_lines_keep_their_background_over_syntax_with_its_own()
     end)[2]
     local background = vim.api.nvim_get_hl(0, { name = groups[3] or "", link = false }).bg
     local delete = vim.api.nvim_get_hl(0, { name = "ReviewDelete", link = false }).bg
-    assert(groups[#groups] ~= "@keyword.lua" and background == delete, vim.inspect({ groups, background, delete }))
+    assert(
+        groups[#groups] ~= "@keyword.lua" and background == delete,
+        vim.inspect({ groups, background, delete })
+    )
 end
 
 function T.deleted_lines_are_highlighted_in_the_language_they_are_in()
@@ -401,9 +441,12 @@ function T.deleted_lines_are_highlighted_in_the_language_they_are_in()
     require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, #block)[1][4].virt_lines[1]
     vim.bo[buf].filetype = ""
-    assert(vim.iter(chunks):any(function(chunk)
-        return type(chunk[2]) == "table" and chunk[2][2]:match("%.lua$")
-    end), vim.inspect(chunks))
+    assert(
+        vim.iter(chunks):any(function(chunk)
+            return type(chunk[2]) == "table" and chunk[2][2]:match("%.lua$")
+        end),
+        vim.inspect(chunks)
+    )
 end
 
 -- The highlight of the chunk of a deleted line showing text.
@@ -459,7 +502,10 @@ function T.deleted_lines_are_highlighted_in_the_languages_injected_in_them()
         return "none"
     end, marks)
     vim.bo[buf].filetype = ""
-    assert(#names == 2 and names[1]:match("%.vim$") and names[2]:match("%.vim$"), vim.inspect(marks))
+    assert(
+        #names == 2 and names[1]:match("%.vim$") and names[2]:match("%.vim$"),
+        vim.inspect(marks)
+    )
 end
 
 function T.deleted_lines_are_highlighted_again_when_the_filetype_changes()
@@ -469,9 +515,12 @@ function T.deleted_lines_are_highlighted_again_when_the_filetype_changes()
     require("review.ui.render").settled()
     local chunks = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines[1]
     vim.bo[buf].filetype = ""
-    assert(vim.iter(chunks):any(function(chunk)
-        return type(chunk[2]) == "table" and chunk[2][2]:match("^@keyword")
-    end), vim.inspect(chunks))
+    assert(
+        vim.iter(chunks):any(function(chunk)
+            return type(chunk[2]) == "table" and chunk[2][2]:match("^@keyword")
+        end),
+        vim.inspect(chunks)
+    )
 end
 
 -- With signcolumn=auto the first sign widens the gutter only once it is drawn, after the render.
@@ -539,8 +588,14 @@ function T.the_cursor_line_number_shows_only_in_its_window()
     vim.o.termguicolors = false
     vim.cmd.highlight("clear")
     require("review.config").set_highlights()
-    assert(seen[1] == plain and seen[4] == plain, "the other window's cursor line number shows: " .. vim.inspect(seen))
-    assert(seen[2] ~= plain and seen[3] ~= plain, "the cursor line number does not show: " .. vim.inspect(seen))
+    assert(
+        seen[1] == plain and seen[4] == plain,
+        "the other window's cursor line number shows: " .. vim.inspect(seen)
+    )
+    assert(
+        seen[2] ~= plain and seen[3] ~= plain,
+        "the cursor line number does not show: " .. vim.inspect(seen)
+    )
 end
 
 function T.diagnostic_signs_on_changed_lines_get_the_review_background()
@@ -562,14 +617,22 @@ function T.diagnostic_signs_on_changed_lines_get_the_review_background()
     local function groups()
         local found = {}
         local sign_ns = vim.diagnostic.get_namespace(ns).user_data.sign_ns
-        for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, sign_ns, 0, -1, { details = true })) do
+        for _, mark in
+            ipairs(vim.api.nvim_buf_get_extmarks(buf, sign_ns, 0, -1, { details = true }))
+        do
             found[mark[2] + 1] = mark[4].sign_hl_group
         end
         return found
     end
     local function texts(line)
         local virt_ns = vim.diagnostic.get_namespace(ns).user_data.virt_text_ns
-        local mark = vim.api.nvim_buf_get_extmarks(buf, virt_ns, { line - 1, 0 }, { line - 1, -1 }, { details = true })[1]
+        local mark = vim.api.nvim_buf_get_extmarks(
+            buf,
+            virt_ns,
+            { line - 1, 0 },
+            { line - 1, -1 },
+            { details = true }
+        )[1]
         return vim.tbl_map(function(chunk)
             return chunk[2] or "none"
         end, mark[4].virt_text)
@@ -590,12 +653,21 @@ function T.diagnostic_signs_on_changed_lines_get_the_review_background()
     assert(ok, vim.inspect({ signs, hl }))
     assert(local_bg == 0x003300, vim.inspect(edited))
     assert(undone[2] == "DiagnosticSignError" and undone[10] == signs[10], vim.inspect(undone))
-    assert(stopped[2] == "DiagnosticSignError" and stopped[10] == "DiagnosticSignError", vim.inspect(stopped))
+    assert(
+        stopped[2] == "DiagnosticSignError" and stopped[10] == "DiagnosticSignError",
+        vim.inspect(stopped)
+    )
     for _, group in ipairs(virt) do
-        assert(vim.api.nvim_get_hl(0, { name = group, link = false }).bg == 0x004400, vim.inspect(virt))
+        assert(
+            vim.api.nvim_get_hl(0, { name = group, link = false }).bg == 0x004400,
+            vim.inspect(virt)
+        )
     end
     assert(vim.tbl_contains(stopped_virt, "DiagnosticVirtualTextError"), vim.inspect(stopped_virt))
-    assert(vim.api.nvim_get_hl(0, { name = virt[#virt], link = false }).fg == 0xff0000, vim.inspect(virt))
+    assert(
+        vim.api.nvim_get_hl(0, { name = virt[#virt], link = false }).fg == 0xff0000,
+        vim.inspect(virt)
+    )
 end
 
 function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
@@ -606,7 +678,11 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesError", { fg = "#ff0000" })
     local ns = vim.api.nvim_create_namespace("test_virtual_lines")
     vim.diagnostic.config({ virtual_lines = true, virtual_text = false }, ns)
-    vim.diagnostic.set(ns, buf, { { lnum = 9, col = 0, message = "changed", severity = vim.diagnostic.severity.ERROR } })
+    vim.diagnostic.set(
+        ns,
+        buf,
+        { { lnum = 9, col = 0, message = "changed", severity = vim.diagnostic.severity.ERROR } }
+    )
     local function chunks()
         local virt_ns = vim.diagnostic.get_namespace(ns).user_data.virt_lines_ns
         local mark = vim.api.nvim_buf_get_extmarks(buf, virt_ns, 0, -1, { details = true })[1]
@@ -678,7 +754,8 @@ function T.hunk_jumps_stop_at_the_first_and_last_hunk()
         return vim.fn.line(".")
     end
     vim.cmd("normal! 1G")
-    local lines = { jump("]h"), jump("]h"), jump("]h"), jump("]h"), jump("[h"), jump("[h"), jump("[h") }
+    local lines =
+        { jump("]h"), jump("]h"), jump("]h"), jump("]h"), jump("[h"), jump("[h"), jump("[h") }
     assert(vim.deep_equal(lines, { 5, 15, 25, 25, 15, 5, 5 }), vim.inspect(lines))
 end
 
@@ -699,7 +776,10 @@ function T.an_error_stops_the_review_with_a_message()
     diagnostics.apply, vim.notify = apply, notify
     local active = require("review").active()
     require("review").stop()
-    assert(not active and #messages == 1 and messages[1]:find("broken"), vim.inspect({ active, messages }))
+    assert(
+        not active and #messages == 1 and messages[1]:find("broken"),
+        vim.inspect({ active, messages })
+    )
 end
 
 -- Starting the review notifies why it cannot, as a warning, which unlike an error does not fail the command.

@@ -6,9 +6,16 @@ local shared = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 local function exit_code(body, env)
     local root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/tests", "p")
-    vim.fn.writefile({ "return { test = function() " .. body .. " end }" }, root .. "/tests/test_it.lua")
+    vim.fn.writefile(
+        { "return { test = function() " .. body .. " end }" },
+        root .. "/tests/test_it.lua"
+    )
     local run = ("lua vim.opt.rtp:prepend(%q) require('shared.test').run(%q)"):format(shared, root)
-    return vim.system({ vim.v.progpath, "--clean", "--headless", "-c", run }, { timeout = 10000, env = env }):wait().code
+    return vim.system(
+        { vim.v.progpath, "--clean", "--headless", "-c", run },
+        { timeout = 10000, env = env }
+    )
+        :wait().code
 end
 
 -- CI goes by it.
@@ -21,7 +28,10 @@ end
 function T.a_test_that_does_not_finish_times_out()
     local started = vim.uv.now()
     local code = exit_code("coroutine.yield()", { TEST_TIMEOUT = "200" })
-    assert(code == 1 and vim.uv.now() - started < 5000, vim.inspect({ code, vim.uv.now() - started }))
+    assert(
+        code == 1 and vim.uv.now() - started < 5000,
+        vim.inspect({ code, vim.uv.now() - started })
+    )
 end
 
 -- Like q typed into a buffer, waiting for its register.

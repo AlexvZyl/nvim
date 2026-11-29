@@ -41,7 +41,10 @@ function T.changes_are_significant_beyond_noise_and_the_threshold()
         return x * 0.99
     end, base)
     local compared = stats.compare(base, faster)
-    assert(stats.verdict(compared) == "faster" and math.abs(compared.ratio - 0.8) < 1e-9, vim.inspect(compared))
+    assert(
+        stats.verdict(compared) == "faster" and math.abs(compared.ratio - 0.8) < 1e-9,
+        vim.inspect(compared)
+    )
     assert(stats.verdict(stats.compare(faster, base)) == "slower")
     assert(stats.verdict(stats.compare(base, barely)) == "same")
     assert(stats.verdict(stats.compare(base, { 9, 11, 10.5, 9.5 })) == "same")

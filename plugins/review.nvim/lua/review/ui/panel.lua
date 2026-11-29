@@ -37,7 +37,9 @@ local window_options = {
 }
 
 function M.is_open()
-    return winid ~= nil and vim.api.nvim_win_is_valid(winid) and vim.api.nvim_win_get_buf(winid) == bufnr
+    return winid ~= nil
+        and vim.api.nvim_win_is_valid(winid)
+        and vim.api.nvim_win_get_buf(winid) == bufnr
 end
 
 -- Rows
@@ -57,7 +59,8 @@ local function layout(path)
         local name = vim.fn.fnamemodify(path, ":t")
         local icon, icon_hl = require("nvim-web-devicons").get_icon(name, nil, { default = true })
         layouts[path] = {
-            dir = dirs[1] == "." and "" or table.concat(dirs, "/", 1, math.min(config.options.depth, #dirs)),
+            dir = dirs[1] == "." and ""
+                or table.concat(dirs, "/", 1, math.min(config.options.depth, #dirs)),
             text = icon .. " " .. name,
             icon_end = #icon,
             icon_hl = icon_hl,
@@ -89,10 +92,16 @@ local function count_chunks(file)
     local forge = package.loaded["review.forge"]
     local open_threads = forge and forge.open_counts[file.repo_path]
     if open_threads then
-        table.insert(chunks, { config.options.forge.thread_icon .. " " .. open_threads .. " ", "ReviewPanelThreads" })
+        table.insert(
+            chunks,
+            { config.options.forge.thread_icon .. " " .. open_threads .. " ", "ReviewPanelThreads" }
+        )
     end
     local lines_added, lines_removed = file:counts_to_show()
-    for _, count in ipairs({ { lines_added, "+", "ReviewPanelAdded" }, { lines_removed, "-", "ReviewPanelRemoved" } }) do
+    for _, count in ipairs({
+        { lines_added, "+", "ReviewPanelAdded" },
+        { lines_removed, "-", "ReviewPanelRemoved" },
+    }) do
         local number, sign, group = count[1], count[2], count[3]
         if (number or 0) > 0 then
             table.insert(chunks, { sign .. number .. " ", group })
@@ -112,14 +121,26 @@ local function extmarks(file, text, header)
                 end_col = file_layout.icon_end,
                 hl_group = file_layout.icon_hl,
                 virt_text = dot and { { " ●", dot } } or nil,
-                virt_lines = header and { { { " " .. FOLDER .. (header ~= "" and " " .. header or ""), "ReviewPanelDir" } } } or nil,
+                virt_lines = header
+                        and {
+                            {
+                                {
+                                    " " .. FOLDER .. (header ~= "" and " " .. header or ""),
+                                    "ReviewPanelDir",
+                                },
+                            },
+                        }
+                    or nil,
                 virt_lines_above = true,
                 virt_lines_leftcol = true,
             },
         },
     }
     if file.is_deleted then
-        table.insert(found, { file_layout.icon_end + 1, { end_col = #text, hl_group = "ReviewPanelDeleted" } })
+        table.insert(
+            found,
+            { file_layout.icon_end + 1, { end_col = #text, hl_group = "ReviewPanelDeleted" } }
+        )
     end
     local counts = count_chunks(file)
     if #counts > 0 then
@@ -134,7 +155,10 @@ local function build_rows(files)
     local rows = {}
     for _, dir in ipairs(dirs) do
         for i, file in ipairs(by_dir[dir]) do
-            table.insert(rows, { file = file, text = layout(file.path).text, header = i == 1 and dir or nil })
+            table.insert(
+                rows,
+                { file = file, text = layout(file.path).text, header = i == 1 and dir or nil }
+            )
         end
         rows[#rows].ends_group = true
     end
@@ -157,7 +181,13 @@ local function done_lines(reviewed_count, width, height)
         table.insert(message, { "Nothing to review", "Comment" })
     else
         table.insert(message, { "Review complete", "Normal" })
-        table.insert(message, { ("%d file%s reviewed"):format(reviewed_count, reviewed_count == 1 and "" or "s"), "Comment" })
+        table.insert(
+            message,
+            {
+                ("%d file%s reviewed"):format(reviewed_count, reviewed_count == 1 and "" or "s"),
+                "Comment",
+            }
+        )
         if undo then
             vim.list_extend(message, { { "", "Comment" }, { undo .. " to undo", "Comment" } })
         end
@@ -190,8 +220,18 @@ end
 local function show_done()
     vim.api.nvim_buf_clear_namespace(bufnr, done_namespace, 0, -1)
     if #rows == 0 then
-        local lines = done_lines(#session.files, vim.api.nvim_win_get_width(winid), vim.api.nvim_win_get_height(winid))
-        vim.api.nvim_buf_set_extmark(bufnr, done_namespace, 0, 0, { virt_lines = lines, virt_lines_leftcol = true })
+        local lines = done_lines(
+            #session.files,
+            vim.api.nvim_win_get_width(winid),
+            vim.api.nvim_win_get_height(winid)
+        )
+        vim.api.nvim_buf_set_extmark(
+            bufnr,
+            done_namespace,
+            0,
+            0,
+            { virt_lines = lines, virt_lines_leftcol = true }
+        )
     end
 end
 
@@ -199,7 +239,13 @@ local function mark_selected()
     vim.api.nvim_buf_clear_namespace(bufnr, selected_namespace, 0, -1)
     for i, row in ipairs(rows) do
         if row.file.repo_path == selected_repo_path then
-            vim.api.nvim_buf_set_extmark(bufnr, selected_namespace, i - 1, 0, { line_hl_group = "ReviewPanelLine" })
+            vim.api.nvim_buf_set_extmark(
+                bufnr,
+                selected_namespace,
+                i - 1,
+                0,
+                { line_hl_group = "ReviewPanelLine" }
+            )
             return i
         end
     end
@@ -209,9 +255,15 @@ end
 local function draw(cursor_line)
     rows = build_rows(session.files)
     vim.bo[bufnr].modifiable = true
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, vim.tbl_map(function(row)
-        return row.text
-    end, rows))
+    vim.api.nvim_buf_set_lines(
+        bufnr,
+        0,
+        -1,
+        false,
+        vim.tbl_map(function(row)
+            return row.text
+        end, rows)
+    )
     vim.bo[bufnr].modifiable = false
     vim.api.nvim_buf_clear_namespace(bufnr, rows_namespace, 0, -1)
     for i, row in ipairs(rows) do
@@ -258,8 +310,15 @@ end
 
 -- The previous window, any other one, or a new one.
 local function target_window()
-    for _, candidate in ipairs({ vim.fn.win_getid(vim.fn.winnr("#")), unpack(vim.api.nvim_tabpage_list_wins(0)) }) do
-        if candidate ~= 0 and candidate ~= winid and vim.api.nvim_win_get_config(candidate).relative == "" then
+    for _, candidate in ipairs({
+        vim.fn.win_getid(vim.fn.winnr("#")),
+        unpack(vim.api.nvim_tabpage_list_wins(0)),
+    }) do
+        if
+            candidate ~= 0
+            and candidate ~= winid
+            and vim.api.nvim_win_get_config(candidate).relative == ""
+        then
             return candidate
         end
     end
@@ -326,7 +385,8 @@ local function create_buffer()
     vim.api.nvim_create_autocmd("BufWinLeave", {
         buffer = bufnr,
         callback = function()
-            saved_view = vim.api.nvim_get_current_win() == winid and vim.fn.winsaveview() or saved_view
+            saved_view = vim.api.nvim_get_current_win() == winid and vim.fn.winsaveview()
+                or saved_view
         end,
     })
     map("n", keymaps.open, open_selected_row)
@@ -392,7 +452,14 @@ end
 
 -- Moves a buffer opened in the panel, like with :edit, to the previous window and focuses it.
 function M.guard()
-    if not (winid and vim.api.nvim_win_is_valid(winid) and bufnr and vim.api.nvim_buf_is_valid(bufnr)) then
+    if
+        not (
+            winid
+            and vim.api.nvim_win_is_valid(winid)
+            and bufnr
+            and vim.api.nvim_buf_is_valid(bufnr)
+        )
+    then
         return
     end
     local opened_buf = vim.api.nvim_win_get_buf(winid)
@@ -436,7 +503,11 @@ end
 -- Restores panel options changed by :set while in it.
 function M.option_set()
     local option = vim.fn.expand("<amatch>")
-    if window_options[option] ~= nil and M.is_open() and vim.api.nvim_get_current_win() == winid then
+    if
+        window_options[option] ~= nil
+        and M.is_open()
+        and vim.api.nvim_get_current_win() == winid
+    then
         vim.wo[winid][0][option] = window_options[option]
     end
 end
@@ -452,8 +523,15 @@ function M.winbar()
     local total_weight = session.total_progress_weight
     -- 100% only once no files are left.
     local done = #rows == 0
-    local percent = done and 100 or total_weight > 0 and math.min(math.floor((total_weight - remaining_weight) / total_weight * 100), 99) or 0
-    local icon = done and DONE or percent == 0 and EMPTY or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
+    local percent = done and 100
+        or total_weight > 0 and math.min(
+            math.floor((total_weight - remaining_weight) / total_weight * 100),
+            99
+        )
+        or 0
+    local icon = done and DONE
+        or percent == 0 and EMPTY
+        or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
     local progress = ("%d%%%% %s"):format(percent, icon)
     local branches = ("%s  %s"):format(session.branch, session.base_ref)
     if vim.fn.strdisplaywidth(branches .. progress) + 7 > vim.api.nvim_win_get_width(0) then
@@ -468,7 +546,8 @@ function M.number()
     if not row then
         return ""
     end
-    return (row.file.repo_path == selected_repo_path and "%#ReviewPanelNr#" or "") .. (row.ends_group and "└─" or "├─")
+    return (row.file.repo_path == selected_repo_path and "%#ReviewPanelNr#" or "")
+        .. (row.ends_group and "└─" or "├─")
 end
 
 return M

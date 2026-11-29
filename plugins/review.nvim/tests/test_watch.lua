@@ -138,7 +138,10 @@ function T.a_reviewed_file_comes_back_changed_once_committed_again()
     end, "reviewed file not back")
     local mark = h.marks(panel_buf, "review_panel", 1, 1)[1]
     require("review").stop()
-    assert(mark and mark[4].virt_text and mark[4].virt_text[1][2] == "ReviewChanged", vim.inspect(mark))
+    assert(
+        mark and mark[4].virt_text and mark[4].virt_text[1][2] == "ReviewChanged",
+        vim.inspect(mark)
+    )
 end
 
 -- A file that comes in once the review was saved is marked new until opened.
@@ -162,7 +165,10 @@ function T.a_file_added_later_is_new_until_opened()
     local opened = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
     local cleared = dot()
     require("review").stop()
-    assert(marked == "ReviewNew" and not cleared and opened:match("added.txt$"), vim.inspect({ marked, cleared, opened }))
+    assert(
+        marked == "ReviewNew" and not cleared and opened:match("added.txt$"),
+        vim.inspect({ marked, cleared, opened })
+    )
 end
 
 return T

@@ -17,6 +17,6 @@ require("tree-sitter-manager").setup({
         "gdscript",
         "sql",
         "glsl",
-        "gdshader"
+        "gdshader",
     },
 })

@@ -43,7 +43,10 @@ end
 local function gutter_chunks(gutter_width, uncommitted, kind)
     local text = sign_text(uncommitted)
     local sign = text .. string.rep(" ", gutter_width - 1 - vim.fn.strdisplaywidth(text))
-    return { { " ", hl_ids.LineNr }, { sign, hl_ids["ReviewSign" .. (uncommitted and "Local" or "") .. kind] } }
+    return {
+        { " ", hl_ids.LineNr },
+        { sign, hl_ids["ReviewSign" .. (uncommitted and "Local" or "") .. kind] },
+    }
 end
 
 -- A deleted line as chunks: highlighted by byte, scrolled by leftcol and padded to the window's edge.
@@ -56,7 +59,10 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
         if chunks[1] and part_group == last_group then
             chunks[#chunks][1] = chunks[#chunks][1] .. part
         else
-            table.insert(chunks, { part, part_group and { line_id, hl_ids[part_group], background_id } or line_id })
+            table.insert(
+                chunks,
+                { part, part_group and { line_id, hl_ids[part_group], background_id } or line_id }
+            )
         end
         last_group = part_group
     end
@@ -81,7 +87,11 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
             run_start = nil
         end
         if blank then
-            add(code == 9 and string.rep(" ", visible_cells) or "<" .. string.rep(" ", visible_cells - 1), byte_group)
+            add(
+                code == 9 and string.rep(" ", visible_cells)
+                    or "<" .. string.rep(" ", visible_cells - 1),
+                byte_group
+            )
         elseif visible_cells > 0 then
             run_start = run_start or byte
         end
@@ -171,7 +181,9 @@ end
 
 -- New Files from git. Unchanged texts keep their diffs and highlights.
 function Buffer:set_files(base, head)
-    local unchanged = self.base and text_of(self.base).data == text_of(base).data and text_of(self.head).data == text_of(head).data
+    local unchanged = self.base
+        and text_of(self.base).data == text_of(base).data
+        and text_of(self.head).data == text_of(head).data
     if not unchanged then
         self.base, self.head = base, head
         -- Indexed once loaded, as deleted lines are read from them.
@@ -198,7 +210,9 @@ function Buffer:update()
     self.files_changed = false
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     -- As written to disk. An empty buffer still has one empty line.
-    local empty = #lines == 1 and lines[1] == "" and vim.api.nvim_buf_call(bufnr, vim.fn.wordcount).bytes == 0
+    local empty = #lines == 1
+        and lines[1] == ""
+        and vim.api.nvim_buf_call(bufnr, vim.fn.wordcount).bytes == 0
     local data = empty and "" or table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or "")
     local base_text, head_text = text_of(self.base), text_of(self.head)
     if data == head_text.data then
@@ -216,7 +230,8 @@ function Buffer:update()
     if self.rendered_lines then
         scroll.keep(bufnr, self.rendered_lines, lines)
     end
-    self.rendered_lines, self.rendered_diff, self.rendered_tick = lines, self.from_base, vim.b[bufnr].changedtick
+    self.rendered_lines, self.rendered_diff, self.rendered_tick =
+        lines, self.from_base, vim.b[bufnr].changedtick
 end
 
 function Buffer:render()
@@ -245,7 +260,9 @@ end
 -- Keeps marks already on the right lines.
 function Buffer:sign_added_lines()
     local bufnr, existing = self.bufnr, {}
-    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, Buffer.namespace, 0, -1, { details = true })) do
+    for _, mark in
+        ipairs(vim.api.nvim_buf_get_extmarks(bufnr, Buffer.namespace, 0, -1, { details = true }))
+    do
         local mark_key = mark[2] .. " " .. mark[4].end_row .. " " .. mark[4].line_hl_group
         -- Edits can move marks onto the same lines.
         if existing[mark_key] then
@@ -267,7 +284,13 @@ function Buffer:sign_added_lines()
             if existing[mark_key] then
                 existing[mark_key] = nil
             else
-                Buffer.sign(bufnr, run_start, line - 1, changed_lines[run_start] == "ReviewLocalAdd", "Add")
+                Buffer.sign(
+                    bufnr,
+                    run_start,
+                    line - 1,
+                    changed_lines[run_start] == "ReviewLocalAdd",
+                    "Add"
+                )
             end
             run_start = nil
         end
@@ -294,7 +317,10 @@ local function measure_gutter(winid, bufnr)
     local statuscolumn = vim.wo[winid].statuscolumn
     if statuscolumn ~= "" and vim.api.nvim_win_get_buf(winid) == bufnr then
         local last_line = vim.api.nvim_buf_line_count(bufnr)
-        return vim.api.nvim_eval_statusline(statuscolumn, { winid = winid, use_statuscol_lnum = last_line }).width
+        return vim.api.nvim_eval_statusline(
+            statuscolumn,
+            { winid = winid, use_statuscol_lnum = last_line }
+        ).width
     end
     return vim.fn.getwininfo(winid)[1].textoff
 end
@@ -331,7 +357,8 @@ function Buffer:deleted_style()
         lang = vim.treesitter.language.get_lang(vim.bo[bufnr].filetype),
     }
     style.blocks = injected_blocks(bufnr, style.lang)
-    local parts = { style.leftcol, style.tabstop, style.lang or "", self.gutter_width, vim.o.columns }
+    local parts =
+        { style.leftcol, style.tabstop, style.lang or "", self.gutter_width, vim.o.columns }
     for _, block in ipairs(style.blocks) do
         table.insert(parts, table.concat(block, ","))
     end
@@ -345,7 +372,8 @@ local function lang_at(row, style)
     for _, block in ipairs(style.blocks) do
         local first_row, last_row = block[1], block[2]
         if row - 1 >= first_row and row - 1 <= last_row or row >= first_row and row <= last_row then
-            lang, lines_above, lines_below = block[3], math.max(row - first_row, 0), math.max(last_row - row + 1, 0)
+            lang, lines_above, lines_below =
+                block[3], math.max(row - first_row, 0), math.max(last_row - row + 1, 0)
         end
     end
     return lang, lines_above, lines_below
@@ -372,7 +400,8 @@ function Buffer:deleted_by_row()
         -- Without committed deletions, the base has none to show.
         local none = not uncommitted and next(self.committed_positions) == nil
         for old_line, index, row in diff:each_deleted_line() do
-            local position = not none and (uncommitted and old_line or self.committed_positions[old_line])
+            local position = not none
+                and (uncommitted and old_line or self.committed_positions[old_line])
             if position then
                 shown_deleted[old_line] = true
                 by_row[row] = by_row[row] or {}
@@ -412,8 +441,23 @@ end
 
 function Buffer:deleted_line_chunks(deleted, style, lang, lines_above, lines_below)
     local state = self:syntax_state(deleted.text)
-    local highlights = lang and syntax.highlight(deleted.text, state, lang, deleted.old_line, lines_above, lines_below) or {}
-    local chunks = deleted_text_chunks(deleted.line, highlights, deleted.uncommitted, style.leftcol, style.tabstop)
+    local highlights = lang
+            and syntax.highlight(
+                deleted.text,
+                state,
+                lang,
+                deleted.old_line,
+                lines_above,
+                lines_below
+            )
+        or {}
+    local chunks = deleted_text_chunks(
+        deleted.line,
+        highlights,
+        deleted.uncommitted,
+        style.leftcol,
+        style.tabstop
+    )
     return vim.list_extend(self:gutter(deleted.uncommitted, "Delete"), chunks)
 end
 

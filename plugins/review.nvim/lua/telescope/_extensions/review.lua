@@ -15,7 +15,8 @@ local function struck_through(opts)
             entry.display = function(this_entry)
                 local text, highlights = default_display(this_entry)
                 highlights = highlights or {}
-                local path_start = opts.disable_devicons and 0 or (highlights[1] and highlights[1][1][2] or 0)
+                local path_start = opts.disable_devicons and 0
+                    or (highlights[1] and highlights[1][1][2] or 0)
                 table.insert(highlights, { { path_start, #text }, "ReviewPanelDeleted" })
                 return text, highlights
             end

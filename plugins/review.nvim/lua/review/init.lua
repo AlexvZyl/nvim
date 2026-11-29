@@ -62,7 +62,10 @@ end)
 local function when_threads(fn)
     return when_active(function()
         if not config.options.forge.enabled then
-            return vim.notify("Threads are off, set forge.enabled to show them", vim.log.levels.WARN)
+            return vim.notify(
+                "Threads are off, set forge.enabled to show them",
+                vim.log.levels.WARN
+            )
         end
         fn(require("review.forge"))
     end)
@@ -112,7 +115,10 @@ local function safely(fn)
         if not ok then
             pcall(M.stop)
             vim.schedule(function()
-                vim.notify("review.nvim stopped after an error, run :Review to resume:\n" .. message, vim.log.levels.ERROR)
+                vim.notify(
+                    "review.nvim stopped after an error, run :Review to resume:\n" .. message,
+                    vim.log.levels.ERROR
+                )
             end)
         end
     end

@@ -179,7 +179,11 @@ local plugins = {
                 desc = "Review files",
             },
         },
-        dependencies = { "shared.nvim", "nvim-telescope/telescope.nvim", "nvim-tree/nvim-web-devicons" },
+        dependencies = {
+            "shared.nvim",
+            "nvim-telescope/telescope.nvim",
+            "nvim-tree/nvim-web-devicons",
+        },
         config = function()
             require("alex.plugins.review")
         end,

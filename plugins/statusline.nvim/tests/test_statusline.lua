@@ -34,8 +34,14 @@ function T.the_mode_shows_with_its_highlight()
     press("i<Cmd>lua _G.statusline_test = require('statusline').render()<CR><Esc>")
     local insert = _G.statusline_test
     _G.statusline_test = nil
-    assert(normal:find("%#StatuslineModeNormal# ", 1, true) and normal:find("NORMAL", 1, true), normal)
-    assert(insert:find("%#StatuslineModeInsert# ", 1, true) and insert:find("INSERT", 1, true), insert)
+    assert(
+        normal:find("%#StatuslineModeNormal# ", 1, true) and normal:find("NORMAL", 1, true),
+        normal
+    )
+    assert(
+        insert:find("%#StatuslineModeInsert# ", 1, true) and insert:find("INSERT", 1, true),
+        insert
+    )
 end
 
 -- Like operator pending, by the mode they are in.
@@ -76,7 +82,11 @@ function T.diagnostics_are_counted_by_severity()
         return { lnum = 0, col = 0, message = "x", severity = level }
     end
     local empty = parts.diagnostics()
-    vim.diagnostic.set(ns, 0, { diagnostic(severity.ERROR), diagnostic(severity.ERROR), diagnostic(severity.HINT) })
+    vim.diagnostic.set(
+        ns,
+        0,
+        { diagnostic(severity.ERROR), diagnostic(severity.ERROR), diagnostic(severity.HINT) }
+    )
     local letters = parts.diagnostics()
     vim.diagnostic.config({ signs = { text = { [severity.ERROR] = "!" } } })
     local signs = parts.diagnostics()
@@ -89,7 +99,10 @@ end
 
 -- Clients by name, efm by the linters it runs for the filetype, and prompts keep the clients of the buffer before.
 function T.lsp_clients_show_by_name()
-    local efm = { name = "efm", config = { settings = { languages = { lua = { { lintSource = "luacheck" }, {} } } } } }
+    local efm = {
+        name = "efm",
+        config = { settings = { languages = { lua = { { lintSource = "luacheck" }, {} } } } },
+    }
     local shown = {}
     with(vim.lsp, "get_clients", function(_)
         return { { name = "lua_ls" }, efm }
@@ -124,7 +137,10 @@ function T.an_unknown_mode_shows_once_as_an_error()
         end, function()
             local drawn = statusline.render()
             press("<Ignore>")
-            assert(drawn:find("??????", 1, true) and drawn:find("StatuslineModeUnknown", 1, true), drawn)
+            assert(
+                drawn:find("??????", 1, true) and drawn:find("StatuslineModeUnknown", 1, true),
+                drawn
+            )
         end)
     end)
     assert(#messages == 1 and messages[1]:find("?", 1, true), vim.inspect(messages))

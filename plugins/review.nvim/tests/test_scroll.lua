@@ -4,14 +4,17 @@ local T = {}
 
 -- Committed hunks of every kind: lines deleted, modified, added, and modified with more lines added.
 local function setup()
-    h.repo(h.lines(100), h.edit(h.lines(100), {
-        [20] = false,
-        [21] = false,
-        [31] = "mod 31",
-        [32] = "mod 32",
-        [40] = { "line 40", "add 40a", "add 40b" },
-        [50] = { "mod 50", "add 50" },
-    }))
+    h.repo(
+        h.lines(100),
+        h.edit(h.lines(100), {
+            [20] = false,
+            [21] = false,
+            [31] = "mod 31",
+            [32] = "mod 32",
+            [40] = { "line 40", "add 40a", "add 40b" },
+            [50] = { "mod 50", "add 50" },
+        })
+    )
     return h.open()
 end
 
@@ -38,7 +41,14 @@ local function same_top(a, b)
 end
 
 local function describe(a, b)
-    return ("top %d/%d row %d -> top %d/%d row %d"):format(a.top, a.fill, a.row, b.top, b.fill, b.row)
+    return ("top %d/%d row %d -> top %d/%d row %d"):format(
+        a.top,
+        a.fill,
+        a.row,
+        b.top,
+        b.fill,
+        b.row
+    )
 end
 
 -- An edit then its undo, checking the view after both. The selection is made first, as it can scroll.
@@ -81,7 +91,8 @@ end
 
 -- With the top in place, and further when deleted lines come to sit above the new line.
 local function moves_down(before, after)
-    return (after.row <= before.row or not same_top(before, after)) and describe(before, after) or nil
+    return (after.row <= before.row or not same_top(before, after)) and describe(before, after)
+        or nil
 end
 
 function T.typing_keeps_the_line_in_place()
@@ -115,7 +126,9 @@ function T.commenting_lines_keeps_the_screen_in_place()
         h.keys("gcj", true, true)
         local after = h.view()
         h.keys("u")
-        return keeps_top(before, after) or not same_top(before, h.view()) and "undo: " .. describe(before, h.view()) or nil
+        return keeps_top(before, after)
+            or not same_top(before, h.view()) and "undo: " .. describe(before, h.view())
+            or nil
     end)
 end
 
@@ -144,10 +157,16 @@ function T.deleting_lines_at_the_top_shows_them()
         h.place(line, 0)
         h.keys("dj")
         local view = h.view()
-        assert(view.top == line and view.fill == 2 and view.row == 3, line .. ": " .. vim.inspect(view))
+        assert(
+            view.top == line and view.fill == 2 and view.row == 3,
+            line .. ": " .. vim.inspect(view)
+        )
         h.keys("u")
         view = h.view()
-        assert(view.top == line and view.fill == 0 and view.row == 1, line .. " undo: " .. vim.inspect(view))
+        assert(
+            view.top == line and view.fill == 0 and view.row == 1,
+            line .. " undo: " .. vim.inspect(view)
+        )
     end
 end
 
@@ -176,7 +195,8 @@ function T.typed_keys_keep_the_line_in_place_and_scroll_the_deleted_lines()
     h.input("Ax<Esc>")
     local after = h.view()
     h.input("u45Gztzl")
-    local chunks = h.marks(vim.api.nvim_get_current_buf(), "review_deleted", 50, 50)[1][4].virt_lines[1]
+    local chunks =
+        h.marks(vim.api.nvim_get_current_buf(), "review_deleted", 50, 50)[1][4].virt_lines[1]
     require("review").stop()
     assert(before.row == after.row, describe(before, after))
     assert(chunks[3][1]:sub(1, 6) == "ine 50", vim.inspect(chunks))
@@ -184,19 +204,28 @@ end
 
 function T.deleting_down_with_a_motion_drops_the_cursor_below()
     edit("dj", function(before, after)
-        return (keeps_top(before, after) or after.line ~= before.line) and describe(before, after) or nil
+        return (keeps_top(before, after) or after.line ~= before.line) and describe(before, after)
+            or nil
     end)
 end
 
 -- Like a selection up, the cursor goes on the line above the deleted lines.
 local function deletes_up(keys, count)
-    edit(keys, function(before, after)
-        local line = math.max(before.line - count, 1)
-        local top = before.top > line and line or before.top
-        return (after.top ~= top or after.line ~= line) and describe(before, after) .. " line " .. after.line or nil
-    end, nil, nil, function(after, undone)
-        return after.top ~= undone.top and describe(after, undone) or nil
-    end)
+    edit(
+        keys,
+        function(before, after)
+            local line = math.max(before.line - count, 1)
+            local top = before.top > line and line or before.top
+            return (after.top ~= top or after.line ~= line)
+                    and describe(before, after) .. " line " .. after.line
+                or nil
+        end,
+        nil,
+        nil,
+        function(after, undone)
+            return after.top ~= undone.top and describe(after, undone) or nil
+        end
+    )
 end
 
 -- Typed faster than the screen settles, only the key handler sees where the selection started.
@@ -223,15 +252,21 @@ function T.deleting_a_selection_down_keeps_the_screen_in_place()
 end
 
 function T.deleting_a_selection_up_puts_the_cursor_above_it()
-    edit("d", function(before, after)
-        local line = math.max(before.line - 1, 1)
-        -- Unless the selection starts at the top, where the line above has to be scrolled to.
-        local top = before.top == before.line and line or before.top
-        local moved = after.top ~= top or after.line ~= line
-        return moved and describe(before, after) .. " line " .. after.line or nil
-    end, nil, "Vkk", function(after, undone)
-        return after.top ~= undone.top and describe(after, undone) or nil
-    end)
+    edit(
+        "d",
+        function(before, after)
+            local line = math.max(before.line - 1, 1)
+            -- Unless the selection starts at the top, where the line above has to be scrolled to.
+            local top = before.top == before.line and line or before.top
+            local moved = after.top ~= top or after.line ~= line
+            return moved and describe(before, after) .. " line " .. after.line or nil
+        end,
+        nil,
+        "Vkk",
+        function(after, undone)
+            return after.top ~= undone.top and describe(after, undone) or nil
+        end
+    )
 end
 
 -- Typed fast the screen does not settle in visual mode, only the key handler sees where the cursor was.
@@ -296,9 +331,15 @@ end
 -- the window's gutter.
 function T.repeating_a_delete_keeps_the_deleted_lines_in_the_gutter()
     local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/typed.lua"
-    local result = vim.system({ vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script }, { text = true, timeout = 10000 }):wait()
+    local result = vim.system(
+        { vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script },
+        { text = true, timeout = 10000 }
+    ):wait()
     local ok, typed = pcall(vim.json.decode, result.stdout or "")
-    assert(ok and typed.redraws > 50 and typed.misdrawn == 0, (result.stdout or "") .. (result.stderr or ""))
+    assert(
+        ok and typed.redraws > 50 and typed.misdrawn == 0,
+        (result.stdout or "") .. (result.stderr or "")
+    )
 end
 
 -- Held dd or ., with the deleted lines growing above the cursor line once it is the top line. Each must keep it in the
@@ -309,7 +350,10 @@ function T.repeating_a_delete_at_the_bottom_keeps_the_cursor_line_in_the_window(
     -- Which the window's height counts, but not the rows of text.
     vim.wo.winbar = "bar"
     local function text_height(first, last, vcol)
-        return vim.api.nvim_win_text_height(win, { start_row = first - 1, end_row = last - 1, start_vcol = vcol }).all
+        return vim.api.nvim_win_text_height(
+            win,
+            { start_row = first - 1, end_row = last - 1, start_vcol = vcol }
+        ).all
     end
     h.place(10, vim.fn.winheight(win) - 1)
     local failures = {}
@@ -317,10 +361,21 @@ function T.repeating_a_delete_at_the_bottom_keeps_the_cursor_line_in_the_window(
         vim.cmd("silent normal! dd")
         require("review.ui.render").update(buf)
         local view, line = vim.fn.winsaveview(), vim.fn.line(".")
-        local hidden = text_height(view.topline, view.topline) - text_height(view.topline, view.topline, 0) - view.topfill
+        local hidden = text_height(view.topline, view.topline)
+            - text_height(view.topline, view.topline, 0)
+            - view.topfill
         local bottom = text_height(view.topline, line) - hidden
         if line < view.topline or bottom > vim.fn.winheight(win) then
-            table.insert(failures, ("%d: top %d fill %d, line %d ends on row %d"):format(i, view.topline, view.topfill, line, bottom))
+            table.insert(
+                failures,
+                ("%d: top %d fill %d, line %d ends on row %d"):format(
+                    i,
+                    view.topline,
+                    view.topfill,
+                    line,
+                    bottom
+                )
+            )
         end
         h.flush()
     end

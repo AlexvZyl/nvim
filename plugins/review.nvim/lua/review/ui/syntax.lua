@@ -95,7 +95,13 @@ function M.highlight(text, state, lang, line, lines_above, lines_below)
     end
     local whole_file = lines_above == math.huge and lines_below == math.huge
     local runs = runs_around(text, state, highlights, line, whole_file)
-    local parsed = parse(text, lang, runs, math.min(lines_above, CONTEXT_LINES), math.min(lines_below, CONTEXT_LINES))
+    local parsed = parse(
+        text,
+        lang,
+        runs,
+        math.min(lines_above, CONTEXT_LINES),
+        math.min(lines_below, CONTEXT_LINES)
+    )
     if not parsed then
         return highlights[line]
     end

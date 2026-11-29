@@ -22,7 +22,16 @@ local function open(panel)
 end
 
 local function selected(panel_buf)
-    for _, mark in ipairs(h.marks(panel_buf, "review_panel_selected", 1, vim.api.nvim_buf_line_count(panel_buf) + 1)) do
+    for _, mark in
+        ipairs(
+            h.marks(
+                panel_buf,
+                "review_panel_selected",
+                1,
+                vim.api.nvim_buf_line_count(panel_buf) + 1
+            )
+        )
+    do
         if mark[4].line_hl_group == "ReviewPanelLine" then
             return vim.api.nvim_buf_get_lines(panel_buf, mark[2], mark[2] + 1, true)[1]
         end
@@ -33,11 +42,17 @@ function T.a_file_deleted_locally_has_the_local_style()
     local main, panel = setup(false)
     open(panel)
     local buf = vim.api.nvim_win_get_buf(main)
-    assert(vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), h.lines(5)), "not the old contents")
+    assert(
+        vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), h.lines(5)),
+        "not the old contents"
+    )
     local mark = h.marks(buf, "review", 1, 2)[1]
     assert(vim.bo[buf].filetype == "text", vim.bo[buf].filetype)
     assert(mark and mark[4].sign_text == "╎ ", vim.inspect(mark))
-    assert(mark[4].line_hl_group == "ReviewLocalDelete" and mark[4].number_hl_group == "ReviewLocalDeleteNr")
+    assert(
+        mark[4].line_hl_group == "ReviewLocalDelete"
+            and mark[4].number_hl_group == "ReviewLocalDeleteNr"
+    )
     require("review").stop()
 end
 

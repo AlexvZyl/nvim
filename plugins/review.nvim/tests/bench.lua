@@ -20,7 +20,11 @@ cold("first start", 10, function()
 end, function()
     require("review").setup({})
     local lines = h.lines(300)
-    h.repo(lines, h.edit(lines, { [10] = "changed", [20] = false }), h.edit(lines, { [100] = { "added", "lines" } }))
+    h.repo(
+        lines,
+        h.edit(lines, { [10] = "changed", [20] = false }),
+        h.edit(lines, { [100] = { "added", "lines" } })
+    )
     vim.cmd.edit("file.txt")
 end)
 
@@ -162,13 +166,16 @@ require("shared.bench").memory("memory one file")
 
 -- A review of FILES files spread over directories, a few lines each: a quarter added, modified, deleted and left
 -- as they are. With a file rewritten from scratch and a large one deleted.
-local before, after, modified = { ["rewritten.lua"] = base, ["deleted.lua"] = base }, { ["rewritten.lua"] = working }, {}
+local before, after, modified =
+    { ["rewritten.lua"] = base, ["deleted.lua"] = base }, { ["rewritten.lua"] = working }, {}
 for i = 1, tonumber(os.getenv("FILES")) or 500 do
     local name = ("file%d.lua"):format(i)
     local path = ("dir%d/sub%d/%s"):format(i % 20, i % 3, name)
     local lines = h.lines(i % 30 + 10)
     before[path] = i % 4 ~= 0 and lines or nil
-    after[path] = i % 4 == 1 and h.edit(lines, { [3] = "changed", [5] = false }) or i % 4 ~= 2 and lines or nil
+    after[path] = i % 4 == 1 and h.edit(lines, { [3] = "changed", [5] = false })
+        or i % 4 ~= 2 and lines
+        or nil
     if i % 4 == 1 then
         table.insert(modified, name)
     end
@@ -264,9 +271,11 @@ end)
 local session = require("review.session")
 local changed = {}
 for i = 1, 50 do
-    local file = session.by_repo_path[session.cwd_prefix .. "dir" .. (i * 4 - 3) % 20 .. "/sub" .. (i * 4 - 3) % 3 .. "/" .. modified[i]]
+    local file =
+        session.by_repo_path[session.cwd_prefix .. "dir" .. (i * 4 - 3) % 20 .. "/sub" .. (i * 4 - 3) % 3 .. "/" .. modified[i]]
     require("review.session").review({ file.repo_path }, 1)
-    changed[file.path] = h.edit(h.lines((i * 4 - 3) % 30 + 10), { [3] = "changed", [5] = false, [7] = "since" })
+    changed[file.path] =
+        h.edit(h.lines((i * 4 - 3) % 30 + 10), { [3] = "changed", [5] = false, [7] = "since" })
 end
 h.commit(changed)
 bench("refresh since review", 10, require("review").refresh)

@@ -19,7 +19,8 @@ function M.icon()
 end
 
 function M.modifiable()
-    return not vim.tbl_contains({ "nofile", "prompt", "help" }, vim.bo.buftype) and not vim.bo.readonly
+    return not vim.tbl_contains({ "nofile", "prompt", "help" }, vim.bo.buftype)
+        and not vim.bo.readonly
 end
 
 return M

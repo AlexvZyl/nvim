@@ -52,15 +52,21 @@ function T.diagnostics_show_as_signs_without_virtual_lines()
     local config = vim.diagnostic.config()
     assert(config.virtual_lines == false and config.virtual_text == false, vim.inspect(config))
     assert(config.signs.text[vim.diagnostic.severity.ERROR] == "●", vim.inspect(config.signs))
-    assert(vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineError" }).underline, "not underlined")
+    assert(
+        vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineError" }).underline,
+        "not underlined"
+    )
 end
 
 function T.toggling_virtual_diagnostics_swaps_underlines_for_virtual_lines()
     lang.toggle_virtual_diagnostics()
-    local config, underline = vim.diagnostic.config(), vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineError" })
+    local config, underline =
+        vim.diagnostic.config(), vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineError" })
     lang.toggle_virtual_diagnostics()
     assert(config.virtual_lines == true and not underline.underline, vim.inspect(config))
-    assert(lang.virtual_diagnostics_enabled == false and vim.diagnostic.config().virtual_lines == false)
+    assert(
+        lang.virtual_diagnostics_enabled == false and vim.diagnostic.config().virtual_lines == false
+    )
 end
 
 function T.the_next_diagnostic_is_jumped_to_with_its_float()
@@ -126,7 +132,12 @@ function T.formatting_uses_the_client_set_for_the_filetype()
         vim.bo.filetype = "kotlin"
         lang.format_buffer()
     end)
-    assert(used.async == true and used.filter({ name = "efm" }) and not used.filter({ name = "kotlin_lsp" }), vim.inspect(used))
+    assert(
+        used.async == true
+            and used.filter({ name = "efm" })
+            and not used.filter({ name = "kotlin_lsp" }),
+        vim.inspect(used)
+    )
 end
 
 function T.formatting_uses_every_client_for_other_filetypes()
@@ -153,7 +164,10 @@ end
 function T.long_completion_labels_are_cut()
     local completion = require("lang.completion")
     local item = completion.format_item({ label = ("x"):rep(40), kind = 999 })
-    assert(item.abbr:find("…", 1, true) and item.kind == completion.kind_icons.Unknown, vim.inspect(item))
+    assert(
+        item.abbr:find("…", 1, true) and item.kind == completion.kind_icons.Unknown,
+        vim.inspect(item)
+    )
 end
 
 -- Treesitter

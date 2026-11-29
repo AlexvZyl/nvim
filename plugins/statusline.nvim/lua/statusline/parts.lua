@@ -34,7 +34,9 @@ local function client_names(client)
         return { client.name }
     end
     local sources = {}
-    for _, tool in ipairs(vim.tbl_get(client.config, "settings", "languages", vim.bo.filetype) or {}) do
+    for _, tool in
+        ipairs(vim.tbl_get(client.config, "settings", "languages", vim.bo.filetype) or {})
+    do
         if tool.lintSource then
             table.insert(sources, tool.lintSource)
         end
@@ -76,7 +78,10 @@ function M.diagnostics()
     for _, level in ipairs(diagnostic_levels) do
         local count = counts[buf][level.severity] or 0
         if count > 0 then
-            table.insert(parts, highlight(level.group, (signs[level.severity] or level.letter) .. " " .. count))
+            table.insert(
+                parts,
+                highlight(level.group, (signs[level.severity] or level.letter) .. " " .. count)
+            )
         end
     end
     if #parts == 0 then
@@ -91,7 +96,8 @@ function M.toggles()
         if toggle.separator then
             parts[i] = highlight("StatuslineSeparator", toggle.separator)
         else
-            parts[i] = highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
+            parts[i] =
+                highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
         end
     end
     return table.concat(parts)

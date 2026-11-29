@@ -22,7 +22,9 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_typed
     on_end = function()
         result.redraws = result.redraws + 1
         local width = vim.fn.getwininfo(main)[1].textoff
-        for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, { details = true })) do
+        for _, mark in
+            ipairs(vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, { details = true }))
+        do
             local chunks = mark[4].virt_lines[1]
             if vim.fn.strdisplaywidth(chunks[1][1] .. chunks[2][1]) ~= width then
                 result.misdrawn = result.misdrawn + 1

@@ -15,7 +15,8 @@ function Mock.read(file)
     if ok and type(state) == "table" and type(state.requests) == "table" then
         return state
     end
-    return { requests = {} }, ("Could not read the mock forge's %s: %s"):format(file, ok and "no requests" or state)
+    return { requests = {} },
+        ("Could not read the mock forge's %s: %s"):format(file, ok and "no requests" or state)
 end
 
 function Mock.write(file, state)
@@ -26,7 +27,14 @@ end
 -- Takes the forge options. Replies are by git's user, and changes take the delay, like a forge's process.
 function Mock.new(options)
     local user = require("review.git").run("config", "user.name")
-    return setmetatable({ file = options.mock_file, author = user and vim.trim(user) or "you", delay = options.mock_delay or 0 }, Mock)
+    return setmetatable(
+        {
+            file = options.mock_file,
+            author = user and vim.trim(user) or "you",
+            delay = options.mock_delay or 0,
+        },
+        Mock
+    )
 end
 
 -- Calls back later, like a forge's process would.

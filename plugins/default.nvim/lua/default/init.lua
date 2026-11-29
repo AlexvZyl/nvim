@@ -5,7 +5,7 @@ M.opts = { overrides = {} }
 function M.load(opts)
     -- Only another colorscheme has anything to clear, which is not the case at startup.
     if vim.g.colors_name and vim.g.colors_name ~= "default" then
-        vim.api.nvim_command('hi clear')
+        vim.api.nvim_command("hi clear")
     end
     vim.g.colors_name = "default"
 
@@ -20,7 +20,7 @@ function M.load(opts)
         groups[group] = vim.tbl_extend("force", groups[group] or {}, config)
     end
 
-    require('default.utils').set_highlights_table(groups)
+    require("default.utils").set_highlights_table(groups)
 end
 
 vim.api.nvim_create_user_command("Default", function(opts)
@@ -35,7 +35,7 @@ end, {
     nargs = "?",
     complete = function(_, _)
         return { "palette" }
-    end
+    end,
 })
 
 return M

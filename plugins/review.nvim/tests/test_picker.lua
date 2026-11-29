@@ -103,7 +103,10 @@ function T.the_picker_lists_the_changed_files()
     table.sort(results)
     assert(vim.deep_equal(results, { "file.txt", "other.txt" }), vim.inspect(results))
     -- Telescope's config for the extension, under the options given.
-    assert(picked.opts.prompt_prefix == "> " and picked.opts.layout_strategy == "vertical", vim.inspect(picked.opts))
+    assert(
+        picked.opts.prompt_prefix == "> " and picked.opts.layout_strategy == "vertical",
+        vim.inspect(picked.opts)
+    )
 end
 
 function T.deleted_files_are_struck_through_in_the_picker()
@@ -111,7 +114,10 @@ function T.deleted_files_are_struck_through_in_the_picker()
     local text, highlights = entry(spec, "file.txt"):display()
     local _, other_highlights = entry(spec, "other.txt"):display()
     require("review").stop()
-    assert(vim.deep_equal(highlights[2], { { 4, #text }, "ReviewPanelDeleted" }), vim.inspect(highlights))
+    assert(
+        vim.deep_equal(highlights[2], { { 4, #text }, "ReviewPanelDeleted" }),
+        vim.inspect(highlights)
+    )
     assert(#other_highlights == 1, vim.inspect(other_highlights))
 end
 

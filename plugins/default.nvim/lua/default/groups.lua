@@ -62,7 +62,7 @@ return {
     ["@markup.raw.block.markdown"] = { link = "Normal" },
 
     -- Indent blankline.
-    IndentBlanklineChar = { fg = U.blend(P.gray1, 0.7, P.bg), },
+    IndentBlanklineChar = { fg = U.blend(P.gray1, 0.7, P.bg) },
     IndentBlanklineContextChar = { link = "IndentBlanklineChar" },
 
     -- Diagnostics.
@@ -150,7 +150,11 @@ return {
     ReviewChanged = { fg = P.yellow },
     ReviewNew = { fg = P.green },
     ReviewSignAdd = { fg = P.green, bg = U.blend(P.diff.add, review_green_dim, P.bg), bold = true },
-    ReviewSignDelete = { fg = P.red, bg = U.blend(P.diff.delete, review_red_dim, P.bg), bold = true },
+    ReviewSignDelete = {
+        fg = P.red,
+        bg = U.blend(P.diff.delete, review_red_dim, P.bg),
+        bold = true,
+    },
 
     -- Statusline.
     StatuslineModeNormal = { fg = P.bg_dark, bg = P.blue, bold = true },
@@ -169,5 +173,5 @@ return {
     StatuslineDiagHint = { fg = P.green },
 
     -- Rust things.
-    ["module.rust"] = { link = "@module" }
+    ["module.rust"] = { link = "@module" },
 }

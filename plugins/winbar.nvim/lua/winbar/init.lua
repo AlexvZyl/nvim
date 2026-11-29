@@ -24,7 +24,10 @@ end
 
 function M.set_winbar()
     -- Floating windows have none.
-    if vim.tbl_contains(config.options.exclude, vim.bo.filetype) or vim.api.nvim_win_get_config(0).relative ~= "" then
+    if
+        vim.tbl_contains(config.options.exclude, vim.bo.filetype)
+        or vim.api.nvim_win_get_config(0).relative ~= ""
+    then
         return
     end
     local winbar = M.get_winbar()
@@ -37,15 +40,21 @@ end
 function M.setup(opts)
     config.set(opts)
     local group = vim.api.nvim_create_augroup("winbar", { clear = true })
-    vim.api.nvim_create_autocmd({ "BufWritePost", "BufWinEnter", "BufFilePost", "WinEnter", "TermOpen", "BufReadPost" }, {
-        group = group,
-        callback = M.set_winbar,
-    })
+    vim.api.nvim_create_autocmd(
+        { "BufWritePost", "BufWinEnter", "BufFilePost", "WinEnter", "TermOpen", "BufReadPost" },
+        {
+            group = group,
+            callback = M.set_winbar,
+        }
+    )
     -- BufModifiedSet was removed in Neovim 0.13 for OptionSet, which before only fired for :set.
     if vim.fn.exists("##BufModifiedSet") == 1 then
         vim.api.nvim_create_autocmd("BufModifiedSet", { group = group, callback = M.set_winbar })
     else
-        vim.api.nvim_create_autocmd("OptionSet", { group = group, pattern = "modified", callback = M.set_winbar })
+        vim.api.nvim_create_autocmd(
+            "OptionSet",
+            { group = group, pattern = "modified", callback = M.set_winbar }
+        )
     end
 end
 

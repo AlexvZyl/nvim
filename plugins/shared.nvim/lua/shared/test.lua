@@ -36,7 +36,9 @@ function M.run(root)
         -- Like waiting on a key, which would hang the run.
         vim.defer_fn(function()
             if not finished then
-                io.stdout:write("FAIL  " .. test.name .. "\n      Did not finish, like waiting on a key\n")
+                io.stdout:write(
+                    "FAIL  " .. test.name .. "\n      Did not finish, like waiting on a key\n"
+                )
                 io.stdout:write(("\n%d passed, %d failed\n"):format(passed, failed + 1))
                 os.exit(1)
             end
@@ -48,7 +50,13 @@ function M.run(root)
                 io.stdout:write("ok    " .. test.name .. "\n")
             else
                 failed = failed + 1
-                io.stdout:write("FAIL  " .. test.name .. "\n" .. tostring(err):gsub("^", "      "):gsub("\n", "\n      ") .. "\n")
+                io.stdout:write(
+                    "FAIL  "
+                        .. test.name
+                        .. "\n"
+                        .. tostring(err):gsub("^", "      "):gsub("\n", "\n      ")
+                        .. "\n"
+                )
             end
             finished = true
             -- Ends keys a test left waiting, like q for its register, which would stop the run in the main loop.

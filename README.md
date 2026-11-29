@@ -6,13 +6,14 @@
 
 ---
 
-This repository started as my personal neovim config.  I ended up hand-rolling some stuff and this is now essentially a collection of plugins, one of which is my personal config.  Install what you wish.
+This repository started as my personal neovim config. It is now a collection of plugins, one of which is my config.
+
+Install what you wish.
 
 ## Some notes
 
 - I am not setting up my packages in the way that is described by `lazy.nvim`.  I am trying to keep my configs "package manager agnostic" as far as possible.
 - I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
-- Refer to [this file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/native/lsp.lua) for setting up LSPs.
 
 ## Plugins
 
@@ -25,6 +26,7 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [lang.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/lang.nvim) | Diagnostics, formatting, completion and treesitter for the built-in LSP client. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
+| [playground](playground) | Changes to try review.nvim's threads on. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A winbar with the file's icon and name. |
 
 ## Installing

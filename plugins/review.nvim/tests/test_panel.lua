@@ -366,4 +366,13 @@ function T.deleted_files_show_struck_through_and_open_as_deleted_lines()
     teardown()
 end
 
+
+function T.a_commit_sha_works_as_the_base()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "changed" }))
+    local session = require("review.session")
+    assert(session.start(vim.trim(h.git("rev-parse", "dev"))), "not started")
+    assert(#session.files == 1 and session.files[1].path == "file.txt", vim.inspect(session.files))
+    session.stop()
+end
+
 return T

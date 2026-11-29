@@ -156,6 +156,8 @@ function M.rail(thread, layout)
         return vim.list_extend(vim.deepcopy(layout.gutter), row)
     end, rows), {
         row = prompt_row,
+        -- The blank row above it is part of it, like a comment's header.
+        header_row = prompt_row - 1,
         -- After the rail, the prompt and their spaces.
         col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
         width = inner - prompt_room,

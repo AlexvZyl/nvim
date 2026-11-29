@@ -1218,7 +1218,7 @@ function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(vim.deep_equal(on_comment, { 4, 5 }), vim.inspect(on_comment))
-    assert(vim.deep_equal(on_prompt, { 7 }), vim.inspect(on_prompt))
+    assert(vim.deep_equal(on_prompt, { 6, 7 }), vim.inspect(on_prompt))
     assert(vim.deep_equal(view_mark[4].virt_text[1][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(view_mark))
     -- Not in the thread's virtual lines.
     for _, chunk in ipairs(after) do
@@ -1545,6 +1545,95 @@ function T.an_edit_of_only_spaces_is_dirty_but_not_saved()
     finish()
     assert(typing and typing[2] == "ReviewThreadDirty" and after == nil, vim.inspect({ typing, after }))
     assert(stored == "Because", stored)
+end
+
+-- Like a comment's header is part of it. Rows: ours from 4, the blank row on 6, the prompt on 7.
+function T.the_blank_row_above_the_prompt_goes_to_the_reply()
+    local _, main = step_to_own_comment()
+    h.input("j")
+    local marked_rows = {}
+    for _, found in ipairs(h.marks(0, "review_thread_editable", 1, vim.fn.line("$") + 1)) do
+        table.insert(marked_rows, found[2] + 1)
+    end
+    h.input("i")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(marked_rows, { 6, 7 }), vim.inspect(marked_rows))
+    assert(vim.deep_equal(editing, { "" }), vim.inspect(editing))
+end
+
+-- Like Enter in the edit, from the thread, for what is marked.
+function T.enter_in_a_thread_sends_the_marked_draft()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<Esc>")
+    h.input("2j")
+    h.input("A")
+    h.input("Thanks<Esc>")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return #stored_comments() == 3
+    end)
+    local after_reply = stored_comments()
+    h.input("2k")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_comments()[2].body == "Because more"
+    end)
+    vim.wait(1000, function()
+        return status_at(buf, 3, 4) == nil
+    end)
+    local comments, status, in_view = stored_comments(), status_at(buf, 3, 4), vim.api.nvim_get_current_win() ~= main
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(#after_reply == 3 and after_reply[3].body == "Thanks" and after_reply[2].body == "Because", vim.inspect(after_reply))
+    assert(comments[2].body == "Because more" and status == nil and in_view, vim.inspect({ comments, status, in_view }))
+end
+
+-- Without a draft there is nothing to send, so it stays.
+function T.enter_in_a_thread_without_a_draft_does_nothing()
+    local buf, main = step_to_own_comment()
+    local row = vim.fn.line(".")
+    local messages = notified(function()
+        h.input("<CR>")
+    end)
+    vim.wait(100)
+    local after, comments, in_view = vim.fn.line("."), stored_comments(), vim.api.nvim_get_current_win() ~= main
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(after == row and in_view and #comments == 2 and #messages == 0, vim.inspect({ row, after, comments, messages }))
+end
+
+-- The character under the view's cursor.
+local function under_cursor()
+    return vim.fn.strcharpart(vim.api.nvim_get_current_line(), vim.fn.charcol(".") - 1, 1)
+end
+
+-- Like Esc in code, which stops at the start of the line, rather than past the text onto the rail.
+function T.leaving_an_edit_from_its_start_keeps_the_cursor_on_the_text()
+    local _, main = step_to_own_comment()
+    h.input("I")
+    h.input("<Esc>")
+    local under = under_cursor()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(under == "B", vim.inspect(under))
+end
+
+-- Leaving and coming back does not walk the cursor left, by Esc or by Enter.
+function T.editing_again_and_again_keeps_the_cursor_in_place()
+    local _, main = step_to_own_comment()
+    local unders = {}
+    for _, leave in ipairs({ "<Esc>", "<Esc>", "<CR>", "<CR>" }) do
+        h.input("A")
+        h.input(leave)
+        unders[#unders + 1] = under_cursor()
+    end
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(unders, { "e", "e", "e", "e" }), vim.inspect(unders))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

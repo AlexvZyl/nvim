@@ -615,6 +615,55 @@ local function keep_draft(thread, comment, text)
     M.edit_drafts[thread.id] = edit_drafts
 end
 
+-- Sends the body of the thread's comment of the index as its edit, deleting it when empty, or as the thread's reply.
+-- Spins while sending, and drops the draft once sent.
+local function send(bufnr, thread, comment, body)
+    -- Nothing to send, so not kept as a draft either.
+    if (body == "" and not comment) or (comment and not changes(body, thread.comments[comment].body)) then
+        if comment then
+            (M.edit_drafts[thread.id] or {})[comment] = nil
+        else
+            M.drafts[thread.id] = nil
+        end
+        return M.redraw(bufnr)
+    end
+    local posting = generation
+    local sending_key = text_key(thread, comment)
+    sending[sending_key] = (sending[sending_key] or 0) + 1
+    spin()
+    M.redraw(bufnr)
+    local function posted(_, reason)
+        if posting ~= generation then
+            return
+        end
+        sending[sending_key] = sending[sending_key] - 1
+        if reason then
+            M.redraw(bufnr)
+            return warn(reason)
+        end
+        if comment then
+            (M.edit_drafts[thread.id] or {})[comment] = nil
+            -- Its comments after it moved up.
+            if body == "" then
+                drop_text_buffers(thread)
+            end
+        else
+            M.drafts[thread.id] = nil
+            -- Posted, so no longer undone into a draft.
+            drop_text_buffers(thread, text_key(thread))
+        end
+        M.load()
+    end
+    -- An emptied comment is deleted.
+    if comment and body == "" then
+        integration:delete(thread, comment, guarded(posted))
+    elseif comment then
+        integration:edit(thread, comment, body, guarded(posted))
+    else
+        integration:reply(thread, body, guarded(posted))
+    end
+end
+
 local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     close_reply()
     -- As last loaded, like after an edit was saved.
@@ -703,50 +752,7 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         local cursor = comment and draft_cursor() or nil
         vim.cmd.stopinsert()
         close_and_return(cursor)
-        -- An emptied comment is deleted.
-        -- Nothing to send, so not kept as a draft either.
-        if (body == "" and not comment) or (comment and not changes(body, original)) then
-            if comment then
-                (M.edit_drafts[thread.id] or {})[comment] = nil
-            else
-                M.drafts[thread.id] = nil
-            end
-            return M.redraw(bufnr)
-        end
-        local posting = generation
-        local sending_key = text_key(thread, comment)
-        sending[sending_key] = (sending[sending_key] or 0) + 1
-        spin()
-        M.redraw(bufnr)
-        local function posted(_, reason)
-            if posting ~= generation then
-                return
-            end
-            sending[sending_key] = sending[sending_key] - 1
-            if reason then
-                M.redraw(bufnr)
-                return warn(reason)
-            end
-            if comment then
-                (M.edit_drafts[thread.id] or {})[comment] = nil
-                -- Its comments after it moved up.
-                if body == "" then
-                    drop_text_buffers(thread)
-                end
-            else
-                M.drafts[thread.id] = nil
-                -- Posted, so no longer undone into a draft.
-                drop_text_buffers(thread, text_key(thread))
-            end
-            M.load()
-        end
-        if comment and body == "" then
-            integration:delete(thread, comment, guarded(posted))
-        elseif comment then
-            integration:edit(thread, comment, body, guarded(posted))
-        else
-            integration:reply(thread, body, guarded(posted))
-        end
+        send(bufnr, thread, comment, body)
     end, { buffer = input })
     if start then
         local row = math.min(start.row, vim.api.nvim_buf_line_count(input))
@@ -1068,6 +1074,16 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         local row = math.min(text.row - rail.first_row + draft_cursor.row, rows)
         local col = vim.fn.virtcol2col(winid, row, text.col + draft_cursor.offset + 1)
         vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
+        -- Leaving insert mode then moves it a character left, but like in code not past the start of the text.
+        vim.schedule(function()
+            if not (viewing and viewing.winid == winid and vim.api.nvim_win_is_valid(winid)) then
+                return
+            end
+            local cursor = vim.api.nvim_win_get_cursor(winid)
+            if vim.fn.virtcol({ cursor[1], cursor[2] + 1 }, false, winid) - 1 < text.col then
+                vim.api.nvim_win_set_cursor(winid, { cursor[1], math.max(vim.fn.virtcol2col(winid, cursor[1], text.col + 1) - 1, 0) })
+            end
+        end)
     end
     keep_cursor_shown()
     refresh_view()
@@ -1106,6 +1122,14 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             write_from_view(key)
         end)
     end
+    -- Sends what is marked, like Enter in the edit, when it has a draft.
+    map({ "<CR>" }, function()
+        local nearest, thread = nearest_editable("i"), viewing.thread
+        local draft = nearest.comment and (M.edit_drafts[thread.id] or {})[nearest.comment] or (not nearest.comment and M.drafts[thread.id])
+        if draft then
+            send(viewing.bufnr, thread, nearest.comment, vim.trim(draft))
+        end
+    end)
     map({ "u" }, function()
         undo_marked(false)
     end)

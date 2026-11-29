@@ -134,6 +134,7 @@ local function mark(bufnr)
                     icon = options.thread_icon,
                     outdated_icon = options.outdated_icon,
                     rail = options.rail,
+                    reply_prompt = options.reply_prompt,
                     draft = M.drafts[thread.id],
                     replying = replying ~= nil and replying.bufnr == bufnr and replying.thread == thread,
                 })
@@ -307,7 +308,7 @@ M.reply = guarded(function()
     vim.bo[input].bufhidden = "wipe"
     vim.bo[input].filetype = "markdown"
     vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(M.drafts[thread.id] or "", "\n"))
-    -- After the rail, its space and "> ".
+    -- After the rail, the prompt and their spaces.
     replying.winid = vim.api.nvim_open_win(input, true, {
         relative = "win",
         win = winid,

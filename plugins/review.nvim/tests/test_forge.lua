@@ -117,7 +117,7 @@ local function marked(buf)
         local texts = {}
         for _, chunks in ipairs(mark[4].virt_lines) do
             local text = row_text(chunks)
-            if vim.startswith(text, ">") then
+            if vim.startswith(text, config.options.forge.reply_prompt) then
                 break
             elseif text ~= "" then
                 table.insert(texts, text)
@@ -518,12 +518,17 @@ local function reply(line, text)
     vim.api.nvim_exec_autocmds("TextChanged", { buffer = 0 })
 end
 
-function T.threads_end_in_a_reply_prompt()
+function T.threads_end_in_a_reply_prompt_of_the_option()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
     local rows = rows_under(buf, 3)
+    config.options.forge.reply_prompt = "\u{eb70}"
+    require("review.forge").redraw(buf)
+    local option_rows = rows_under(buf, 3)
+    config.options.forge.reply_prompt = ">"
     finish()
     assert(rows[#rows] == "> Reply" and rows[#rows - 1] == "", vim.inspect(rows))
+    assert(option_rows[#option_rows] == "\u{eb70} Reply", vim.inspect(option_rows))
 end
 
 function T.the_reply_opens_over_the_prompt()

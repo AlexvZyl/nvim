@@ -1,1 +1,1 @@
-require("review").setup({ forge = { enabled = true, thread_icon = "\u{eb70}" } })
+require("review").setup({ forge = { enabled = true, reply_prompt = "\u{eb70}" } })

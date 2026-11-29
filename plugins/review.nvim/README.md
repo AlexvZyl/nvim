@@ -22,6 +22,7 @@ require("review").setup({
         rail = "▎", -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
         thread_icon = "󰅺",
         outdated_icon = "",
+        reply_prompt = ">", -- Before a reply, one cell.
     },
     keymaps = {
         open = "<CR>",

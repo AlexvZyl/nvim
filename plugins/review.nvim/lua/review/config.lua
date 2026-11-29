@@ -25,6 +25,8 @@ local defaults = {
         rail = "▎",
         thread_icon = "󰅺",
         outdated_icon = "",
+        -- Before a reply, one cell.
+        reply_prompt = ">",
     },
     -- False to unmap.
     keymaps = {

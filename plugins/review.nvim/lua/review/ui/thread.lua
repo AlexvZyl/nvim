@@ -41,8 +41,8 @@ end
 
 -- The thread as virtual lines, each its chunks: the gutter's chunks, then a rail with each comment under its author,
 -- then a prompt with the draft reply, with the rest of the window in the line's highlight. Layout has gutter,
--- line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail, draft and replying, which makes
--- the thread as wide as it gets. Also returns the prompt's row and text width.
+-- line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail, reply_prompt, draft and
+-- replying, which makes the thread as wide as it gets. Also returns the prompt's row and text width.
 function M.rail(thread, layout)
     local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
@@ -79,7 +79,7 @@ function M.rail(thread, layout)
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
     end
-    -- The prompt's text is after "> ".
+    -- The prompt's text is after the prompt and a space.
     local draft_lines = wrap(layout.draft or "", math.max(max_inner - 2, 1))
     for _, line in ipairs(draft_lines) do
         widest = math.max(widest, vim.fn.strdisplaywidth(line) + 2)
@@ -107,7 +107,7 @@ function M.rail(thread, layout)
     add("", groups.text)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
-        local row = { { layout.rail .. " ", groups.rail }, { i == 1 and "> " or "  ", groups.rail } }
+        local row = { { layout.rail .. " ", groups.rail }, { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } }
         if (layout.draft or "") == "" then
             table.insert(row, { pad("Reply", inner - 2) .. " ", "ReviewThreadResolved" })
         else

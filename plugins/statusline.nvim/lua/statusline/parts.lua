@@ -68,11 +68,12 @@ function M.diagnostics_changed(buf)
 end
 
 function M.diagnostics()
-    if not loaded("vim.diagnostic") then
+    local buf = vim.api.nvim_get_current_buf()
+    -- Disabling them does not change them, so it is checked on each redraw.
+    if not loaded("vim.diagnostic") or not vim.diagnostic.is_enabled({ bufnr = buf }) then
         return ""
     end
     local signs = vim.tbl_get(vim.diagnostic.config() or {}, "signs", "text") or {}
-    local buf = vim.api.nvim_get_current_buf()
     counts[buf] = counts[buf] or vim.diagnostic.count(buf)
     local parts = {}
     for _, level in ipairs(diagnostic_levels) do

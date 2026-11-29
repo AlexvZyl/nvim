@@ -97,6 +97,17 @@ function T.diagnostics_are_counted_by_severity()
     assert(signs == "  %#StatuslineDiagError#! 2%* %#StatuslineDiagHint#H 1%*", signs)
 end
 
+function T.disabled_diagnostics_are_not_counted()
+    local ns = vim.api.nvim_create_namespace("statusline_test")
+    vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, message = "x", severity = 1 } })
+    parts.diagnostics()
+    vim.diagnostic.enable(false)
+    local disabled = parts.diagnostics()
+    vim.diagnostic.enable()
+    vim.diagnostic.reset(ns)
+    assert(disabled == "", disabled)
+end
+
 -- Clients by name, efm by the linters it runs for the filetype, and prompts keep the clients of the buffer before.
 function T.lsp_clients_show_by_name()
     local efm = {

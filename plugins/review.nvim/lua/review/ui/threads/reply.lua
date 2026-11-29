@@ -190,7 +190,7 @@ end
 -- the cursor starts there by its key, like A.
 function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
     if state.open_reply then
-        state.open_reply:close()
+        state.open_reply:leave()
     end
     -- As last loaded, like after an edit was saved.
     thread = (marks.rail_of(bufnr, line, thread) or {}).thread or thread

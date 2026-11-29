@@ -86,6 +86,28 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
+-- Where the line's number starts when the cursor is on it, from the window's first column. In a statuscolumn, from
+-- the right of its first number, as numbers are mostly right aligned. 0 without numbers.
+local function number_column(winid, line)
+    local width = #tostring(line)
+    local statuscolumn = vim.wo[winid].statuscolumn
+    if statuscolumn ~= "" then
+        local drawn = vim.api.nvim_eval_statusline(statuscolumn, { winid = winid, use_statuscol_lnum = line }).str
+        local _, last = drawn:find("%d+")
+        return last and math.max(vim.fn.strdisplaywidth(drawn:sub(1, last)) - width, 0) or 0
+    elseif not vim.wo[winid].number and not vim.wo[winid].relativenumber then
+        return 0
+    end
+    local textoff = vim.fn.getwininfo(winid)[1].textoff
+    if vim.wo[winid].number and vim.wo[winid].relativenumber then
+        -- Left aligned, at the start of the column, with a space after the widest number.
+        local widest = #tostring(vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid)))
+        return math.max(textoff - math.max(vim.wo[winid].numberwidth, widest + 1), 0)
+    end
+    -- Right aligned, with a space after.
+    return math.max(textoff - 1 - width, 0)
+end
+
 -- Jumps to the next or previous thread's line, like to hunks.
 function M.jump(forward)
     local bufnr, cursor_line = vim.api.nvim_get_current_buf(), vim.fn.line(".")
@@ -112,7 +134,8 @@ local function mark(bufnr)
     end
     local repo_path = repo_path_of(bufnr)
     local text, diffs = nil, {}
-    local window_width = vim.api.nvim_win_get_width(vim.fn.win_findbuf(bufnr)[1] or 0)
+    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+    local window_width = vim.api.nvim_win_get_width(winid)
     drawn_widths[bufnr] = window_width
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
@@ -124,6 +147,7 @@ local function mark(bufnr)
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
                 local virt_lines, prompt = require("review.ui.thread").rail(thread, {
+                    left = number_column(winid, line),
                     line_group = line_group,
                     window_width = window_width,
                     min_width = options.min_width,
@@ -348,7 +372,7 @@ local function reply_position()
     local mark_id = mark_of(replying.bufnr, replying.line, replying.thread)
     local prompt = mark_id and prompts_by_mark[replying.bufnr][mark_id]
     local row = prompt and screen_row(replying.parent, replying.bufnr, replying.line, mark_id, prompt.row)
-    local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + 4
+    local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + (prompt and prompt.col or 0)
     return { relative = "editor", row = row or 0, col = col, hide = row == nil }
 end
 
@@ -371,6 +395,8 @@ local function open_reply(winid, bufnr, line, thread, on_close)
         width = math.max(prompts_by_mark[bufnr][mark_id].width, 1),
         height = math.max(vim.api.nvim_buf_line_count(input), 1),
         style = "minimal",
+        -- Over the rail, rather than in 'winborder'.
+        border = "none",
         zindex = 40,
     }))
     vim.wo[replying.winid].winhighlight = "Normal:ReviewThreadText"
@@ -536,13 +562,14 @@ function open_view(parent, bufnr, line, thread, at_prompt)
     end
     viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", view_position(rows, mark_id), {
         style = "minimal",
+        border = "none",
         zindex = 30,
     }))
     local winid = viewing.winid
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
-    -- On the text, after the rail and its space.
-    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, #config.options.forge.rail + 1 })
+    -- On the text, after the columns before the rail, the rail and its space.
+    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, number_column(parent, line) + #config.options.forge.rail + 1 })
     local function map(keys, fn)
         for _, key in ipairs(keys) do
             vim.keymap.set("n", key, guarded(fn), { buffer = view_buf, nowait = true })

@@ -158,6 +158,49 @@ function T.threads_show_under_their_line_from_the_line_numbers()
     assert(#before_rail(chunks) == 0 and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
+-- Where the line's number starts when the cursor is on it, like its relative number right aligned.
+local function rail_column(columns)
+    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
+    local saved = {}
+    for name, value in pairs(columns) do
+        saved[name], vim.o[name] = vim.o[name], value
+    end
+    local buf = review({ thread(10, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_win_set_cursor(main, { 1, 0 })
+    require("review.forge").redraw(buf)
+    local before = width_of(before_rail(h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines[1]))
+    local textoff = vim.fn.getwininfo(main)[1].textoff
+    finish()
+    for name, value in pairs(saved) do
+        vim.o[name] = value
+    end
+    return before, textoff
+end
+
+function T.threads_start_at_their_line_number_in_a_statuscolumn()
+    local before, textoff = rail_column({
+        number = true,
+        relativenumber = true,
+        signcolumn = "yes",
+        statuscolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ",
+    })
+    -- Two spaces after the number, which is two digits.
+    assert(before == textoff - 2 - 2 and before > 0, vim.inspect({ before, textoff }))
+end
+
+function T.threads_start_at_their_line_number_in_the_number_column()
+    local before, textoff = rail_column({ number = true, relativenumber = false, signcolumn = "yes" })
+    -- A space after the number.
+    assert(before == textoff - 1 - 2 and before > 0, vim.inspect({ before, textoff }))
+end
+
+-- Where Neovim left aligns the cursor line's number.
+function T.threads_start_at_the_number_column_with_relative_numbers()
+    local before, textoff = rail_column({ number = true, relativenumber = true, signcolumn = "yes", numberwidth = 4 })
+    assert(before == textoff - 4 and before > 0, vim.inspect({ before, textoff }))
+end
+
 function T.threads_follow_their_line_past_local_changes()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }), h.edit(h.edit(h.lines(5), { [3] = "mod 3" }), { [1] = { "new", "line 1" } }))
     local buf = review({ thread(3, "Moved") })
@@ -274,8 +317,10 @@ function T.the_row_after_the_rail_keeps_the_line_background()
     vim.o.number = false
     finish()
     local row, plain = changed.virt_lines[2], unchanged.virt_lines[2]
-    assert(changed.virt_lines_leftcol and is_rail(row[1]) and row[#row][2] == "ReviewAdd", vim.inspect(row))
-    assert(is_rail(plain[1]) and plain[#plain][2] == nil, vim.inspect(plain))
+    -- The number columns blank, like a deleted line's.
+    local before = before_rail(row)
+    assert(changed.virt_lines_leftcol and #before == 1 and before[1][2] == "LineNr", vim.inspect(row))
+    assert(row[#row][2] == "ReviewAdd" and plain[#plain][2] == nil, vim.inspect({ row, plain }))
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 
@@ -695,6 +740,22 @@ function T.the_thread_view_follows_its_line_and_hides_off_screen()
     finish()
     assert(view ~= main and moved_top == thread_top and not moved_hidden, vim.inspect({ moved_top, thread_top, moved_hidden }))
     assert(off_hidden, "shown with its line off screen")
+end
+
+function T.thread_floats_have_no_border_whatever_winborder_is()
+    local winborder = vim.o.winborder
+    vim.o.winborder = "rounded"
+    local _, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("j")
+    local view_border = vim.api.nvim_win_get_config(0).border
+    h.input("i")
+    local reply_border = vim.api.nvim_win_get_config(0).border
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    vim.o.winborder = winborder
+    assert(view_border == "none" and reply_border == "none", vim.inspect({ view_border, reply_border }))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

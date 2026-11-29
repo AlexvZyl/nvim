@@ -432,6 +432,8 @@ end
 -- on q or Esc. With a cursor, starts there by the key, like A, else at the end.
 local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     close_reply()
+    -- As last loaded, like after an edit was saved.
+    thread = (rail_of(bufnr, line, thread) or {}).thread or thread
     local original = comment and thread.comments[comment].body
     replying = { bufnr = bufnr, thread = thread, parent = winid, line = line, comment = comment, body = original }
     mark(bufnr)
@@ -489,8 +491,9 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         end),
     })
     vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
-    -- Esc leaves from insert mode too, like a chat's box.
-    vim.keymap.set({ "i", "n" }, "<Esc>", function()
+    -- Esc leaves a reply from insert mode too, like a chat's box. An edit is changed in normal mode too, so Esc in
+    -- insert mode goes there.
+    vim.keymap.set(comment and "n" or { "i", "n" }, "<Esc>", function()
         local cursor = draft_cursor()
         vim.cmd.stopinsert()
         close_and_return(cursor)
@@ -531,7 +534,8 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         local row = math.min(start.row, vim.api.nvim_buf_line_count(input))
         local col = vim.fn.virtcol2col(replying.winid, row, start.offset + 1)
         vim.api.nvim_win_set_cursor(replying.winid, { row, math.max(col - 1, 0) })
-        vim.api.nvim_feedkeys(start.key, "n", false)
+        -- Before keys typed after it, like the motion of dw.
+        vim.api.nvim_feedkeys(start.key, "ni", false)
     else
         vim.cmd.startinsert({ bang = true })
     end
@@ -557,6 +561,8 @@ local function fill_view()
     if not rail then
         return nil
     end
+    -- As last loaded, like after an edit was saved.
+    viewing.thread = rail.thread
     local virt_lines = vim.api.nvim_buf_get_extmark_by_id(viewing.bufnr, namespace, mark_id, { details = true })[3].virt_lines
     local lines, highlights = {}, {}
     for row, chunks in ipairs(vim.list_slice(virt_lines, rail.first_row, rail.first_row + rail.rows - 1)) do
@@ -643,10 +649,14 @@ local function own_comment_at_cursor()
     end
 end
 
--- Edits the comment the cursor is on when it is ours, from the cursor by the key, else replies.
-local function write_from_view(key)
+-- Edits the comment the cursor is on when it is ours, from the cursor by the key, else replies, or with only_edit
+-- does nothing.
+local function write_from_view(key, only_edit)
     local left = viewing
     local comment, start = own_comment_at_cursor()
+    if only_edit and not comment then
+        return
+    end
     close_view()
     vim.api.nvim_set_current_win(left.parent)
     open_reply(left.parent, left.bufnr, left.line, left.thread, function(cursor)
@@ -712,6 +722,12 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     for _, key in ipairs({ "i", "a", "I", "A", "o", "O" }) do
         map({ key }, function()
             write_from_view(key)
+        end)
+    end
+    -- Changes in normal mode, like dw or dd, edit ours, the rest of the keys typed in the edit.
+    for _, key in ipairs({ "d", "c", "x", "X", "s", "S", "r", "R", "D", "C", "p", "P", "J", "~", "<", ">" }) do
+        map({ key }, function()
+            write_from_view((vim.v.count > 0 and vim.v.count or "") .. key, true)
         end)
     end
     -- The thread has no lines to scroll, so these scroll the code, which it follows. Scrolled off screen, the cursor

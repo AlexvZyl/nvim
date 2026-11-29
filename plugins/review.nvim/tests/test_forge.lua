@@ -861,10 +861,10 @@ end
 -- Editing
 
 -- Steps into a thread on line 3 with a reviewer's comment, then the tests' git user's, onto that comment's text.
-local function step_to_own_comment()
+local function step_to_own_comment(body)
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local replied = thread(3, "Why?")
-    table.insert(replied.comments, { author = "test", body = "Because" })
+    table.insert(replied.comments, { author = "test", body = body or "Because" })
     local buf = review({ replied })
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
@@ -898,17 +898,59 @@ function T.i_on_your_comment_edits_it_over_its_text()
     assert(shown[#shown] == "Because more", vim.inspect(shown))
 end
 
+-- Esc in insert mode stays in the edit, in normal mode, then leaves it.
 function T.esc_cancels_the_edit_back_on_the_comment()
     local buf, main = step_to_own_comment()
     local view = vim.api.nvim_get_current_win()
     h.input("A")
     h.input(" more<Esc>")
+    local editor, editor_mode = vim.api.nvim_get_current_win(), vim.api.nvim_get_mode().mode
+    local edited = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.input("<Esc>")
     local back, row, rows, comments = vim.api.nvim_get_current_win() ~= main, vim.fn.line("."), rows_under(buf, 3), stored_comments()
     local mode = vim.api.nvim_get_mode().mode
     vim.api.nvim_set_current_win(main)
     finish()
+    assert(editor ~= view and editor_mode == "n" and vim.deep_equal(edited, { "Because more" }), vim.inspect({ editor_mode, edited }))
     assert(back and mode == "n" and row == 5, vim.inspect({ back, mode, row, view }))
     assert(rows[5] == "Because" and comments[2].body == "Because", vim.inspect({ rows, comments }))
+end
+
+-- The thread view keeps the threads as they load again.
+function T.a_saved_edit_is_what_the_next_edit_starts_from()
+    local _, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<CR>")
+    vim.wait(1000, function()
+        return stored_comments()[2].body ~= "Because"
+    end)
+    vim.wait(100)
+    h.input("A")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(editing, { "Because more" }), vim.inspect(editing))
+end
+
+-- Normal mode changes, like dw and dd, edit it too.
+function T.changes_on_your_comment_edit_it()
+    local _, main = step_to_own_comment("Because of\nreasons")
+    h.input("dw")
+    local after_word, mode = vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.api.nvim_get_mode().mode
+    h.input("j")
+    h.input("dd")
+    local after_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_comments()[2].body ~= "Because of\nreasons"
+    end)
+    local comments = stored_comments()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(mode == "n" and vim.deep_equal(after_word, { "of", "reasons" }), vim.inspect({ mode, after_word }))
+    assert(vim.deep_equal(after_line, { "of" }), vim.inspect(after_line))
+    assert(comments[2].body == "of", vim.inspect(comments))
 end
 
 function T.i_on_someone_elses_comment_replies()

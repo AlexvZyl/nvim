@@ -145,11 +145,13 @@ function T.toggling_hides_the_threads_and_shows_them_again()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
     require("review").toggle_threads()
-    local hidden = vim.tbl_keys(marked(buf))
+    local hidden, said_hidden = vim.tbl_keys(marked(buf)), require("review").threads_shown()
     require("review").toggle_threads()
-    local shown = vim.tbl_keys(marked(buf))
+    local shown, said_shown = vim.tbl_keys(marked(buf)), require("review").threads_shown()
     finish()
     assert(vim.deep_equal(hidden, {}) and vim.deep_equal(shown, { 3 }), vim.inspect({ hidden, shown }))
+    assert(said_hidden == false and said_shown == true, vim.inspect({ said_hidden, said_shown }))
+    assert(require("review").threads_shown() == false, "shown after the review stopped")
 end
 
 -- The counts at the end of the file's panel row.

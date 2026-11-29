@@ -80,6 +80,12 @@ M.toggle_threads = when_threads(function(forge)
     forge.toggle()
 end)
 
+-- Whether threads are showing, without loading them.
+function M.threads_shown()
+    local forge = package.loaded["review.forge"]
+    return forge ~= nil and forge.active() and forge.shown
+end
+
 M.reset = when_active(function()
     if session.reload() then
         session.reset_progress()

@@ -128,6 +128,7 @@ local function mark(bufnr)
                     max_width = options.max_width,
                     outdated = outdated,
                     icon = options.thread_icon,
+                    rail = options.rail,
                 })
                 local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
                 threads_by_mark[bufnr][id] = thread

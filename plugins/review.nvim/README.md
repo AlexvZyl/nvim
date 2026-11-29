@@ -19,6 +19,7 @@ require("review").setup({
         mock_file = nil, -- The mock's file, by default in the git dir.
         min_width = 0.5, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
+        rail = "▎", -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
         thread_icon = "",
     },
     keymaps = {

@@ -21,6 +21,8 @@ local defaults = {
         -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.
         min_width = 0.5,
         max_width = 80,
+        -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
+        rail = "▎",
         thread_icon = "",
     },
     -- False to unmap.

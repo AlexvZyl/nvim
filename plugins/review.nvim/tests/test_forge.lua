@@ -149,7 +149,7 @@ function T.threads_show_under_their_line_indented_like_it()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
     local before = before_rail(chunks)
-    assert(before[#before][1] == "    " and rail_row(chunks):match("^┃"), vim.inspect(chunks))
+    assert(before[#before][1] == "    " and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
 function T.threads_follow_their_line_past_local_changes()

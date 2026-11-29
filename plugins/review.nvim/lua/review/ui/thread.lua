@@ -41,7 +41,7 @@ end
 
 -- The thread as virtual lines, each its chunks: the gutter's chunks, then at the indent a rail with each comment
 -- under its author, with the indent and the rest of the window in the line's highlight. Layout has gutter, indent,
--- line_group, window_width, min_width, max_width, outdated and icon.
+-- line_group, window_width, min_width, max_width, outdated, icon and rail.
 function M.rail(thread, layout)
     local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolved", text = "ReviewThreadResolved" }
         or { rail = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThread" }
@@ -53,7 +53,7 @@ function M.rail(thread, layout)
     local function columns(width)
         return width < 1 and math.floor(text_width * width) or width
     end
-    -- "┃ " before the text and a space after it.
+    -- The rail and a space before the text, and a space after it.
     local room = text_width - layout.indent - 3
     local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
     local tags = vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {})
@@ -70,7 +70,7 @@ function M.rail(thread, layout)
     local inner = math.min(widest, max_inner)
     local rows = {}
     local function add(text, group)
-        table.insert(rows, { { "┃ ", groups.rail }, { pad(text, inner) .. " ", group } })
+        table.insert(rows, { { layout.rail .. " ", groups.rail }, { pad(text, inner) .. " ", group } })
     end
     for i, comment in ipairs(comments) do
         if i > 1 then

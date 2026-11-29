@@ -2,7 +2,7 @@
 ---@class review.Mock: review.Integration
 ---@field file string
 ---@field delay integer Milliseconds
-local Mock = require("review.forge.integration").extend()
+local Mock = require("review.forge.integrations").extend()
 
 -- The state: { requests = { { id, url, branch, threads } } }. A thread is { id, path, line, commit, resolved,
 -- comments = { { author, body } } }, at a line of the file, by its repo path, at the commit.

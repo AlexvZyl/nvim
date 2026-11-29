@@ -1,5 +1,5 @@
 -- GitLab merge request threads through glab. To be implemented.
-local Glab = require("review.forge.integration").extend()
+local Glab = require("review.forge.integrations").extend()
 
 function Glab.new(options)
     return setmetatable({}, Glab)

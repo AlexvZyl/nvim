@@ -1,4 +1,4 @@
--- What the forge needs of an integration. Each extends it, and forge.integration takes one by name or as a class.
+-- What the forge needs of an integration, which each in this directory extends.
 ---@class review.Thread
 ---@field id any
 ---@field path string From the repo root

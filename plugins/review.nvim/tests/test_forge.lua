@@ -589,7 +589,7 @@ end
 -- Given as a class, like one of the config's own.
 function T.an_integration_can_be_given_as_a_class()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    local Given = require("review.forge.integration").extend()
+    local Given = require("review.forge.integrations").extend()
     function Given.new(options)
         return setmetatable({ options = options }, Given)
     end
@@ -615,7 +615,7 @@ function T.every_integration_has_the_methods()
         for _, method in ipairs({ "new", "threads", "reply", "edit", "delete" }) do
             assert(type(class[method]) == "function", name .. " has no " .. method)
         end
-        assert(getmetatable(class) == require("review.forge.integration"), name)
+        assert(getmetatable(class) == require("review.forge.integrations"), name)
     end
 end
 

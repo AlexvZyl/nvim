@@ -1,5 +1,5 @@
 -- Threads with a Claude agent. To be implemented.
-local Claude = require("review.forge.integration").extend()
+local Claude = require("review.forge.integrations").extend()
 
 function Claude.new(options)
     return setmetatable({}, Claude)

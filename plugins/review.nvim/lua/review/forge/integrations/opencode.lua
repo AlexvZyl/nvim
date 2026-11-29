@@ -1,5 +1,5 @@
 -- Threads with an opencode agent. To be implemented.
-local Opencode = require("review.forge.integration").extend()
+local Opencode = require("review.forge.integrations").extend()
 
 function Opencode.new(options)
     return setmetatable({}, Opencode)

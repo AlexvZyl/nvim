@@ -1,5 +1,5 @@
 -- GitHub pull request threads through gh. To be implemented.
-local Gh = require("review.forge.integration").extend()
+local Gh = require("review.forge.integrations").extend()
 
 function Gh.new(options)
     return setmetatable({}, Gh)

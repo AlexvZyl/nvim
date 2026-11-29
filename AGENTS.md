@@ -21,8 +21,9 @@ change:
 1. Break it. For each break: failing test, see it fail, fix, see it pass.
 2. Make it shorter and more readable: fewer lines, Lua classes (`Name.__index = Name`) instead of module-level state.
    The tests stay green and unchanged, as they cover the UX.
-3. Add benchmarks for what has none.
-4. Optimise against them, reporting each as % diff against main.
+3. Consolidate the tests: merge or drop tests that check the same thing, so each behaviour is tested once.
+4. Add benchmarks for what has none.
+5. Optimise against them, reporting each as % diff against main.
 
 Commit each step on its own. Add to `docs/TODO.md` what you find and leave for later.
 

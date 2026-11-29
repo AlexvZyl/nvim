@@ -152,6 +152,10 @@ function Reply:changed()
     end
     if grew then
         vim.api.nvim_win_set_config(self.winid, { height = rows })
+        -- From its first line, as it scrolled while shorter, like after o.
+        vim.api.nvim_win_call(self.winid, function()
+            vim.fn.winrestview({ topline = 1 })
+        end)
     end
 end
 

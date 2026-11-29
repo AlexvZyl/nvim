@@ -1556,6 +1556,23 @@ function T.i_on_your_comment_edits_it_over_its_text()
     assert(shown[#shown] == "Because more", vim.inspect(shown))
 end
 
+-- A new line under the text, keeping it.
+function T.o_on_your_comment_opens_a_line_under_it()
+    local buf, main = step_to_own_comment()
+    h.input("o")
+    -- Before typing, the float grown to show the comment above the new line.
+    local height, top = vim.api.nvim_win_get_height(0), vim.fn.line("w0")
+    h.input("more")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.input("<Esc>")
+    local rows = rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(height == 2 and top == 1, vim.inspect({ height, top }))
+    assert(vim.deep_equal(editing, { "Because", "more" }), vim.inspect(editing))
+    assert(rows[5] == "Because" and rows[6] == "more", vim.inspect(rows))
+end
+
 function T.esc_leaves_the_edit_back_on_the_comment_keeping_its_draft()
     local buf, main = step_to_own_comment()
     local view = vim.api.nvim_get_current_win()

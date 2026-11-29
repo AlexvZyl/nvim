@@ -71,32 +71,23 @@ local function when_threads(fn)
     end)
 end
 
-M.thread = when_threads(function(forge)
-    forge.show()
-end)
+-- Calls the forge function with the arguments.
+local function forge_call(name, ...)
+    local args = { ... }
+    return when_threads(function(forge)
+        forge[name](unpack(args))
+    end)
+end
 
-M.threads = when_threads(function(forge)
-    forge.list()
-end)
+M.thread = forge_call("show")
+M.threads = forge_call("list")
+M.toggle_threads = forge_call("toggle")
+M.reply = forge_call("reply")
+M.next_thread = forge_call("jump", true)
+M.prev_thread = forge_call("jump", false)
 
 M.pick_threads = when_threads(function(_, opts)
     require("telescope").load_extension("review").pick_threads(opts)
-end)
-
-M.toggle_threads = when_threads(function(forge)
-    forge.toggle()
-end)
-
-M.reply = when_threads(function(forge)
-    forge.reply()
-end)
-
-M.next_thread = when_threads(function(forge)
-    forge.jump(true)
-end)
-
-M.prev_thread = when_threads(function(forge)
-    forge.jump(false)
 end)
 
 -- Whether threads are showing, without loading them.

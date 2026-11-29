@@ -459,4 +459,15 @@ function T.a_commit_sha_works_as_the_base()
     session.stop()
 end
 
+-- The winbar is a statusline format, where % starts an item.
+function T.a_percent_in_the_branch_shows_as_is()
+    h.repo(h.lines(5), h.lines(6))
+    h.git("checkout", "-qb", "fix-100%")
+    local _, panel = h.review()
+    local shown =
+        vim.api.nvim_eval_statusline(vim.wo[panel].winbar, { winid = panel, use_winbar = true }).str
+    teardown()
+    assert(shown:find("fix-100%", 1, true), shown)
+end
+
 return T

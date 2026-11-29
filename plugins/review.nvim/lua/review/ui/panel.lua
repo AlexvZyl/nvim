@@ -534,7 +534,8 @@ function M.winbar()
     if vim.fn.strdisplaywidth(branches .. progress) + 7 > vim.api.nvim_win_get_width(0) then
         branches = " " .. session.base_ref
     end
-    return branches .. "%=" .. progress .. " "
+    -- Escaped, as git allows % in a ref.
+    return branches:gsub("%%", "%%%%") .. "%=" .. progress .. " "
 end
 
 -- The tree in the number column.

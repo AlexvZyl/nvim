@@ -172,7 +172,12 @@ end
 
 function T.threads_are_off_and_not_loaded_by_default()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    package.loaded["review.forge"] = nil
+    -- Unloaded, as other tests load them.
+    for name in pairs(package.loaded) do
+        if name:match("^review%.forge") or name:match("^review%.ui%.threads") then
+            package.loaded[name] = nil
+        end
+    end
     h.review("file.txt")
     -- Nor by the thread keys, the picker or the statusline.
     vim.notify = function() end

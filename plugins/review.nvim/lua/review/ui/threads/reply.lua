@@ -1,0 +1,250 @@
+-- Reply is the float written in over a thread's prompt to reply, or over our comment's text to edit it.
+local Drafts = require("review.forge.drafts")
+local marks = require("review.ui.threads.marks")
+local screen = require("review.ui.threads.screen")
+local state = require("review.forge.state")
+
+---@class review.Reply
+---@field parent integer The code's window it is over
+---@field bufnr integer The code's buffer
+---@field line integer The thread's line
+---@field thread review.Thread
+---@field comment integer? The edited comment's index, nil for a reply
+---@field original string? The edited comment's body
+---@field body string? The edit so far
+---@field input integer The buffer written in
+---@field winid integer
+local Reply = {}
+Reply.__index = Reply
+
+-- Whether the text changes the original past spaces around it, which forges drop, so worth sending.
+local function changes(text, original)
+    return vim.trim(text or "") ~= vim.trim(original or "")
+end
+
+-- Sends the body of the thread's comment of the index as its edit, deleting it when empty, or as the thread's reply.
+-- Spins while sending, and drops the draft once sent.
+function Reply.send(bufnr, thread, comment, body)
+    -- Nothing to send, so not kept as a draft either.
+    if
+        (body == "" and not comment)
+        or (comment and not changes(body, thread.comments[comment].body))
+    then
+        state.drafts:drop(thread, comment)
+        return marks.redraw(bufnr)
+    end
+    local posting, key = state.generation, Drafts.key(thread, comment)
+    state.drafts:send_started(key)
+    marks.spin()
+    marks.redraw(bufnr)
+    local function posted(_, reason)
+        if posting ~= state.generation then
+            return
+        end
+        state.drafts:send_done(key)
+        if reason then
+            marks.redraw(bufnr)
+            return state.warn(reason)
+        end
+        state.drafts:drop(thread, comment)
+        if comment and body == "" then
+            state.drafts:deleted(thread, comment)
+        elseif not comment then
+            -- Posted, so no longer undone into a draft.
+            state.drafts:drop_buffers(thread, key)
+        end
+        require("review.forge").load()
+    end
+    local integration = assert(state.integration)
+    -- An emptied comment is deleted.
+    if comment and body == "" then
+        integration:delete(thread, comment, state.guarded(posted))
+    elseif comment then
+        integration:edit(thread, comment, body, state.guarded(posted))
+    else
+        integration:reply(thread, body, state.guarded(posted))
+    end
+end
+
+-- Over its prompt after the rail, the prompt and their spaces, or the edit over its comment's text. Hidden while
+-- its line is off screen.
+function Reply:position()
+    local text = marks.text_of(marks.rail_of(self.bufnr, self.line, self.thread), self.comment)
+    local row = text and screen.row(self.parent, self.line, text.row)
+    local top, bottom = screen.text_rows(self.parent)
+    return {
+        relative = "editor",
+        row = row or 0,
+        col = vim.fn.win_screenpos(self.parent)[2] - 1 + (text and text.col or 0),
+        hide = row == nil or row < top or row > bottom,
+    }
+end
+
+-- Moves it with its line.
+function Reply:place()
+    if vim.api.nvim_win_is_valid(self.winid) then
+        vim.api.nvim_win_set_config(self.winid, self:position())
+    end
+end
+
+function Reply:close()
+    if self.winid and vim.api.nvim_win_is_valid(self.winid) then
+        vim.api.nvim_win_close(self.winid, true)
+    end
+    if state.open_reply == self then
+        state.open_reply = nil
+    end
+end
+
+function Reply:text()
+    return table.concat(vim.api.nvim_buf_get_lines(self.input, 0, -1, false), "\n")
+end
+
+-- Keeps the text as its draft, and closes.
+function Reply:leave()
+    if state.open_reply ~= self then
+        return
+    end
+    -- Kept, as TextChangedI waits for typed keys to run out.
+    state.drafts:keep(self.thread, self.comment, self:text())
+    -- Its own undo step, as the float closes before insert mode ends.
+    vim.api.nvim_buf_call(self.input, function()
+        vim.cmd("let &undolevels = &undolevels")
+    end)
+    self:close()
+    marks.redraw(self.bufnr)
+end
+
+-- The cursor's row and display column in the text. Leaving insert mode then moves it a character left, where it
+-- lands.
+function Reply:cursor()
+    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+    return {
+        comment = self.comment,
+        row = row,
+        offset = vim.fn.strdisplaywidth(vim.api.nvim_get_current_line():sub(1, col)),
+    }
+end
+
+-- The prompt grows with the draft, then the float. The thread says when it turns dirty or back.
+function Reply:changed()
+    local thread = self.thread
+    local was = { marks.dirty(thread), marks.statuses_of(thread) }
+    local text = self:text()
+    if self.comment then
+        self.body = text
+    else
+        state.drafts.replies[thread.id] = text
+    end
+    if state.open_reply ~= self then
+        return
+    end
+    local rows = vim.api.nvim_buf_line_count(self.input)
+    local grew = vim.api.nvim_win_get_height(self.winid) ~= rows
+    -- Or a status changed, the thread's or the comments'.
+    if grew or not vim.deep_equal(was, { marks.dirty(thread), marks.statuses_of(thread) }) then
+        marks.mark(self.bufnr)
+    end
+    if grew then
+        vim.api.nvim_win_set_config(self.winid, { height = rows })
+    end
+end
+
+-- Esc and q keep the draft, Enter sends it, then each calls back with where the cursor was.
+function Reply:map(on_close)
+    local function leave_with(cursor)
+        self:leave()
+        if on_close then
+            on_close(cursor)
+        end
+    end
+    local function map(modes, key, fn)
+        vim.keymap.set(modes, key, state.guarded(fn), { buffer = self.input })
+    end
+    -- Esc leaves from insert mode too, like a chat's box.
+    map({ "i", "n" }, "<Esc>", function()
+        local cursor = self:cursor()
+        vim.cmd.stopinsert()
+        leave_with(cursor)
+    end)
+    map("n", "q", function()
+        leave_with(self:cursor())
+    end)
+    -- Enter posts, Ctrl-j is a new line.
+    map({ "i", "n" }, "<CR>", function()
+        local body = vim.trim(self:text())
+        -- Back on the comment after an edit, else on the prompt.
+        local cursor = self.comment and self:cursor() or nil
+        vim.cmd.stopinsert()
+        leave_with(cursor)
+        Reply.send(self.bufnr, self.thread, self.comment, body)
+    end)
+end
+
+-- Opens a float over the prompt of the thread under the line of the window, to write a reply in, or with a
+-- comment's index, over the comment's text to edit it. Enter posts it. q, Esc or leaving keeps the draft. On q, Esc
+-- or Enter, then calls back with where the cursor was in the text on q or Esc. With a start, starts there by its
+-- key, like A, else at the end.
+function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
+    if state.open_reply then
+        state.open_reply:close()
+    end
+    -- As last loaded, like after an edit was saved.
+    thread = (marks.rail_of(bufnr, line, thread) or {}).thread or thread
+    local original = comment and thread.comments[comment].body
+    local self = setmetatable({
+        parent = winid,
+        bufnr = bufnr,
+        line = line,
+        thread = thread,
+        comment = comment,
+        original = original,
+        body = comment and (state.drafts:get(thread, comment) or original),
+    }, Reply)
+    state.open_reply = self
+    marks.mark(bufnr)
+    local text = marks.text_of(marks.rail_of(bufnr, line, thread), comment)
+    self.input = state.drafts:buffer(thread, comment, self.body or state.drafts:get(thread) or "")
+    -- Set again for this float.
+    vim.api.nvim_clear_autocmds({ buffer = self.input })
+    self.winid = vim.api.nvim_open_win(
+        self.input,
+        true,
+        vim.tbl_extend("force", self:position(), {
+            width = math.max(text.width, 1),
+            height = math.max(vim.api.nvim_buf_line_count(self.input), 1),
+            style = "minimal",
+            -- Over the rail, rather than in 'winborder'.
+            border = "none",
+            zindex = 40,
+        })
+    )
+    vim.wo[self.winid].winhighlight = "Normal:ReviewThreadText"
+    vim.wo[self.winid].wrap = false
+    vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
+        buffer = self.input,
+        callback = state.guarded(function()
+            self:changed()
+        end),
+    })
+    vim.api.nvim_create_autocmd("WinLeave", {
+        buffer = self.input,
+        once = true,
+        callback = vim.schedule_wrap(state.guarded(function()
+            self:leave()
+        end)),
+    })
+    self:map(on_close)
+    if start then
+        local row = math.min(start.row, vim.api.nvim_buf_line_count(self.input))
+        local col =
+            vim.fn.virtcol2col(self.winid, row, math.min(start.offset, vim.v.maxcol - 1) + 1)
+        vim.api.nvim_win_set_cursor(self.winid, { row, math.max(col - 1, 0) })
+        -- Before keys typed after it, like the motion of dw.
+        vim.api.nvim_feedkeys(start.key, "ni", false)
+    else
+        vim.cmd.startinsert({ bang = true })
+    end
+end
+
+return Reply

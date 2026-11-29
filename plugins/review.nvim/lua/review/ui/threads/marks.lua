@@ -1,0 +1,330 @@
+-- Threads drawn under their lines, each line's in one mark, and the statuses of what is written in them.
+local config = require("review.config")
+local locate = require("review.forge.locate")
+local state = require("review.forge.state")
+
+local M = {}
+
+M.namespace = vim.api.nvim_create_namespace("review_threads")
+
+-- The threads under each line, by mark id, by buffer. Each is its thread, its first row and rows in the mark, and
+-- its reply prompt's and comments' texts: their rows in the mark, column and width.
+local rails_by_mark = {}
+-- The window width each buffer's threads fit, by buffer.
+local drawn_widths = {}
+-- Spins the status of threads sending, with its frame of the sending icons.
+local spinner = { frame = 1 }
+
+-- Statuses
+
+-- Whether the open reply edits the thread's comment, changed from what it was.
+local function editing(thread, comment)
+    local reply = state.open_reply
+    return reply ~= nil
+        and reply.thread.id == thread.id
+        and reply.comment ~= nil
+        and (comment == nil or reply.comment == comment)
+        and reply.body ~= reply.original
+end
+
+-- Whether the thread has a draft, an open edit that changed it, or something sending.
+function M.dirty(thread)
+    return editing(thread) or state.drafts:any(thread)
+end
+
+-- The status at the top right of the thread's comment of the index, or its reply: spinning while sending, dirty
+-- while changed and not sent, else none.
+local function status_of(thread, comment)
+    local options = config.options.forge
+    if state.drafts:is_sending(require("review.forge.drafts").key(thread, comment)) then
+        return { options.sending_icons[spinner.frame], "ReviewThreadSending" }
+    end
+    local changed = comment
+            and (state.drafts:get(thread, comment) ~= nil or editing(thread, comment))
+        or not comment and (state.drafts:get(thread) or "") ~= ""
+    return changed and { options.dirty_icon, "ReviewThreadDirty" } or nil
+end
+
+-- The statuses of the thread's comments by index, and of its reply.
+function M.statuses_of(thread)
+    local statuses = { reply = status_of(thread) }
+    for i in ipairs(thread.comments) do
+        statuses[i] = status_of(thread, i)
+    end
+    return statuses
+end
+
+-- Marks
+
+-- The cells before the rail, all of the statuscolumn but its last three: on a changed line a space like the line's,
+-- then its sign in the diff background of its number, else blank in Normal's.
+local function gutter_chunks(winid, bufnr, line_group)
+    -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
+    local buffer = require("review.ui.buffer").get(bufnr)
+    local width =
+        math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 3, 0)
+    local sign = line_group
+        and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
+    if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
+        return width > 0
+                and { { string.rep(" ", width), line_group and line_group .. "Nr" or "Normal" } }
+            or {}
+    end
+    local number_group = line_group .. "Nr"
+    local sign_group = line_group == "ReviewLocalAdd" and "ReviewSignLocalAdd" or "ReviewSignAdd"
+    local chunks = { { " ", "LineNr" }, { sign, { number_group, sign_group } } }
+    local rest = width - 1 - vim.fn.strdisplaywidth(sign)
+    if rest > 0 then
+        table.insert(chunks, { string.rep(" ", rest), number_group })
+    end
+    return chunks
+end
+
+-- The threads of the buffer's file by line, with whether each is outdated, and the lines in order.
+local function threads_by_line(bufnr)
+    local repo_path = locate.repo_path_of(bufnr)
+    local by_line, lines, text, diffs = {}, {}, nil, {}
+    for _, thread in ipairs(state.threads) do
+        if thread.path == repo_path then
+            text = text or locate.buffer_text(bufnr)
+            local line, outdated = locate.line_in(thread, text, diffs)
+            if line then
+                line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
+                if not by_line[line] then
+                    by_line[line] = {}
+                    table.insert(lines, line)
+                end
+                table.insert(by_line[line], { thread = thread, outdated = outdated })
+            end
+        end
+    end
+    return by_line, lines
+end
+
+-- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
+local function rail(thread, outdated, winid, bufnr, line_group, window_width)
+    local options, reply = config.options.forge, state.open_reply
+    -- The reply or edit open on this thread.
+    local ours = reply and reply.bufnr == bufnr and reply.thread.id == thread.id and reply or nil
+    return require("review.ui.threads.layout").rail(thread, {
+        gutter = gutter_chunks(winid, bufnr, line_group),
+        line_group = line_group,
+        window_width = window_width,
+        min_width = options.min_width,
+        max_width = options.max_width,
+        outdated = outdated,
+        icon = options.thread_icon,
+        outdated_icon = options.outdated_icon,
+        rail = options.rail,
+        reply_prompt = options.reply_prompt,
+        draft = state.drafts:get(thread),
+        edit_drafts = state.drafts.edits[thread.id],
+        editable_mark = options.editable_mark,
+        statuses = M.statuses_of(thread),
+        synced = not M.dirty(thread),
+        synced_icon = options.synced_icon,
+        unsynced_icon = options.unsynced_icon,
+        replying = ours ~= nil and not ours.comment,
+        editing = ours and ours.comment and { index = ours.comment, body = ours.body } or nil,
+    })
+end
+
+-- Marks each thread of the buffer's file at its line. Marks then move with edits.
+function M.mark(bufnr)
+    vim.api.nvim_buf_clear_namespace(bufnr, M.namespace, 0, -1)
+    rails_by_mark[bufnr] = {}
+    if not state.shown then
+        return
+    end
+    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+    local window_width = vim.api.nvim_win_get_width(winid)
+    drawn_widths[bufnr] = window_width
+    local by_line, lines = threads_by_line(bufnr)
+    -- The rest of each row keeps the line's background, added or not.
+    local changed_lines = #lines > 0 and require("review.ui.render").changed_lines(bufnr) or {}
+    for _, line in ipairs(lines) do
+        local virt_lines, rails = {}, {}
+        for _, found in ipairs(by_line[line]) do
+            local rail_lines, prompt, texts =
+                rail(found.thread, found.outdated, winid, bufnr, changed_lines[line], window_width)
+            local first_row = #virt_lines + 1
+            vim.list_extend(virt_lines, rail_lines)
+            for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
+                text.row = first_row + text.row - 1
+                text.header_row = text.header_row and first_row + text.header_row - 1
+            end
+            table.insert(rails, {
+                thread = found.thread,
+                first_row = first_row,
+                rows = #rail_lines,
+                prompt = prompt,
+                texts = texts,
+            })
+        end
+        local id = vim.api.nvim_buf_set_extmark(
+            bufnr,
+            M.namespace,
+            line - 1,
+            0,
+            { virt_lines = virt_lines, virt_lines_leftcol = true }
+        )
+        rails_by_mark[bufnr][id] = rails
+    end
+    if state.open_view and state.open_view.bufnr == bufnr then
+        state.open_view:refresh()
+    end
+end
+
+function M.mark_all()
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(bufnr) then
+            M.mark(bufnr)
+        end
+    end
+end
+
+-- Draws the buffer's threads again, like after its gutter changed width.
+function M.redraw(bufnr)
+    if state.integration and vim.api.nvim_buf_is_loaded(bufnr) then
+        M.mark(bufnr)
+    end
+end
+
+-- Draws again the threads of buffers whose window changed width since, as they fit it.
+function M.fit_windows()
+    for _, winid in ipairs(vim.api.nvim_list_wins()) do
+        local bufnr = vim.api.nvim_win_get_buf(winid)
+        if drawn_widths[bufnr] and drawn_widths[bufnr] ~= vim.api.nvim_win_get_width(winid) then
+            M.mark(bufnr)
+        end
+    end
+end
+
+-- Clears the marks, and stops the spinner.
+function M.clear()
+    for bufnr in pairs(rails_by_mark) do
+        if vim.api.nvim_buf_is_valid(bufnr) then
+            vim.api.nvim_buf_clear_namespace(bufnr, M.namespace, 0, -1)
+        end
+    end
+    rails_by_mark, drawn_widths = {}, {}
+    if spinner.timer then
+        spinner.timer:close()
+        spinner.timer = nil
+    end
+end
+
+-- Rails
+
+-- The rails under the line of the buffer, and their mark id.
+function M.rails_on(bufnr, line)
+    local marks = vim.api.nvim_buf_get_extmarks(
+        bufnr,
+        M.namespace,
+        { line - 1, 0 },
+        { line - 1, -1 },
+        {}
+    )
+    for _, found in ipairs(marks) do
+        local rails = (rails_by_mark[bufnr] or {})[found[1]]
+        if rails then
+            return rails, found[1]
+        end
+    end
+    return {}
+end
+
+-- The thread's rail under the line, by the thread's id as threads load again, and its mark id.
+function M.rail_of(bufnr, line, thread)
+    local rails, mark_id = M.rails_on(bufnr, line)
+    for _, found in ipairs(rails) do
+        if found.thread.id == thread.id then
+            return found, mark_id
+        end
+    end
+end
+
+-- The threads under the line, in the order they show.
+function M.threads_on(bufnr, line)
+    return vim.tbl_map(function(found)
+        return found.thread
+    end, M.rails_on(bufnr, line))
+end
+
+-- Where the text written in the rail is: the comment's of the index, else the prompt's.
+function M.text_of(found, comment)
+    return found and (comment and found.texts[comment] or found.prompt)
+end
+
+-- Jumps to the next or previous thread's line, like to hunks.
+function M.jump(forward)
+    local bufnr, cursor_line = vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local target
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.namespace, 0, -1, {})) do
+        local line = found[2] + 1
+        if forward and line > cursor_line then
+            target = target or line
+        elseif not forward and line < cursor_line then
+            target = line
+        end
+    end
+    if target then
+        vim.api.nvim_win_set_cursor(0, { target, 0 })
+    end
+end
+
+-- Spinner
+
+-- Shows the next frame of the sending icons on threads sending, in their marks and the view. Stops once none are.
+local function next_frame()
+    local icons = config.options.forge.sending_icons
+    spinner.frame = spinner.frame % #icons + 1
+    local spinning = false
+    for bufnr, rails_by_id in pairs(rails_by_mark) do
+        for mark_id, rails in pairs(rails_by_id) do
+            for _, found in ipairs(rails) do
+                if state.drafts:sending_in(found.thread) and vim.api.nvim_buf_is_valid(bufnr) then
+                    spinning = true
+                    local mark = vim.api.nvim_buf_get_extmark_by_id(
+                        bufnr,
+                        M.namespace,
+                        mark_id,
+                        { details = true }
+                    )
+                    local virt_lines = mark[3] and mark[3].virt_lines
+                    for row = found.first_row, found.first_row + found.rows - 1 do
+                        for _, chunk in ipairs(virt_lines and virt_lines[row] or {}) do
+                            if chunk[2] == "ReviewThreadSending" then
+                                chunk[1] = icons[spinner.frame]
+                            end
+                        end
+                    end
+                    if virt_lines then
+                        vim.api.nvim_buf_set_extmark(bufnr, M.namespace, mark[1], 0, {
+                            id = mark_id,
+                            virt_lines = virt_lines,
+                            virt_lines_leftcol = true,
+                        })
+                    end
+                end
+            end
+        end
+        if state.open_view and state.open_view.bufnr == bufnr and spinning then
+            state.open_view:refresh()
+        end
+    end
+    if not spinning and spinner.timer then
+        spinner.timer:close()
+        spinner.timer = nil
+    end
+end
+
+-- Starts the spinner, if not spinning.
+function M.spin()
+    if not spinner.timer then
+        spinner.timer = vim.uv.new_timer()
+        spinner.timer:start(100, 100, vim.schedule_wrap(state.guarded(next_frame)))
+    end
+end
+
+return M

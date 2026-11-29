@@ -1,0 +1,68 @@
+-- Where threads are now: their files' texts, at the threads' commits and now, and their lines in them.
+local anchor = require("review.forge.anchor")
+local Diff = require("review.data.diff")
+local git = require("review.git")
+local session = require("review.session")
+local Text = require("review.data.text")
+
+local M = {}
+
+-- Each file at a commit, by "commit:path", false when git has none. Threads of a file share commits.
+local texts_at = {}
+
+function M.clear()
+    texts_at = {}
+end
+
+local function text_at(commit, repo_path)
+    local key = commit .. ":" .. repo_path
+    if texts_at[key] == nil then
+        local data = git.run("show", key)
+        texts_at[key] = data and Text.new(data) or false
+    end
+    return texts_at[key] or nil
+end
+
+function M.repo_path_of(bufnr)
+    local name = vim.api.nvim_buf_get_name(bufnr)
+    if vim.bo[bufnr].buftype ~= "" or name == "" then
+        return nil
+    end
+    return session.cwd_prefix .. vim.fn.fnamemodify(name, ":.")
+end
+
+function M.cwd_path_of(repo_path)
+    return vim.startswith(repo_path, session.cwd_prefix) and repo_path:sub(#session.cwd_prefix + 1)
+        or repo_path
+end
+
+function M.buffer_text(bufnr)
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
+end
+
+-- The file now, by its repo path: its loaded buffer's text, else what is on disk. Nil when neither has it.
+function M.current_text(repo_path)
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(bufnr) and M.repo_path_of(bufnr) == repo_path then
+            return M.buffer_text(bufnr)
+        end
+    end
+    local path = M.cwd_path_of(repo_path)
+    local data = vim.uv.fs_stat(path) and table.concat(vim.fn.readfile(path, "b"), "\n")
+    return data and Text.new(data) or nil
+end
+
+-- The line the thread is at in the text, and whether it is outdated: its line changed since the thread's commit,
+-- so it is at what replaced it. Nil when git has no file at the commit. Diffs are by commit, for threads to share.
+function M.line_in(thread, text, diffs)
+    if diffs[thread.commit] == nil then
+        local at_commit = text_at(thread.commit, thread.path)
+        diffs[thread.commit] = at_commit and Diff.new(at_commit, text) or false
+    end
+    if diffs[thread.commit] then
+        return anchor.locate(diffs[thread.commit], thread.line)
+    end
+end
+
+return M

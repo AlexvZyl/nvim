@@ -249,7 +249,10 @@ function T.threads_on_a_file_with_carriage_returns_are_not_outdated()
     local shown, format = marked(buf), vim.bo[buf].fileformat
     finish()
     assert(format == "dos", format)
-    assert(vim.deep_equal(shown, { [3] = { config.options.forge.thread_icon .. " reviewer", "Fine" } }), vim.inspect(shown))
+    assert(
+        vim.deep_equal(shown, { [3] = { config.options.forge.thread_icon .. " reviewer", "Fine" } }),
+        vim.inspect(shown)
+    )
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -1625,7 +1628,7 @@ function T.deleting_a_comment_keeps_the_drafts_of_those_after_it()
     vim.wait(1000, function()
         return not vim.tbl_contains(marked(buf)[3] or {}, "Because")
     end)
-    local shown, drafts = marked(buf)[3], vim.deepcopy(forge().edit_drafts[3])
+    local shown, drafts = marked(buf)[3], vim.deepcopy(forge().drafts.edits[3])
     vim.api.nvim_set_current_win(main)
     finish()
     assert(shown[#shown] == "Later more", vim.inspect(shown))

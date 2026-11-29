@@ -11,6 +11,19 @@ From a plugin's directory:
 
 For a bug, write the failing test first, see it fail, then fix it.
 
+## Long sessions
+
+When asked to work on a plugin until the session runs out, loop through these in order, going back to 1 after each
+change:
+
+1. Break it. For each break: failing test, see it fail, fix, see it pass.
+2. Make it shorter and more readable: fewer lines, Lua classes (`Name.__index = Name`) instead of module-level state.
+   The tests stay green and unchanged, as they cover the UX.
+3. Add benchmarks for what has none.
+4. Optimise against them, reporting each as % diff against main.
+
+Commit each step on its own.
+
 ## Style
 
 - Format with stylua (`.stylua.toml`).

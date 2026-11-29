@@ -39,15 +39,19 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines from the window's first column, each its chunks: blank number columns up to left,
--- then a rail with each comment under its author, then a prompt with the draft reply, with the rest of the window in
--- the line's highlight. Layout has left, line_group, window_width, min_width, max_width, outdated, icon,
--- outdated_icon, rail, reply_prompt, draft and replying, which makes the thread as wide as it gets. Also returns the
--- prompt's row, column and text width.
+-- The thread as virtual lines from the window's first column, each its chunks: the gutter's chunks, then a rail with
+-- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
+-- highlight. Layout has gutter, line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail,
+-- reply_prompt, draft and replying, which makes the thread as wide as it gets. Also returns the prompt's row, column
+-- and text width.
 function M.rail(thread, layout)
     local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
-    local text_width = layout.window_width - layout.left
+    local gutter_width = 0
+    for _, chunk in ipairs(layout.gutter) do
+        gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
+    end
+    local text_width = layout.window_width - gutter_width
     local function columns(width)
         return width < 1 and math.floor(text_width * width) or width
     end
@@ -114,15 +118,12 @@ function M.rail(thread, layout)
     end
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
-        if layout.left > 0 then
-            table.insert(row, 1, { string.rep(" ", layout.left), "LineNr" })
-        end
         table.insert(row, { string.rep(" ", right), layout.line_group })
-        return row
+        return vim.list_extend(vim.deepcopy(layout.gutter), row)
     end, rows), {
         row = prompt_row,
         -- After the rail, the prompt and their spaces.
-        col = layout.left + vim.fn.strdisplaywidth(layout.rail .. " " .. layout.reply_prompt .. " "),
+        col = gutter_width + vim.fn.strdisplaywidth(layout.rail .. " " .. layout.reply_prompt .. " "),
         width = inner - 2,
     }
 end

@@ -86,26 +86,22 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- Where the line's number starts when the cursor is on it, from the window's first column. In a statuscolumn, from
--- the right of its first number, as numbers are mostly right aligned. 0 without numbers.
-local function number_column(winid, line)
-    local width = #tostring(line)
-    local statuscolumn = vim.wo[winid].statuscolumn
-    if statuscolumn ~= "" then
-        local drawn = vim.api.nvim_eval_statusline(statuscolumn, { winid = winid, use_statuscol_lnum = line }).str
-        local _, last = drawn:find("%d+")
-        return last and math.max(vim.fn.strdisplaywidth(drawn:sub(1, last)) - width, 0) or 0
-    elseif not vim.wo[winid].number and not vim.wo[winid].relativenumber then
-        return 0
+-- The cells before the rail, all of the statuscolumn but its last, like the line's: a space, its sign and the
+-- diff background of its number on a changed line, else blank numbers.
+local function gutter_chunks(winid, line_group)
+    local width = math.max(vim.fn.getwininfo(winid)[1].textoff - 1, 0)
+    local sign = line_group and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
+    if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
+        return width > 0 and { { string.rep(" ", width), line_group and line_group .. "Nr" or "LineNr" } } or {}
     end
-    local textoff = vim.fn.getwininfo(winid)[1].textoff
-    if vim.wo[winid].number and vim.wo[winid].relativenumber then
-        -- Left aligned, at the start of the column, with a space after the widest number.
-        local widest = #tostring(vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid)))
-        return math.max(textoff - math.max(vim.wo[winid].numberwidth, widest + 1), 0)
+    local number_group = line_group .. "Nr"
+    local sign_group = line_group == "ReviewLocalAdd" and "ReviewSignLocalAdd" or "ReviewSignAdd"
+    local chunks = { { " ", "LineNr" }, { sign, { number_group, sign_group } } }
+    local rest = width - 1 - vim.fn.strdisplaywidth(sign)
+    if rest > 0 then
+        table.insert(chunks, { string.rep(" ", rest), number_group })
     end
-    -- Right aligned, with a space after.
-    return math.max(textoff - 1 - width, 0)
+    return chunks
 end
 
 -- Jumps to the next or previous thread's line, like to hunks.
@@ -147,7 +143,7 @@ local function mark(bufnr)
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
                 local virt_lines, prompt = require("review.ui.thread").rail(thread, {
-                    left = number_column(winid, line),
+                    gutter = gutter_chunks(winid, line_group),
                     line_group = line_group,
                     window_width = window_width,
                     min_width = options.min_width,
@@ -568,8 +564,10 @@ function open_view(parent, bufnr, line, thread, at_prompt)
     local winid = viewing.winid
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
-    -- On the text, after the columns before the rail, the rail and its space.
-    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, number_column(parent, line) + #config.options.forge.rail + 1 })
+    -- On the text, after the gutter, the rail and its space.
+    local rail = config.options.forge.rail
+    local rail_start = vim.api.nvim_buf_get_lines(view_buf, 0, 1, false)[1]:find(rail, 1, true) or 1
+    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, rail_start - 1 + #rail + 1 })
     local function map(keys, fn)
         for _, key in ipairs(keys) do
             vim.keymap.set("n", key, guarded(fn), { buffer = view_buf, nowait = true })

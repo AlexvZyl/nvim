@@ -144,7 +144,7 @@ function T.threads_are_off_and_not_loaded_by_default()
     assert(not loaded and command == 0, vim.inspect({ loaded, command }))
 end
 
-function T.threads_show_under_their_line_from_the_line_numbers()
+function T.threads_show_under_their_line()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "\tmod 3" }))
     local buf = review({ thread(3, "Why?\nSecond line") })
     vim.bo[buf].tabstop = 4
@@ -155,50 +155,29 @@ function T.threads_show_under_their_line_from_the_line_numbers()
     finish()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
-    assert(#before_rail(chunks) == 0 and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
+    assert(vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
--- Where the line's number starts when the cursor is on it, like its relative number right aligned.
-local function rail_column(columns)
+-- On the statuscolumn's last cell, with the cells before it like the line's gutter: its sign, and the diff
+-- background of its number on a changed line.
+function T.the_rail_is_on_the_last_cell_of_the_statuscolumn_over_the_lines_gutter()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
-    local saved = {}
-    for name, value in pairs(columns) do
-        saved[name], vim.o[name] = vim.o[name], value
-    end
-    local buf = review({ thread(10, "Why?") })
+    local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
+    vim.o.statuscolumn, vim.o.signcolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ", "yes"
+    local buf = review({ thread(10, "Changed"), thread(12, "Unchanged", { id = 12 }) })
     local main = vim.fn.win_findbuf(buf)[1]
-    vim.api.nvim_win_set_cursor(main, { 1, 0 })
     require("review.forge").redraw(buf)
-    local before = width_of(before_rail(h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines[1]))
+    local changed = before_rail(h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines[1])
+    local plain = before_rail(h.marks(buf, "review_threads", 12, 12)[1][4].virt_lines[1])
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
-    for name, value in pairs(saved) do
-        vim.o[name] = value
+    vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
+    assert(width_of(changed) == textoff - 1 and width_of(plain) == textoff - 1, vim.inspect({ changed, plain, textoff }))
+    assert(vim.trim(changed[2][1]) == config.options.signs.committed, vim.inspect(changed))
+    assert(vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }) and changed[3][2] == "ReviewAddNr", vim.inspect(changed))
+    for _, chunk in ipairs(plain) do
+        assert(chunk[2] == "LineNr", vim.inspect(plain))
     end
-    return before, textoff
-end
-
-function T.threads_start_at_their_line_number_in_a_statuscolumn()
-    local before, textoff = rail_column({
-        number = true,
-        relativenumber = true,
-        signcolumn = "yes",
-        statuscolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ",
-    })
-    -- Two spaces after the number, which is two digits.
-    assert(before == textoff - 2 - 2 and before > 0, vim.inspect({ before, textoff }))
-end
-
-function T.threads_start_at_their_line_number_in_the_number_column()
-    local before, textoff = rail_column({ number = true, relativenumber = false, signcolumn = "yes" })
-    -- A space after the number.
-    assert(before == textoff - 1 - 2 and before > 0, vim.inspect({ before, textoff }))
-end
-
--- Where Neovim left aligns the cursor line's number.
-function T.threads_start_at_the_number_column_with_relative_numbers()
-    local before, textoff = rail_column({ number = true, relativenumber = true, signcolumn = "yes", numberwidth = 4 })
-    assert(before == textoff - 4 and before > 0, vim.inspect({ before, textoff }))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -317,10 +296,7 @@ function T.the_row_after_the_rail_keeps_the_line_background()
     vim.o.number = false
     finish()
     local row, plain = changed.virt_lines[2], unchanged.virt_lines[2]
-    -- The number columns blank, like a deleted line's.
-    local before = before_rail(row)
-    assert(changed.virt_lines_leftcol and #before == 1 and before[1][2] == "LineNr", vim.inspect(row))
-    assert(row[#row][2] == "ReviewAdd" and plain[#plain][2] == nil, vim.inspect({ row, plain }))
+    assert(changed.virt_lines_leftcol and row[#row][2] == "ReviewAdd" and plain[#plain][2] == nil, vim.inspect({ row, plain }))
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 

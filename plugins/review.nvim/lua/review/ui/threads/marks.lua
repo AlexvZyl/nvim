@@ -129,6 +129,10 @@ local function draw_line(bufnr, line, threads, id)
     local line_group = require("review.ui.render").changed_lines(bufnr)[line]
     local virt_lines, rails = {}, {}
     for _, found in ipairs(threads) do
+        -- Spinning again once shown, as hidden threads stop it.
+        if state.drafts:sending_in(found.thread) then
+            M.spin()
+        end
         local rail_lines, prompt, texts =
             rail(found.thread, found.outdated, winid, bufnr, line_group, window_width)
         local first_row = #virt_lines + 1

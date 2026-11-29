@@ -988,6 +988,28 @@ function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     assert(#after == 0, vim.inspect(after))
 end
 
+-- The spinner stops while hidden, as nothing shows it.
+function T.a_reply_sending_spins_again_once_threads_show_again()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") }, 600)
+    reply(3, "Sent")
+    h.press("<CR>")
+    require("review").toggle_threads()
+    vim.wait(150)
+    require("review").toggle_threads()
+    local frames = {}
+    for _ = 1, 3 do
+        local chunk = status_at(buf, 3, 4)
+        frames[#frames + 1] = chunk and chunk[1]
+        vim.wait(110)
+    end
+    vim.wait(2000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    finish()
+    assert(frames[1] ~= frames[2] and frames[2] ~= frames[3], vim.inspect(frames))
+end
+
 function T.a_closed_reply_keeps_its_draft_on_the_prompt()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })

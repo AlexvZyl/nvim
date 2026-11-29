@@ -88,8 +88,10 @@ end
 
 -- The cells before the rail, all of the statuscolumn but its last, like the line's: a space, its sign and the
 -- diff background of its number on a changed line, else blank numbers.
-local function gutter_chunks(winid, line_group)
-    local width = math.max(vim.fn.getwininfo(winid)[1].textoff - 1, 0)
+local function gutter_chunks(winid, bufnr, line_group)
+    -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
+    local buffer = require("review.ui.buffer").get(bufnr)
+    local width = math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 1, 0)
     local sign = line_group and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
     if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
         return width > 0 and { { string.rep(" ", width), line_group and line_group .. "Nr" or "LineNr" } } or {}
@@ -143,7 +145,7 @@ local function mark(bufnr)
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
                 local virt_lines, prompt = require("review.ui.thread").rail(thread, {
-                    gutter = gutter_chunks(winid, line_group),
+                    gutter = gutter_chunks(winid, bufnr, line_group),
                     line_group = line_group,
                     window_width = window_width,
                     min_width = options.min_width,
@@ -242,6 +244,20 @@ M.start = guarded(function()
             M.step_in()
         end),
     })
+    -- Where the cursor starts, as CursorMoved only fires once it moves from where it last fired.
+    local function remember_cursor(winid)
+        local bufnr = vim.api.nvim_win_get_buf(winid)
+        cursors[winid] = { bufnr = bufnr, line = vim.api.nvim_win_get_cursor(winid)[1], tick = vim.b[bufnr].changedtick }
+    end
+    for _, winid in ipairs(vim.api.nvim_list_wins()) do
+        remember_cursor(winid)
+    end
+    vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, {
+        group = augroup,
+        callback = guarded(function()
+            remember_cursor(vim.api.nvim_get_current_win())
+        end),
+    })
     -- Boxes fit their window, like when the panel opens next to it.
     vim.api.nvim_create_autocmd("WinResized", {
         group = augroup,
@@ -298,6 +314,14 @@ end)
 -- Shows or hides the marks.
 M.toggle = guarded(function()
     M.shown = not M.shown
+    if not M.shown then
+        local parent = (replying or viewing or {}).parent
+        close_reply()
+        close_view()
+        if parent and vim.api.nvim_win_is_valid(parent) then
+            vim.api.nvim_set_current_win(parent)
+        end
+    end
     mark_all()
 end)
 
@@ -400,6 +424,8 @@ local function open_reply(winid, bufnr, line, thread, on_close)
     local opened = replying
     local function close()
         if replying == opened then
+            -- Kept, as TextChangedI waits for typed keys to run out.
+            M.drafts[thread.id] = table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n")
             close_reply()
             M.redraw(bufnr)
         end
@@ -423,9 +449,16 @@ local function open_reply(winid, bufnr, line, thread, on_close)
         end),
     })
     vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
+    -- Esc leaves from insert mode too, like a chat's box.
+    vim.keymap.set({ "i", "n" }, "<Esc>", function()
+        vim.cmd.stopinsert()
+        close_and_return()
+    end, { buffer = input })
     vim.keymap.set("n", "q", close_and_return, { buffer = input })
-    vim.keymap.set("n", "<CR>", function()
+    -- Enter posts, Ctrl-j is a new line.
+    vim.keymap.set({ "i", "n" }, "<CR>", function()
         local body = vim.trim(table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n"))
+        vim.cmd.stopinsert()
         close_and_return()
         if body == "" then
             return
@@ -562,6 +595,9 @@ function open_view(parent, bufnr, line, thread, at_prompt)
         zindex = 30,
     }))
     local winid = viewing.winid
+    -- The code's cursor on the thread's line, for its cursorline.
+    cursors[parent] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
     -- On the text, after the gutter, the rail and its space.

@@ -631,7 +631,7 @@ end
 
 function T.j_on_a_threads_line_steps_into_it_over_the_thread()
     local buf, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("3G")
     h.input("j")
     local stepped_in, view_lines, cursor = in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.fn.line(".")
     vim.cmd.redraw()
@@ -651,7 +651,7 @@ end
 
 function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
     local _, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("3G")
     h.input("j")
     h.input("G")
     h.input("j")
@@ -669,7 +669,7 @@ end
 
 function T.moving_by_more_than_a_line_skips_threads()
     local _, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 2, 0 })
+    h.input("2G")
     h.input("2j")
     local stayed, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
     finish()
@@ -678,19 +678,64 @@ end
 
 function T.i_in_a_thread_writes_a_reply_on_its_prompt()
     local buf, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("3G")
     h.input("j")
     h.input("i")
     local mode, writable = vim.api.nvim_get_mode().mode, vim.bo.modifiable and vim.bo.buftype == "nofile"
-    h.input("Thanks<Esc><CR>")
+    -- Enter posts, Ctrl-j is a new line.
+    h.input("Thanks<C-j>a lot<CR>")
     vim.wait(1000, function()
         return #(marked(buf)[3] or {}) > 2
     end)
-    local shown = marked(buf)[3]
+    local shown, after_mode = marked(buf)[3], vim.api.nvim_get_mode().mode
     vim.api.nvim_set_current_win(main)
     finish()
     assert(mode == "i" and writable, vim.inspect({ mode, writable }))
-    assert(shown[#shown] == "Thanks", vim.inspect(shown))
+    assert(vim.deep_equal(vim.list_slice(shown, #shown - 1), { "Thanks", "a lot" }), vim.inspect(shown))
+    assert(after_mode == "n", after_mode)
+end
+
+function T.esc_leaves_the_reply_keeping_its_draft()
+    local buf, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    local reply_win = vim.api.nvim_get_current_win()
+    h.input("Half<Esc>")
+    local left, mode, rows = vim.api.nvim_get_current_win() ~= reply_win, vim.api.nvim_get_mode().mode, rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(left and mode == "n", vim.inspect({ left, mode }))
+    assert(rows[#rows] == "> Half", vim.inspect(rows))
+end
+
+-- Its line rather than the one below, for the cursorline.
+function T.the_code_cursor_stays_on_the_threads_line_while_in_it()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    local line = vim.api.nvim_win_get_cursor(main)[1]
+    h.input("G")
+    h.input("j")
+    local after = vim.api.nvim_win_get_cursor(main)[1]
+    finish()
+    assert(line == 3 and after == 4, vim.inspect({ line, after }))
+end
+
+function T.hiding_threads_closes_the_reply_and_the_thread()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    vim.cmd.stopinsert()
+    require("review").toggle_threads()
+    local floats = vim.tbl_filter(function(winid)
+        return vim.api.nvim_win_get_config(winid).relative ~= ""
+    end, vim.api.nvim_list_wins())
+    local current = vim.api.nvim_get_current_win()
+    require("review").toggle_threads()
+    finish()
+    assert(#floats == 0 and current == main, vim.inspect({ floats, current, main }))
 end
 
 function T.the_thread_view_follows_its_line_and_hides_off_screen()
@@ -722,7 +767,7 @@ function T.thread_floats_have_no_border_whatever_winborder_is()
     local winborder = vim.o.winborder
     vim.o.winborder = "rounded"
     local _, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("3G")
     h.input("j")
     local view_border = vim.api.nvim_win_get_config(0).border
     h.input("i")
@@ -736,7 +781,7 @@ end
 
 function T.q_in_a_thread_goes_back_to_its_line()
     local _, main = review_to_step()
-    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("3G")
     h.input("j")
     h.input("q")
     local back, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")

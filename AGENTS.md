@@ -28,8 +28,7 @@ Commit each step on its own. Add to `docs/TODO.md` what you find and leave for l
 
 ## Style
 
-- Prefer, in order: fewer lines, simplicity, performance, then classes (metatables, `Name.__index = Name`) where
-  they fit.
+- Prefer fewer lines, simplicity and performance, and classes (metatables, `Name.__index = Name`) where they fit.
 - Format with stylua (`.stylua.toml`).
 - Self-describing names.
 - Short, plain comments; one-line module headers.

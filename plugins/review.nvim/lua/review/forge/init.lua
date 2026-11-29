@@ -69,16 +69,29 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- A virtual line under the thread's line, indented like it.
-local function summary(thread, line_text, outdated)
+-- Width of the number and sign columns, as the review measured them to draw deleted lines.
+local function gutter_width(bufnr)
+    local buffer = require("review.ui.buffer").get(bufnr)
+    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+    return buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff
+end
+
+-- A virtual line under the thread's line, like a deleted line: from the window's edge, the text indented like the
+-- line, padded to the editor's edge.
+local function summary(thread, line_text, outdated, gutter)
     local group = thread.resolved and "ReviewThreadResolved" or "ReviewThread"
     local first = thread.comments[1]
     local indent = string.rep(" ", vim.fn.strdisplaywidth(line_text:match("^%s*")))
-    return {
-        { indent },
-        { (" %s %d "):format(config.options.forge.thread_icon, #thread.comments), group },
-        { (outdated and "outdated · " or "") .. first.author .. ": " .. first_line(first.body) .. " ", group },
-    }
+    local text = ("%s%s %d %s%s: %s"):format(
+        indent,
+        config.options.forge.thread_icon,
+        #thread.comments,
+        outdated and "outdated · " or "",
+        first.author,
+        first_line(first.body)
+    )
+    local padding = string.rep(" ", math.max(vim.o.columns - gutter - vim.fn.strdisplaywidth(text), 0))
+    return { { string.rep(" ", gutter), group }, { text, group }, { padding, group } }
 end
 
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
@@ -89,16 +102,16 @@ local function mark(bufnr)
         return
     end
     local repo_path = repo_path_of(bufnr)
-    local text, diffs = nil, {}
+    local text, diffs, gutter = nil, {}, nil
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
-            text = text or buffer_text(bufnr)
+            text, gutter = text or buffer_text(bufnr), gutter or gutter_width(bufnr)
             local line, outdated = line_in(thread, text, diffs)
             if line then
                 line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
                 local line_text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1]
-                local virt_lines = { summary(thread, line_text, outdated) }
-                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines })
+                local virt_lines = { summary(thread, line_text, outdated, gutter) }
+                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
                 threads_by_mark[bufnr][id] = thread
             end
         end
@@ -177,6 +190,13 @@ function M.stop()
     end
     integration, M.threads, M.missing_reason, M.open_counts, threads_by_mark, texts_at = nil, {}, nil, {}, {}, {}
 end
+
+-- Draws the buffer's threads again, like after its gutter changed width.
+M.redraw = guarded(function(bufnr)
+    if integration and vim.api.nvim_buf_is_loaded(bufnr) then
+        mark(bufnr)
+    end
+end)
 
 -- Shows or hides the marks.
 M.toggle = guarded(function()

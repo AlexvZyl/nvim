@@ -192,6 +192,10 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_delet
                     if buffer and vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_win_is_valid(winid) then
                         buffer.gutter_width = gutter_width
                         buffer:refresh()
+                        -- Threads draw their gutter too, only when loaded.
+                        if package.loaded["review.forge"] then
+                            require("review.forge").redraw(bufnr)
+                        end
                     end
                 end)
             end

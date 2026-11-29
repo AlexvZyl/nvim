@@ -101,10 +101,10 @@ function T.threads_show_under_their_line_indented_like_it()
     require("review.forge").load()
     wait_for_threads()
     vim.wait(100)
-    local shown, first_chunk = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1][1][1]
+    local shown, chunks = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
     finish()
     assert(vim.deep_equal(shown, { [3] = config.options.forge.thread_icon .. " 1 reviewer: Why?" }), vim.inspect(shown))
-    assert(first_chunk == "    ", vim.inspect(first_chunk))
+    assert(chunks[2][1]:match("^    %S"), vim.inspect(chunks))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -189,6 +189,37 @@ function T.threads_have_the_virtual_lines_background_resolved_ones_too()
     local resolved = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
     vim.cmd("hi clear DiagnosticVirtualLinesInfo")
     assert(thread.bg == 0x111111 and resolved.bg == 0x111111, vim.inspect({ thread, resolved }))
+end
+
+-- Like deleted lines: no line number, and the background across the window.
+function T.threads_fill_their_row_from_the_gutter_to_the_edge()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    vim.o.number = true
+    local buf = review({ thread(3, "Why?") })
+    local mark = h.marks(buf, "review_threads", 3, 3)[1][4]
+    local textoff, width = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff, 0
+    for _, chunk in ipairs(mark.virt_lines[1]) do
+        assert(chunk[2] == "ReviewThread", vim.inspect(mark.virt_lines))
+        width = width + vim.fn.strdisplaywidth(chunk[1])
+    end
+    vim.o.number = false
+    finish()
+    assert(mark.virt_lines_leftcol and mark.virt_lines[1][1][1] == string.rep(" ", textoff), vim.inspect(mark))
+    assert(width == vim.o.columns, width)
+end
+
+function T.threads_follow_the_gutter_when_it_widens()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    vim.o.number = true
+    local buf = review({ thread(3, "Why?") })
+    vim.api.nvim_buf_set_lines(buf, 0, 0, false, h.lines(200))
+    h.flush()
+    h.flush()
+    local gutter = h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))[1][4].virt_lines[1][1][1]
+    local textoff = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff
+    vim.o.number = false
+    finish()
+    assert(#gutter == textoff, #gutter .. " " .. textoff)
 end
 
 function T.resolved_threads_are_dimmed()

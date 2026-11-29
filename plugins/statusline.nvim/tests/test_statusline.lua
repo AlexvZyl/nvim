@@ -62,6 +62,13 @@ function T.separators_show_between_toggles()
     assert(drawn == "%#StatuslineOn#on%*%#StatuslineSeparator#|%*%#StatuslineOff#off%*", drawn)
 end
 
+-- Like the other toggles, without a background of its own.
+function T.separators_keep_the_statusline_background()
+    local separator = vim.api.nvim_get_hl(0, { name = "StatuslineSeparator", link = false })
+    local off = vim.api.nvim_get_hl(0, { name = "StatuslineOff", link = false })
+    assert(separator.bg == off.bg, vim.inspect({ separator, off }))
+end
+
 function T.diagnostics_are_counted_by_severity()
     local ns = vim.api.nvim_create_namespace("statusline_test")
     local severity = vim.diagnostic.severity

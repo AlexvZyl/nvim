@@ -337,15 +337,17 @@ local View = require("review.ui.threads.view")
 bench("threads mark", 20, function()
     marks.mark(thread_buf)
 end)
--- Moving the cursor past lines without threads, which looks for one to step into.
+-- Moving the cursor past lines without threads, which looks for one to step into. Lines with one are jumped
+-- over, as they would step in.
 vim.cmd("normal! 1G")
 bench("threads move", 200, function()
+    if marks.threads_on(thread_buf, vim.fn.line("."))[1] then
+        vim.cmd("normal! 2j")
+    end
     vim.cmd("normal! j")
     vim.api.nvim_exec_autocmds("CursorMoved", {})
-    if vim.fn.line(".") % 30 == 29 then
-        vim.cmd("normal! j")
-    end
 end)
+assert(require("review.forge.state").open_view == nil, "stepped into a thread")
 vim.cmd("normal! 1500Gzz")
 bench("threads list", 10, function()
     forge.list()

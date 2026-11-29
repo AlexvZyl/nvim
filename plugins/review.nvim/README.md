@@ -23,9 +23,10 @@ require("review").setup({
         rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         editable_mark = "▎", -- Against the rail on what i goes to in a thread, one cell.
         thread_icon = "󰅺",
-        synced_icon = "󰄴", -- At a thread's top right when nothing is unsent.
-        dirty_icon = "󰝦", -- Instead, with a draft.
-        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" }, -- Spun through while sending.
+        synced_icon = "󰄴", -- At a thread's top right when all of it is sent.
+        unsynced_icon = "󰝦", -- Instead, when not.
+        dirty_icon = "●", -- At a comment's or reply's top right, changed and not sent.
+        sending_icons = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }, -- Instead, while sending.
         outdated_icon = "",
         reply_prompt = ">", -- Before a reply, one cell.
     },

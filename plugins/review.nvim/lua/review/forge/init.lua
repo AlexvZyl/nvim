@@ -24,7 +24,7 @@ M.shown = true
 M.drafts = {}
 -- Drafts of edits by comment index, by thread id, kept when the edit closes unsaved.
 M.edit_drafts = {}
--- Replies, edits and deletes sent and not done, by thread id.
+-- Replies, edits and deletes sent and not done, by the key of their text.
 local sending = {}
 -- The buffers comments and replies are written in, kept hidden for their undo, by "thread id:comment index" or
 -- "thread id:reply".
@@ -60,10 +60,46 @@ local texts_at = {}
 -- Callbacks of a stopped forge are dropped.
 local generation = 0
 
+-- Whether a reply, edit or delete of the thread is sending.
+local function sending_in(thread)
+    for key, count in pairs(sending) do
+        if count > 0 and vim.startswith(key, thread.id .. ":") then
+            return true
+        end
+    end
+    return false
+end
+
 -- Whether the thread has a draft, an open edit that changed it, or something sending.
 local function dirty(thread)
     local changing = replying ~= nil and replying.thread.id == thread.id and replying.comment ~= nil and replying.body ~= replying.original
-    return changing or vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or (sending[thread.id] or 0) > 0
+    return changing or vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or sending_in(thread)
+end
+
+-- The status at the top right of the thread's comment of the index, or its reply: spinning while sending, dirty
+-- while changed and not sent, else none.
+local function status_of(thread, comment)
+    local options = config.options.forge
+    if (sending[thread.id .. ":" .. (comment or "reply")] or 0) > 0 then
+        return { options.sending_icons[spinner.frame], "ReviewThreadSending" }
+    end
+    local changed
+    if comment then
+        local editing = replying ~= nil and replying.thread.id == thread.id and replying.comment == comment
+        changed = (M.edit_drafts[thread.id] or {})[comment] ~= nil or (editing and replying.body ~= replying.original)
+    else
+        changed = vim.trim(M.drafts[thread.id] or "") ~= ""
+    end
+    return changed and { options.dirty_icon, "ReviewThreadDirty" } or nil
+end
+
+-- The statuses of the thread's comments by index, and of its reply.
+local function statuses_of(thread)
+    local statuses = { reply = status_of(thread) }
+    for i in ipairs(thread.comments) do
+        statuses[i] = status_of(thread, i)
+    end
+    return statuses
 end
 
 local function text_at(commit, repo_path)
@@ -195,9 +231,10 @@ local function mark(bufnr)
                 draft = M.drafts[thread.id],
                 edit_drafts = M.edit_drafts[thread.id],
                 editable_mark = options.editable_mark,
-                dirty = dirty(thread),
+                statuses = statuses_of(thread),
+                synced = not dirty(thread),
                 synced_icon = options.synced_icon,
-                dirty_icon = (sending[thread.id] or 0) > 0 and options.sending_icons[spinner.frame] or options.dirty_icon,
+                unsynced_icon = options.unsynced_icon,
                 replying = ours and not replying.comment,
                 editing = ours and replying.comment and { index = replying.comment, body = replying.body } or nil,
             })
@@ -371,12 +408,14 @@ local function next_frame()
     for bufnr, rails_by_id in pairs(rails_by_mark) do
         for mark_id, rails in pairs(rails_by_id) do
             for _, rail in ipairs(rails) do
-                if (sending[rail.thread.id] or 0) > 0 and vim.api.nvim_buf_is_valid(bufnr) then
+                if sending_in(rail.thread) and vim.api.nvim_buf_is_valid(bufnr) then
                     spinning = true
                     local found = vim.api.nvim_buf_get_extmark_by_id(bufnr, namespace, mark_id, { details = true })
-                    for _, chunk in ipairs(found[3] and found[3].virt_lines[rail.first_row] or {}) do
-                        if chunk[2] == "ReviewThreadDirty" then
-                            chunk[1] = icons[spinner.frame]
+                    for row = rail.first_row, rail.first_row + rail.rows - 1 do
+                        for _, chunk in ipairs(found[3] and found[3].virt_lines[row] or {}) do
+                            if chunk[2] == "ReviewThreadSending" then
+                                chunk[1] = icons[spinner.frame]
+                            end
                         end
                     end
                     if found[3] then
@@ -663,14 +702,15 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
             return
         end
         local posting = generation
-        sending[thread.id] = (sending[thread.id] or 0) + 1
+        local sending_key = text_key(thread, comment)
+        sending[sending_key] = (sending[sending_key] or 0) + 1
         spin()
         M.redraw(bufnr)
         local function posted(_, reason)
             if posting ~= generation then
                 return
             end
-            sending[thread.id] = sending[thread.id] - 1
+            sending[sending_key] = sending[sending_key] - 1
             if reason then
                 M.redraw(bufnr)
                 return warn(reason)

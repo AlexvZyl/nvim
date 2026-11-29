@@ -27,11 +27,13 @@ local defaults = {
         rail = "🮇",
         editable_mark = "▎",
         thread_icon = "󰅺",
-        -- At a thread's top right: nothing unsent, or a draft or something sending.
+        -- At a thread's top right: all of it sent, or not.
         synced_icon = "󰄴",
-        dirty_icon = "󰝦",
+        unsynced_icon = "󰝦",
+        -- At a comment's or the reply's top right: changed and not sent, then while sending.
+        dirty_icon = "●",
         -- Spun through while sending.
-        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" },
+        sending_icons = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" },
         outdated_icon = "",
         -- Before a reply, one cell.
         reply_prompt = ">",
@@ -94,7 +96,9 @@ function M.set_highlights()
     -- Only the colour, over the thread's background.
     vim.api.nvim_set_hl(0, "ReviewThreadEditable", { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg })
     vim.api.nvim_set_hl(0, "ReviewThreadSynced", { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg, bg = thread_bg })
+    vim.api.nvim_set_hl(0, "ReviewThreadUnsynced", { fg = author.fg, bg = thread_bg })
     vim.api.nvim_set_hl(0, "ReviewThreadDirty", { fg = author.fg, bg = thread_bg })
+    vim.api.nvim_set_hl(0, "ReviewThreadSending", { fg = author.fg, bg = thread_bg })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

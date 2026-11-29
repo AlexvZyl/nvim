@@ -43,9 +43,10 @@ end
 -- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
 -- highlight. Layout has gutter, line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail,
 -- reply_prompt, draft, replying and editing, the index and body of the comment being edited, both making the thread
--- as wide as it gets, with editable_mark against the rail on what is written in, edit_drafts by comment index, and
--- dirty, for the dirty_icon at the top right instead of the synced_icon. Drafts are grey. Also returns the prompt's row, column and text width, and each comment's,
--- for its text.
+-- as wide as it gets, with editable_mark against the rail on what is written in, and edit_drafts by comment index.
+-- statuses has a status chunk by comment index and for the reply, shown at its top right, and synced, synced_icon and
+-- unsynced_icon say at the thread's top right whether all of it is. Drafts are grey. Also returns the prompt's row,
+-- column and text width, and each comment's, for its text.
 function M.rail(thread, layout)
     local groups = thread.resolved
             and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
@@ -54,8 +55,10 @@ function M.rail(thread, layout)
     -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
     local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { "  ", groups.rail } }
     local written_rail = { rail[1], { layout.editable_mark, { groups.rail, "ReviewThreadEditable" } }, { " ", groups.rail } }
-    local status = layout.dirty and { layout.dirty_icon, "ReviewThreadDirty" } or { layout.synced_icon, "ReviewThreadSynced" }
-    local status_width = vim.fn.strdisplaywidth(status[1])
+    local thread_status = layout.synced and { layout.synced_icon, "ReviewThreadSynced" } or { layout.unsynced_icon, "ReviewThreadUnsynced" }
+    local statuses = layout.statuses or {}
+    -- At the right of headers and the prompt: a comment's status, a space, the thread's.
+    local status_cells = 3
     local text_col = vim.fn.strdisplaywidth(layout.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
@@ -86,8 +89,8 @@ function M.rail(thread, layout)
         for _, part in ipairs(header) do
             header_width = header_width + vim.fn.strdisplaywidth(part[1])
         end
-        -- Room for the status, a space after the header.
-        local room_width = i == 1 and header_width + 1 + status_width or header_width
+        -- Room for the statuses, kept so the thread keeps its width, a space after the header.
+        local room_width = header_width + 1 + status_cells
         local draft = editing.index ~= i and (layout.edit_drafts or {})[i]
         local body = editing.index == i and editing.body or draft or comment.body
         comments[i] = {
@@ -101,10 +104,11 @@ function M.rail(thread, layout)
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
     end
-    -- The prompt's text is after the prompt and a space.
-    local draft_lines = wrap(layout.draft or "", math.max(max_inner - 2, 1))
+    -- The prompt's text is after the prompt and a space, and before a space and the statuses.
+    local prompt_room = 2 + 1 + status_cells
+    local draft_lines = wrap(layout.draft or "", math.max(max_inner - prompt_room, 1))
     for _, line in ipairs(draft_lines) do
-        widest = math.max(widest, vim.fn.strdisplaywidth(line) + 2)
+        widest = math.max(widest, vim.fn.strdisplaywidth(line) + prompt_room)
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
@@ -114,15 +118,12 @@ function M.rail(thread, layout)
     local function add(text, group, written)
         table.insert(rows, vim.list_extend(vim.deepcopy(written and written_rail or rail), { { pad(text, inner) .. " ", group } }))
     end
-    -- Padded with the text's background, past headers wider than the rest. The first has the status at the right.
+    local blank = { " ", groups.text }
+    -- Padded with the text's background, the comment's status and the first's the thread's at the right.
     local function add_header(comment, i)
         local row = vim.list_extend(vim.deepcopy(editing_rows(i) and written_rail or rail), vim.deepcopy(comment.header))
-        if i == 1 then
-            table.insert(row, { string.rep(" ", math.max(inner - comment.header_width - status_width, 1)), groups.text })
-            vim.list_extend(row, { status, { " ", groups.text } })
-        else
-            table.insert(row, { string.rep(" ", math.max(inner - comment.header_width, 0) + 1), groups.text })
-        end
+        table.insert(row, { string.rep(" ", math.max(inner - comment.header_width - status_cells, 1)), groups.text })
+        vim.list_extend(row, { statuses[i] or blank, blank, i == 1 and thread_status or blank, blank })
         table.insert(rows, row)
     end
     -- Where each comment's text is.
@@ -141,7 +142,8 @@ function M.rail(thread, layout)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
         local row = vim.list_extend(vim.deepcopy(layout.replying and written_rail or rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
-        table.insert(row, { pad((layout.draft or "") == "" and "Reply" or line, inner - 2) .. " ", draft_group })
+        table.insert(row, { pad((layout.draft or "") == "" and "Reply" or line, inner - prompt_room) .. " ", draft_group })
+        vim.list_extend(row, { i == 1 and statuses.reply or blank, blank, blank, blank })
         table.insert(rows, row)
     end
     local right = math.max(room - inner, 0)
@@ -152,7 +154,7 @@ function M.rail(thread, layout)
         row = prompt_row,
         -- After the rail, the prompt and their spaces.
         col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
-        width = inner - 2,
+        width = inner - prompt_room,
     }, texts
 end
 

@@ -116,7 +116,7 @@ end
 local function row_text(chunks)
     local options = config.options.forge
     local text = vim.trim(vim.fn.strcharpart(rail_row(chunks), 2))
-    for _, icon in ipairs({ options.synced_icon, options.dirty_icon }) do
+    for _, icon in ipairs(vim.list_extend({ options.synced_icon, options.unsynced_icon, options.dirty_icon }, options.sending_icons)) do
         if vim.endswith(text, icon) then
             text = vim.trim(text:sub(1, -#icon - 1))
         end
@@ -637,57 +637,90 @@ function T.a_reply_posts_to_the_thread_and_shows_under_it()
     assert(not in_float, "the reply stayed open")
 end
 
--- The chunk at the top right of the thread under the line, before the space after the text.
-local function status_chunk(buf, line)
-    local row = h.marks(buf, "review_threads", line, line)[1][4].virt_lines[1]
-    local last = 0
-    for i, chunk in ipairs(row) do
-        if is_rail(chunk) then
-            last = i
+-- The status at the top right of the row of the thread under the line, nil without one.
+local function status_at(buf, line, row)
+    for _, chunk in ipairs(h.marks(buf, "review_threads", line, line)[1][4].virt_lines[row]) do
+        if chunk[2] == "ReviewThreadDirty" or chunk[2] == "ReviewThreadSending" then
+            return chunk
         end
     end
-    return row[last - 1], row[last]
 end
 
-function T.threads_say_at_the_top_right_whether_they_are_synced_or_have_drafts()
+-- The thread's status at the top right of its first row.
+local function thread_status(buf, line)
+    for _, chunk in ipairs(h.marks(buf, "review_threads", line, line)[1][4].virt_lines[1]) do
+        if chunk[2] == "ReviewThreadSynced" or chunk[2] == "ReviewThreadUnsynced" then
+            return chunk
+        end
+    end
+end
+
+-- At the top right, whether all of the thread is synced, its comments' statuses left of it.
+function T.threads_say_at_the_top_right_whether_all_of_them_is_synced()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
-    local options = config.options.forge
-    local synced, synced_space = status_chunk(buf, 3)
-    local widths = rail_widths(buf, 3)
+    local synced = thread_status(buf, 3)
+    local synced_row = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
     reply(3, "Half")
     h.press("q")
-    local dirty = status_chunk(buf, 3)
+    local unsynced = thread_status(buf, 3)
     finish()
-    assert(vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }) and synced_space[1] == " ", vim.inspect({ synced, synced_space }))
-    assert(vim.deep_equal(dirty, { options.dirty_icon, "ReviewThreadDirty" }), vim.inspect(dirty))
-    for _, width in ipairs(widths) do
-        assert(width == widths[1], vim.inspect(widths))
-    end
+    local options = config.options.forge
+    assert(vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }), vim.inspect(synced))
+    assert(vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }), vim.inspect(unsynced))
+    -- Last but for the space after the text.
+    assert(synced_row[#synced_row - 2][2] == "ReviewThreadSynced" and synced_row[#synced_row - 1][1] == " ", vim.inspect(synced_row))
     local synced_hl, added_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadSynced", link = false }), vim.api.nvim_get_hl(0, { name = "Added", link = false })
-    local dirty_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadDirty", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
-    assert(synced_hl.fg == added_hl.fg and dirty_hl.fg == header_hl.fg and synced_hl.bg == header_hl.bg, vim.inspect({ synced_hl, dirty_hl }))
+    local unsynced_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadUnsynced", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
+    assert(synced_hl.fg == added_hl.fg and unsynced_hl.fg == header_hl.fg and synced_hl.bg == header_hl.bg, vim.inspect({ synced_hl, unsynced_hl }))
 end
 
--- Until the forge has it.
--- Spinning in the dirty colour, as a forge's process takes a while.
-function T.a_thread_spins_while_its_reply_is_sent()
+-- Rows: the reviewer's comment, ours from 4, the prompt on 7.
+function T.only_comments_and_replies_with_changes_show_a_status_at_their_top_right()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local replied = thread(3, "Why?")
+    table.insert(replied.comments, { author = "test", body = "Because" })
+    local buf = review({ replied })
+    local widths = rail_widths(buf, 3)
+    local before = { status_at(buf, 3, 1), status_at(buf, 3, 4), status_at(buf, 3, 7) }
+    reply(3, "Half")
+    h.press("q")
+    local replied_statuses = { status_at(buf, 3, 1), status_at(buf, 3, 4), status_at(buf, 3, 7) }
+    local dirty_widths = rail_widths(buf, 3)
+    finish()
+    local dirty = { config.options.forge.dirty_icon, "ReviewThreadDirty" }
+    assert(#vim.tbl_keys(before) == 0, vim.inspect(before))
+    assert(replied_statuses[1] == nil and replied_statuses[2] == nil and vim.deep_equal(replied_statuses[3], dirty), vim.inspect(replied_statuses))
+    -- Room kept, so the thread keeps its width.
+    assert(vim.deep_equal(widths, dirty_widths), vim.inspect({ widths, dirty_widths }))
+    local dirty_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadDirty", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
+    local sending_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadSending", link = false })
+    assert(dirty_hl.fg == header_hl.fg and dirty_hl.bg == header_hl.bg and sending_hl.fg == header_hl.fg, vim.inspect({ dirty_hl, sending_hl }))
+end
+
+-- Spinning, as a forge's process takes a while, then nothing once it is up to date.
+function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") }, 400)
     reply(3, "Sent")
     h.press("<CR>")
     local frames = {}
     for _ = 1, 3 do
-        local chunk = status_chunk(buf, 3)
+        -- The prompt, under the comment and a blank row.
+        local chunk = status_at(buf, 3, 4)
+        assert(chunk and chunk[2] == "ReviewThreadSending", vim.inspect(chunk))
         frames[#frames + 1] = chunk[1]
-        assert(chunk[2] == "ReviewThreadDirty", vim.inspect(chunk))
         vim.wait(110)
     end
     local posted_early = #stored_comments()
     vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
     end)
-    local sent = status_chunk(buf, 3)
+    local rows = #h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    local after = {}
+    for row = 1, rows do
+        after[#after + 1] = status_at(buf, 3, row)
+    end
     finish()
     local icons = config.options.forge.sending_icons
     for _, frame in ipairs(frames) do
@@ -695,7 +728,7 @@ function T.a_thread_spins_while_its_reply_is_sent()
     end
     assert(frames[1] ~= frames[2] and frames[2] ~= frames[3], vim.inspect(frames))
     assert(posted_early == 1, posted_early)
-    assert(sent[1] == config.options.forge.synced_icon, vim.inspect(sent))
+    assert(#after == 0, vim.inspect(after))
 end
 
 function T.a_closed_reply_keeps_its_draft_on_the_prompt()
@@ -1057,12 +1090,12 @@ end
 -- Editing
 
 -- Steps into a thread on line 3 with a reviewer's comment, then the tests' git user's, onto that comment's text.
-local function step_to_own_comment(body, more_comments)
+local function step_to_own_comment(body, more_comments, mock_delay)
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local replied = thread(3, "Why?")
     table.insert(replied.comments, { author = "test", body = body or "Because" })
     vim.list_extend(replied.comments, more_comments or {})
-    local buf = review({ replied })
+    local buf = review({ replied }, mock_delay)
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
     h.input("3G")
@@ -1256,7 +1289,7 @@ function T.u_in_a_thread_undoes_the_marked_comments_changes()
     h.input("A")
     h.input(" again<Esc>")
     local function shown()
-        return rows_under(buf, 3)[5], status_chunk(buf, 3)[1]
+        return rows_under(buf, 3)[5], (status_at(buf, 3, 4) or {})[1]
     end
     h.input("u")
     local once, once_status = shown()
@@ -1269,7 +1302,7 @@ function T.u_in_a_thread_undoes_the_marked_comments_changes()
     finish()
     local options = config.options.forge
     assert(once == "Because more" and once_status == options.dirty_icon, vim.inspect({ once, once_status }))
-    assert(twice == "Because" and twice_status == options.synced_icon, vim.inspect({ twice, twice_status }))
+    assert(twice == "Because" and twice_status == nil, vim.inspect({ twice, twice_status }))
     assert(redone == "Because more" and redone_status == options.dirty_icon, vim.inspect({ redone, redone_status }))
     assert(stored == "Because" and in_view, vim.inspect({ stored, in_view }))
 end
@@ -1283,7 +1316,7 @@ function T.u_after_saving_an_edit_brings_back_the_text_before_as_a_draft()
         return stored_comments()[2].body == "Because more" and rows_under(buf, 3)[5] == "Because more"
     end)
     h.input("u")
-    local row, status, stored = rows_under(buf, 3)[5], status_chunk(buf, 3)[1], stored_comments()[2].body
+    local row, status, stored = rows_under(buf, 3)[5], (status_at(buf, 3, 4) or {})[1], stored_comments()[2].body
     h.input("A")
     local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.cmd.stopinsert()
@@ -1341,11 +1374,14 @@ function T.drafts_are_grey_like_the_reply_placeholder()
     h.input("A")
     h.input("Half<Esc>")
     local chunks = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
-    -- Before the rest of the row.
-    local function text_group(row)
-        return chunks[row][#chunks[row] - 1][2]
+    local function text_group(row, text)
+        for _, chunk in ipairs(chunks[row]) do
+            if vim.startswith(chunk[1], text) then
+                return chunk[2]
+            end
+        end
     end
-    local edit_group, reply_group = text_group(5), text_group(7)
+    local edit_group, reply_group = text_group(5, "Because more"), text_group(7, "Half")
     h.input("2k")
     h.input("A")
     local reopened = vim.api.nvim_buf_get_lines(0, 0, -1, false)
@@ -1356,26 +1392,42 @@ function T.drafts_are_grey_like_the_reply_placeholder()
     assert(vim.deep_equal(reopened, { "Because more" }), vim.inspect(reopened))
 end
 
--- As soon as the reply or the edit changes, and synced again when undone.
-function T.a_thread_is_dirty_while_writing_a_change()
+-- As soon as the reply or the edit changes, on it, and gone again when undone.
+function T.a_comment_is_dirty_while_writing_a_change()
     local buf, main = step_to_own_comment()
-    local options = config.options.forge
+    local dirty = config.options.forge.dirty_icon
     h.input("A")
-    local opened = status_chunk(buf, 3)[1]
+    local opened = status_at(buf, 3, 4)
     h.input(" more")
-    local edited = status_chunk(buf, 3)[1]
+    local edited = (status_at(buf, 3, 4) or {})[1]
     h.input("<BS><BS><BS><BS><BS>")
-    local undone = status_chunk(buf, 3)[1]
+    local undone = status_at(buf, 3, 4)
     h.input("<Esc>")
     h.input("2j")
     h.input("A")
     h.input("Hi")
-    local replying = status_chunk(buf, 3)[1]
+    local replying, comment_after = (status_at(buf, 3, 7) or {})[1], status_at(buf, 3, 4)
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(opened == options.synced_icon and undone == options.synced_icon, vim.inspect({ opened, undone }))
-    assert(edited == options.dirty_icon and replying == options.dirty_icon, vim.inspect({ edited, replying }))
+    assert(opened == nil and undone == nil and comment_after == nil, vim.inspect({ opened, undone, comment_after }))
+    assert(edited == dirty and replying == dirty, vim.inspect({ edited, replying }))
+end
+
+-- Saving an edit spins on the comment, not the reply.
+function T.an_edit_spins_on_its_comment_while_it_is_saved()
+    local buf, main = step_to_own_comment(nil, nil, 400)
+    h.input("A")
+    h.input(" more<CR>")
+    local comment, prompt = status_at(buf, 3, 4), status_at(buf, 3, 7)
+    vim.wait(2000, function()
+        return stored_comments()[2].body == "Because more" and status_at(buf, 3, 4) == nil
+    end)
+    local after = status_at(buf, 3, 4)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(comment and comment[2] == "ReviewThreadSending" and prompt == nil, vim.inspect({ comment, prompt }))
+    assert(after == nil, vim.inspect(after))
 end
 
 -- Like Esc after leaving a reply, which stays in the thread.
@@ -1400,9 +1452,9 @@ function T.the_thread_view_spins_while_sending()
     h.input("i")
     h.input("Sent<CR>")
     local function view_icon()
-        local first = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
+        local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
         for _, icon in ipairs(config.options.forge.sending_icons) do
-            if first:find(icon, 1, true) then
+            if text:find(icon, 1, true) then
                 return icon
             end
         end

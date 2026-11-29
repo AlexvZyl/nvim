@@ -6,9 +6,8 @@ The default Neovim theme, slightly improved.
 
 ```lua
 require("default").load({
-    overrides = {
-        Comment = { fg = require("default.palette").green, italic = true },
-    },
+    -- Highlight groups over the theme's, like { Comment = { italic = true } }.
+    overrides = {},
 })
 ```
 

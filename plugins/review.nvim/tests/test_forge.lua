@@ -960,21 +960,36 @@ local function marks_after_rail(buf, line)
     end, h.marks(buf, "review_threads", line, line)[1][4].virt_lines)
 end
 
--- Rows: the reviewer's, then ours from 4, then the prompt's on 7.
-function T.your_comments_text_and_the_prompt_are_marked_editable_next_to_the_rail()
+-- Rows: the reviewer's, then ours from 4, then the prompt's on 7. Only in the thread the cursor is in, on what i
+-- goes to.
+function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
     local buf, main = step_to_own_comment()
+    local function marked_rows()
+        local rows = {}
+        for _, found in ipairs(h.marks(0, "review_thread_editable", 1, vim.fn.line("$") + 1)) do
+            table.insert(rows, found[2] + 1)
+            assert(found[4].virt_text[1][1] == config.options.forge.editable_mark, vim.inspect(found))
+        end
+        return rows
+    end
+    h.input("4k")
+    local on_comment = marked_rows()
+    h.input("6j")
+    local on_prompt = marked_rows()
+    local view_mark = h.marks(0, "review_thread_editable", 7, 8)[1]
     local after = marks_after_rail(buf, 3)
     vim.api.nvim_set_current_win(main)
     finish()
-    local mark = config.options.forge.editable_mark
-    for row, chunk in ipairs(after) do
-        local editable = row == 5 or row == 7
-        assert(chunk[1] == (editable and mark or "  "), vim.inspect({ row, after }))
+    assert(vim.deep_equal(on_comment, { 4, 5 }), vim.inspect(on_comment))
+    assert(vim.deep_equal(on_prompt, { 7 }), vim.inspect(on_prompt))
+    assert(vim.deep_equal(view_mark[4].virt_text[1][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(view_mark))
+    -- Not in the thread's virtual lines.
+    for _, chunk in ipairs(after) do
+        assert(chunk[1] == "  ", vim.inspect(after))
     end
-    assert(vim.deep_equal(after[5][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(after[5]))
     local editable_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadEditable", link = false })
-    local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadRail", link = false })
-    assert(editable_hl.fg == rail_hl.fg and editable_hl.bg == nil, vim.inspect(editable_hl))
+    local added_hl = vim.api.nvim_get_hl(0, { name = "Added", link = false })
+    assert(editable_hl.fg == added_hl.fg and editable_hl.bg == nil, vim.inspect(editable_hl))
 end
 
 -- Rows: the reviewer's, ours on 5, another of the reviewer's on 8, the prompt on 10.

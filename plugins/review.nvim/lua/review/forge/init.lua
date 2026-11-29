@@ -38,6 +38,8 @@ local place_reply
 local viewing
 -- Fills and places the view again, defined with it.
 local refresh_view
+-- Marks what i goes to in the view, defined with it.
+local mark_editable
 -- Where the cursor was by window, to step into the threads it moves past a line at a time.
 local cursors = {}
 -- The window width each buffer's boxes fit, by buffer.
@@ -175,8 +177,6 @@ local function mark(bufnr)
                 reply_prompt = options.reply_prompt,
                 draft = M.drafts[thread.id],
                 edit_drafts = M.edit_drafts[thread.id],
-                author = integration.author,
-                editable_mark = options.editable_mark,
                 replying = ours and not replying.comment,
                 editing = ours and replying.comment and { index = replying.comment, body = replying.body } or nil,
             })
@@ -623,6 +623,7 @@ function refresh_view()
         return close_view()
     end
     vim.api.nvim_win_set_config(viewing.winid, view_position(rows, rail))
+    mark_editable()
 end
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
@@ -654,23 +655,28 @@ end
 -- start of text below it or the end of text above it.
 local function nearest_editable(key)
     local rail = rail_of(viewing.bufnr, viewing.line, viewing.thread)
-    local mark_row, column = rail.first_row + vim.fn.line(".") - 1, vim.fn.virtcol(".") - 1
+    local view_row, view_col = unpack(vim.api.nvim_win_get_cursor(viewing.winid))
+    local mark_row = rail.first_row + view_row - 1
+    local column = vim.fn.virtcol({ view_row, view_col + 1 }, false, viewing.winid) - 1
     local opens_line = key == "o" or key == "O"
     local nearest
+    -- From a comment's header.
     local function consider(comment, text, last_row)
-        local distance = math.max(text.row - mark_row, mark_row - last_row, 0)
+        local first_row = text.header_row or text.row
+        local distance = math.max(first_row - mark_row, mark_row - last_row, 0)
         if nearest and distance >= nearest.distance then
             return
         end
         local start
         if distance == 0 then
-            start = { row = mark_row - text.row + 1, offset = math.max(column - text.col, 0), key = key }
+            local on_text = mark_row >= text.row
+            start = { row = math.max(mark_row - text.row + 1, 1), offset = on_text and math.max(column - text.col, 0) or 0, key = key, on_text = on_text }
         elseif mark_row > last_row then
             start = { row = last_row - text.row + 1, offset = math.huge, key = opens_line and key or "A" }
         else
             start = { row = 1, offset = 0, key = opens_line and key or "i" }
         end
-        nearest = { comment = comment, distance = distance, start = comment and start }
+        nearest = { comment = comment, distance = distance, start = comment and start, first_row = first_row, last_row = last_row }
     end
     for i, text in ipairs(rail.texts) do
         if viewing.thread.comments[i].author == integration.author then
@@ -681,13 +687,34 @@ local function nearest_editable(key)
     return nearest
 end
 
+local editable_namespace = vim.api.nvim_create_namespace("review_thread_editable")
+
+-- Marks what i goes to, its header too, in the cell against the rail.
+function mark_editable()
+    vim.api.nvim_buf_clear_namespace(viewing.view_buf, editable_namespace, 0, -1)
+    local nearest = nearest_editable("i")
+    local first_row = rail_of(viewing.bufnr, viewing.line, viewing.thread).first_row
+    local rail_text, group = config.options.forge.rail, viewing.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
+    for mark_row = nearest.first_row, nearest.last_row do
+        local row = mark_row - first_row
+        local line = vim.api.nvim_buf_get_lines(viewing.view_buf, row, row + 1, false)[1]
+        local rail_start = line and line:find(rail_text, 1, true)
+        if rail_start then
+            vim.api.nvim_buf_set_extmark(viewing.view_buf, editable_namespace, row, rail_start - 1 + #rail_text, {
+                virt_text = { { config.options.forge.editable_mark, { group, "ReviewThreadEditable" } } },
+                virt_text_pos = "overlay",
+            })
+        end
+    end
+end
+
 -- Writes in the editable text nearest the cursor by the key, editing our comment or replying. With only_edit, only
 -- on our comment's text.
 local function write_from_view(key, only_edit)
     local left = viewing
     local nearest = nearest_editable(key)
     local comment, start = nearest.comment, nearest.start
-    if only_edit and not (comment and nearest.distance == 0) then
+    if only_edit and not (comment and nearest.start.on_text) then
         return
     end
     close_view()
@@ -787,6 +814,8 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             vim.cmd("normal! " .. count .. vim.keycode(key))
         end)
     end
+    mark_editable()
+    vim.api.nvim_create_autocmd("CursorMoved", { buffer = view_buf, callback = guarded(mark_editable) })
     -- Leaving it another way, like with the mouse, closes it.
     vim.api.nvim_create_autocmd("WinLeave", {
         buffer = view_buf,

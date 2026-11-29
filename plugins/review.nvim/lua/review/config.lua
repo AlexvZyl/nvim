@@ -84,7 +84,8 @@ function M.set_highlights()
     -- Only the rails' colour, over the line's background.
     vim.api.nvim_set_hl(0, "ReviewThreadRail", { fg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).fg })
     vim.api.nvim_set_hl(0, "ReviewThreadResolvedRail", { fg = comment.fg })
-    vim.api.nvim_set_hl(0, "ReviewThreadEditable", { link = "ReviewThreadRail", default = true })
+    -- Only the colour, over the thread's background.
+    vim.api.nvim_set_hl(0, "ReviewThreadEditable", { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

@@ -20,7 +20,7 @@ require("review").setup({
         min_width = 0.6, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
         rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
-        editable_mark = "▎", -- After the rail on what you can edit, one cell.
+        editable_mark = "▎", -- Against the rail on what i goes to in a thread, one cell.
         thread_icon = "󰅺",
         outdated_icon = "",
         reply_prompt = ">", -- Before a reply, one cell.

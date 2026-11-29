@@ -61,10 +61,10 @@ function M.rail(thread, layout)
     -- Each comment as its header, then its lines.
     local comments, widest = {}, math.min(columns(layout.replying and max_inner or layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
-        -- The icon like the rail, the name bold, then the labels.
+        -- The icon and name bold in the name's colour, then the labels.
         local header = { { comment.author, groups.header } }
         if i == 1 then
-            table.insert(header, 1, { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.rail })
+            table.insert(header, 1, { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.header })
             if #tags > 0 then
                 table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
             end

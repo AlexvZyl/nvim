@@ -380,6 +380,22 @@ function T.author_names_are_bold_in_open_and_resolved_threads()
     end
 end
 
+function T.the_thread_icon_is_coloured_like_the_names()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Open") })
+    local header = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
+    finish()
+    local icon_chunk, name_chunk
+    for _, chunk in ipairs(header) do
+        if vim.startswith(chunk[1], config.options.forge.thread_icon) then
+            icon_chunk = chunk
+        elseif chunk[1] == "reviewer" then
+            name_chunk = chunk
+        end
+    end
+    assert(icon_chunk and name_chunk and icon_chunk[2] == name_chunk[2], vim.inspect(header))
+end
+
 function T.resolved_threads_are_dimmed()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Done", { resolved = true }) })

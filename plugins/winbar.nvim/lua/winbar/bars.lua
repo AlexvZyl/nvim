@@ -2,28 +2,14 @@ local buffer = require("winbar.buffer")
 
 -- Built-in bars by filetype or buftype.
 return {
-    qf = {
-        icon = "",
-        name = function()
-            return "QuickFix"
-        end,
-    },
-    netrw = {
-        icon = "",
-        name = function()
-            return "Netrw"
-        end,
-    },
+    qf = { icon = "", name = "QuickFix" },
+    netrw = { icon = "", name = "Netrw" },
+    checkhealth = { icon = "󰋠", name = "Healthcheck" },
+    terminal = { icon = "", name = "Terminal" },
     oil = {
-        icon = " ",
+        icon = " ",
         name = function()
             return (vim.fn.expand("%"):gsub("oil://", ""))
-        end,
-    },
-    checkhealth = {
-        icon = "󰋠",
-        name = function()
-            return "Healthcheck"
         end,
     },
     man = {
@@ -32,14 +18,8 @@ return {
             return "man/" .. buffer.filename():gsub("man//", "")
         end,
     },
-    terminal = {
-        icon = "",
-        name = function()
-            return "Terminal"
-        end,
-    },
     dashboard = {
-        icon = " ",
+        icon = " ",
         name = function()
             return vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
         end,

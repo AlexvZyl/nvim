@@ -6,15 +6,10 @@ A winbar with the file's icon and name.
 
 ```lua
 require("winbar").setup({
-    exclude = { "help" },
-    bars = {
-        fugitive = {
-            icon = "",
-            name = function()
-                return "Git"
-            end,
-        },
-    },
+    -- Filetypes left alone, like ones that set their own.
+    exclude = {},
+    -- By filetype or buftype, over the built-in ones: an icon, a name or function giving it, and hide_modified.
+    bars = {},
 })
 ```
 

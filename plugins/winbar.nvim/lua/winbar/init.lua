@@ -4,22 +4,17 @@ local config = require("winbar.config")
 local M = {}
 
 local function text()
-    local prefix = "  "
-    local modified = not buffer.modifiable() and " " or vim.bo.modified and " ●" or ""
-
-    local bars = config.options.bars
-    local bar = bars[vim.bo.filetype] or bars[vim.bo.buftype]
+    local modified = not buffer.modifiable() and " " or vim.bo.modified and " ●" or ""
+    local bar = config.options.bars[vim.bo.filetype] or config.options.bars[vim.bo.buftype]
     if bar then
-        return prefix .. bar.icon .. " " .. bar.name() .. (bar.hide_modified and "" or modified)
+        local name = type(bar.name) == "function" and bar.name() or bar.name
+        return "  " .. bar.icon .. " " .. name .. (bar.hide_modified and "" or modified)
     end
-
-    local icon = buffer.icon() or ""
     local name = buffer.filename()
     if name == "" then
-        name = "[No Name]"
-        icon = " "
+        return "    [No Name]" .. modified
     end
-    return prefix .. icon .. " " .. buffer.parent() .. name .. modified
+    return "  " .. (buffer.icon() or "") .. " " .. buffer.parent() .. name .. modified
 end
 
 -- Escaped, as the winbar is a statusline format where % starts an item.

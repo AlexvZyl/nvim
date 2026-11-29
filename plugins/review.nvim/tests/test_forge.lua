@@ -49,18 +49,14 @@ end
 
 local function thread(line, body, fields)
     local comments = { { author = "reviewer", body = body } }
-    return vim.tbl_extend(
-        "force",
-        {
-            id = line,
-            path = "file.txt",
-            line = line,
-            commit = head(),
-            resolved = false,
-            comments = comments,
-        },
-        fields or {}
-    )
+    return vim.tbl_extend("force", {
+        id = line,
+        path = "file.txt",
+        line = line,
+        commit = head(),
+        resolved = false,
+        comments = comments,
+    }, fields or {})
 end
 
 local function store(requests)
@@ -1649,13 +1645,10 @@ function T.u_with_nothing_to_undo_warns()
     finish()
     local warn = vim.log.levels.WARN
     assert(
-        vim.deep_equal(
-            messages,
-            {
-                { message = "Nothing to undo", level = warn },
-                { message = "Nothing to redo", level = warn },
-            }
-        ),
+        vim.deep_equal(messages, {
+            { message = "Nothing to undo", level = warn },
+            { message = "Nothing to redo", level = warn },
+        }),
         vim.inspect(messages)
     )
 end

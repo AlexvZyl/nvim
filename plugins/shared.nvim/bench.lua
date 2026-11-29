@@ -218,15 +218,12 @@ local ok, err = pcall(function()
             io.stderr:write("\r\27[K")
             for side, hash in pairs({ current = current_hash, base = base_hash }) do
                 if runs[side] and hash and not filter then
-                    write_json(
-                        results_path(plugin, hash),
-                        {
-                            hash = hash,
-                            machine = machine,
-                            runs = options.runs,
-                            benchmarks = runs[side],
-                        }
-                    )
+                    write_json(results_path(plugin, hash), {
+                        hash = hash,
+                        machine = machine,
+                        runs = options.runs,
+                        benchmarks = runs[side],
+                    })
                 end
             end
             current, base = current or runs.current, base or runs.base

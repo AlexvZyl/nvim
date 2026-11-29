@@ -162,13 +162,10 @@ function M.rail(thread, layout)
             vim.deepcopy(editing_rows(i) and written_rail or rail),
             vim.deepcopy(comment.header)
         )
-        table.insert(
-            row,
-            {
-                string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)),
-                groups.text,
-            }
-        )
+        table.insert(row, {
+            string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)),
+            groups.text,
+        })
         vim.list_extend(
             row,
             i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank }
@@ -202,13 +199,10 @@ function M.rail(thread, layout)
             { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } }
         )
         local empty = (layout.draft or "") == ""
-        table.insert(
-            row,
-            {
-                pad(empty and "Reply" or line, inner - prompt_room) .. " ",
-                empty and placeholder_group or groups.text,
-            }
-        )
+        table.insert(row, {
+            pad(empty and "Reply" or line, inner - prompt_room) .. " ",
+            empty and placeholder_group or groups.text,
+        })
         vim.list_extend(row, { i == 1 and statuses.reply or blank, blank })
         table.insert(rows, row)
     end

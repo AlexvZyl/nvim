@@ -282,16 +282,13 @@ local function mark(bufnr)
                 text.row = first_row + text.row - 1
                 text.header_row = text.header_row and first_row + text.header_row - 1
             end
-            table.insert(
-                rails,
-                {
-                    thread = thread,
-                    first_row = first_row,
-                    rows = #rail_lines,
-                    prompt = prompt,
-                    texts = texts,
-                }
-            )
+            table.insert(rails, {
+                thread = thread,
+                first_row = first_row,
+                rows = #rail_lines,
+                prompt = prompt,
+                texts = texts,
+            })
         end
         local id = vim.api.nvim_buf_set_extmark(
             bufnr,
@@ -516,17 +513,11 @@ local function next_frame()
                         end
                     end
                     if found[3] then
-                        vim.api.nvim_buf_set_extmark(
-                            bufnr,
-                            namespace,
-                            found[1],
-                            0,
-                            {
-                                id = mark_id,
-                                virt_lines = found[3].virt_lines,
-                                virt_lines_leftcol = true,
-                            }
-                        )
+                        vim.api.nvim_buf_set_extmark(bufnr, namespace, found[1], 0, {
+                            id = mark_id,
+                            virt_lines = found[3].virt_lines,
+                            virt_lines_leftcol = true,
+                        })
                     end
                 end
             end
@@ -1244,7 +1235,7 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     vim.bo[view_buf].bufhidden = "wipe"
     viewing = { parent = parent, bufnr = bufnr, line = line, thread = thread, view_buf = view_buf }
     local rows, rail = fill_view()
-    if not rows then
+    if not rail then
         viewing = nil
         return vim.api.nvim_buf_delete(view_buf, { force = true })
     end
@@ -1277,7 +1268,7 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         { start_row, math.max(vim.fn.virtcol2col(winid, start_row, first_text.col + 1) - 1, 0) }
     )
     local text = draft_cursor and text_of(rail, draft_cursor.comment)
-    if text then
+    if draft_cursor and text then
         local row = math.min(text.row - rail.first_row + draft_cursor.row, rows)
         local col = vim.fn.virtcol2col(winid, row, text.col + draft_cursor.offset + 1)
         vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
@@ -1288,13 +1279,10 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             end
             local cursor = vim.api.nvim_win_get_cursor(winid)
             if vim.fn.virtcol({ cursor[1], cursor[2] + 1 }, false, winid) - 1 < text.col then
-                vim.api.nvim_win_set_cursor(
-                    winid,
-                    {
-                        cursor[1],
-                        math.max(vim.fn.virtcol2col(winid, cursor[1], text.col + 1) - 1, 0),
-                    }
-                )
+                vim.api.nvim_win_set_cursor(winid, {
+                    cursor[1],
+                    math.max(vim.fn.virtcol2col(winid, cursor[1], text.col + 1) - 1, 0),
+                })
             end
         end)
     end

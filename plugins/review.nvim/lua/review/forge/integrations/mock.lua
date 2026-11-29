@@ -27,14 +27,11 @@ end
 -- Takes the forge options. Replies are by git's user, and changes take the delay, like a forge's process.
 function Mock.new(options)
     local user = require("review.git").run("config", "user.name")
-    return setmetatable(
-        {
-            file = options.mock_file,
-            author = user and vim.trim(user) or "you",
-            delay = options.mock_delay or 0,
-        },
-        Mock
-    )
+    return setmetatable({
+        file = options.mock_file,
+        author = user and vim.trim(user) or "you",
+        delay = options.mock_delay or 0,
+    }, Mock)
 end
 
 -- Calls back later, like a forge's process would.
@@ -89,13 +86,13 @@ function Mock:reply(thread, body, callback)
     end)
 end
 
--- The stored thread's comment of the index, its thread and the thread's request, or nil and why when it is not ours.
+-- The stored comment of the index, its thread and the thread's request, or nil and why when it is not ours.
 local function own_comment(self, state, thread, index)
     for _, request in ipairs(state.requests) do
         for _, stored in ipairs(request.threads) do
             local comment = stored.id == thread.id and stored.comments[index]
             if comment and comment.author == self.author then
-                return comment, stored, request
+                return { comment = comment, thread = stored, request = request }
             elseif comment then
                 return nil, "Not your comment"
             end
@@ -108,12 +105,12 @@ end
 -- it was not set.
 function Mock:edit(thread, index, body, callback)
     self:change(callback, function(state)
-        local comment, reason = own_comment(self, state, thread, index)
-        if not comment then
+        local own, reason = own_comment(self, state, thread, index)
+        if not own then
             return nil, reason
         end
-        comment.body = body
-        return comment
+        own.comment.body = body
+        return own.comment
     end)
 end
 
@@ -121,14 +118,14 @@ end
 -- with true, or nil and why it was not deleted.
 function Mock:delete(thread, index, callback)
     self:change(callback, function(state)
-        local comment, stored, request = own_comment(self, state, thread, index)
-        if not comment then
-            return nil, stored
+        local own, reason = own_comment(self, state, thread, index)
+        if not own then
+            return nil, reason
         end
-        table.remove(stored.comments, index)
-        for position, other in ipairs(#stored.comments == 0 and request.threads or {}) do
-            if other == stored then
-                table.remove(request.threads, position)
+        table.remove(own.thread.comments, index)
+        for position, other in ipairs(#own.thread.comments == 0 and own.request.threads or {}) do
+            if other == own.thread then
+                table.remove(own.request.threads, position)
                 break
             end
         end

@@ -71,7 +71,7 @@ function M.cold(name, count, fn, prepare, unit)
         local start = vim.uv.hrtime()
         fn()
         local time = (vim.uv.hrtime() - start) / units[unit]
-        local file = assert(io.open(os.getenv("BENCH_COLD_OUT"), "w"))
+        local file = assert(io.open(assert(os.getenv("BENCH_COLD_OUT")), "w"))
         file:write(tostring(time))
         file:close()
         vim.cmd("qa!")

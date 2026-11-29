@@ -181,13 +181,10 @@ local function done_lines(reviewed_count, width, height)
         table.insert(message, { "Nothing to review", "Comment" })
     else
         table.insert(message, { "Review complete", "Normal" })
-        table.insert(
-            message,
-            {
-                ("%d file%s reviewed"):format(reviewed_count, reviewed_count == 1 and "" or "s"),
-                "Comment",
-            }
-        )
+        table.insert(message, {
+            ("%d file%s reviewed"):format(reviewed_count, reviewed_count == 1 and "" or "s"),
+            "Comment",
+        })
         if undo then
             vim.list_extend(message, { { "", "Comment" }, { undo .. " to undo", "Comment" } })
         end

@@ -192,14 +192,11 @@ function M.virt_lines(mark)
         for i = 3, #chunks do
             table.insert(text, chunks[i][1])
         end
-        table.insert(
-            lines,
-            {
-                text = vim.trim(table.concat(text)),
-                sign = vim.trim(chunks[2][1]),
-                group = chunks[2][2],
-            }
-        )
+        table.insert(lines, {
+            text = vim.trim(table.concat(text)),
+            sign = vim.trim(chunks[2][1]),
+            group = chunks[2][2],
+        })
     end
     return lines
 end

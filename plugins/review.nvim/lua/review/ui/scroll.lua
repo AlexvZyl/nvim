@@ -112,13 +112,10 @@ function M.keep(bufnr, old_lines, new_lines)
                 local top_virtual_lines = virtual_lines_above(winid, view.topline)
                 if view.topline == last.topline and top_virtual_lines ~= last.top_virtual_lines then
                     local topfill = last.topfill + top_virtual_lines - last.top_virtual_lines
-                    restore_view(
-                        winid,
-                        {
-                            topline = view.topline,
-                            topfill = math.max(math.min(topfill, top_virtual_lines), 0),
-                        }
-                    )
+                    restore_view(winid, {
+                        topline = view.topline,
+                        topfill = math.max(math.min(topfill, top_virtual_lines), 0),
+                    })
                 end
                 -- Deleting upwards, like `dk`, leaves the cursor above the deleted lines.
                 local lines_removed = -line_delta

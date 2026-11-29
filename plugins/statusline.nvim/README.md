@@ -13,7 +13,7 @@ require("statusline").setup({
             end,
             icon = " ",
         },
-        { separator = "│ " }, -- Between toggles.
+        { separator = "· " }, -- Between toggles.
     },
 })
 ```

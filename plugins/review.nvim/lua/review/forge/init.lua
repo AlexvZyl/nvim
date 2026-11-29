@@ -995,7 +995,7 @@ local function nearest_editable(key)
         else
             start = { row = 1, offset = 0, key = opens_line and key or "i" }
         end
-        nearest = { comment = comment, distance = distance, start = comment and start, first_row = first_row, last_row = last_row }
+        nearest = { comment = comment, distance = distance, start = comment and start, first_row = first_row, last_row = last_row, mark_row = comment and first_row or text.row }
     end
     for i, text in ipairs(rail.texts) do
         if viewing.thread.comments[i].author == integration.author then
@@ -1027,13 +1027,13 @@ end
 
 local editable_namespace = vim.api.nvim_create_namespace("review_thread_editable")
 
--- Marks what i goes to, its header too, in the cell against the rail.
+-- Marks what i goes to, a comment's header too but not the row above the prompt, in the cell against the rail.
 function mark_editable()
     vim.api.nvim_buf_clear_namespace(viewing.view_buf, editable_namespace, 0, -1)
     local nearest = nearest_editable("i")
     local first_row = rail_of(viewing.bufnr, viewing.line, viewing.thread).first_row
     local rail_text, group = config.options.forge.rail, viewing.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
-    for mark_row = nearest.first_row, nearest.last_row do
+    for mark_row = nearest.mark_row, nearest.last_row do
         local row = mark_row - first_row
         local line = vim.api.nvim_buf_get_lines(viewing.view_buf, row, row + 1, false)[1]
         local rail_start = line and line:find(rail_text, 1, true)

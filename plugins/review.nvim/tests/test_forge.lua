@@ -1258,7 +1258,7 @@ function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(vim.deep_equal(on_comment, { 4, 5 }), vim.inspect(on_comment))
-    assert(vim.deep_equal(on_prompt, { 6, 7 }), vim.inspect(on_prompt))
+    assert(vim.deep_equal(on_prompt, { 7 }), vim.inspect(on_prompt))
     assert(vim.deep_equal(view_mark[4].virt_text[1][2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(view_mark))
     -- Not in the thread's virtual lines.
     for _, chunk in ipairs(after) do
@@ -1587,7 +1587,7 @@ function T.an_edit_of_only_spaces_is_dirty_but_not_saved()
     assert(stored == "Because", stored)
 end
 
--- Like a comment's header is part of it. Rows: ours from 4, the blank row on 6, the prompt on 7.
+-- Selected from it, but marked only on the prompt. Rows: ours from 4, the blank row on 6, the prompt on 7.
 function T.the_blank_row_above_the_prompt_goes_to_the_reply()
     local _, main = step_to_own_comment()
     h.input("j")
@@ -1600,7 +1600,7 @@ function T.the_blank_row_above_the_prompt_goes_to_the_reply()
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(vim.deep_equal(marked_rows, { 6, 7 }), vim.inspect(marked_rows))
+    assert(vim.deep_equal(marked_rows, { 7 }), vim.inspect(marked_rows))
     assert(vim.deep_equal(editing, { "" }), vim.inspect(editing))
 end
 

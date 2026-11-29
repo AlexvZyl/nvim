@@ -83,9 +83,14 @@ local function group_by_dir(files)
     return by_dir, dirs
 end
 
--- "+added -removed" as chunks.
+-- The unresolved threads, without loading threads when they are off, then "+added -removed", as chunks.
 local function count_chunks(file)
     local chunks = {}
+    local forge = package.loaded["review.forge"]
+    local open_threads = forge and forge.open_counts[file.repo_path]
+    if open_threads then
+        table.insert(chunks, { config.options.forge.thread_icon .. " " .. open_threads .. " ", "ReviewThread" })
+    end
     local lines_added, lines_removed = file:counts_to_show()
     for _, count in ipairs({ { lines_added, "+", "ReviewPanelAdded" }, { lines_removed, "-", "ReviewPanelRemoved" } }) do
         local number, sign, group = count[1], count[2], count[3]

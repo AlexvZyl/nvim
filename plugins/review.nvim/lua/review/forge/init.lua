@@ -16,6 +16,8 @@ local integration
 M.threads = {}
 -- Why there are no threads, like no pull request.
 M.missing_reason = nil
+-- Unresolved threads by repo path, outdated ones too, for the panel.
+M.open_counts = {}
 -- Toggled off hides the marks. Kept across reviews.
 M.shown = true
 -- Threads by mark id, by buffer.
@@ -130,8 +132,14 @@ M.load = guarded(function()
         if loading ~= generation then
             return
         end
-        M.threads, M.missing_reason = threads or {}, reason
+        M.threads, M.missing_reason, M.open_counts = threads or {}, reason, {}
+        for _, thread in ipairs(M.threads) do
+            if not thread.resolved then
+                M.open_counts[thread.path] = (M.open_counts[thread.path] or 0) + 1
+            end
+        end
         mark_all()
+        require("review.ui.panel").refresh()
     end))
 end)
 
@@ -158,7 +166,7 @@ function M.stop()
             vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
         end
     end
-    integration, M.threads, M.missing_reason, threads_by_mark, texts_at = nil, {}, nil, {}, {}
+    integration, M.threads, M.missing_reason, M.open_counts, threads_by_mark, texts_at = nil, {}, nil, {}, {}, {}
 end
 
 -- Shows or hides the marks.

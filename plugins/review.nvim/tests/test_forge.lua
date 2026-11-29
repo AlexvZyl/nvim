@@ -59,13 +59,14 @@ local function wait_for_threads()
     end)
 end
 
--- Reviews file.txt with threads on and the branch's pull request having the threads. Returns its buffer.
+-- Reviews file.txt with threads on and the branch's pull request having the threads. Returns its buffer and the
+-- panel's.
 local function review(threads)
     store({ { id = 1, branch = "branch", threads = threads } })
     config.options.forge.enabled = true
-    local main = h.review("file.txt")
+    local main, _, panel_buf = h.review("file.txt")
     wait_for_threads()
-    return vim.api.nvim_win_get_buf(main)
+    return vim.api.nvim_win_get_buf(main), panel_buf
 end
 
 local function finish()
@@ -142,6 +143,36 @@ function T.toggling_hides_the_threads_and_shows_them_again()
     local shown = vim.tbl_keys(marked(buf))
     finish()
     assert(vim.deep_equal(hidden, {}) and vim.deep_equal(shown, { 3 }), vim.inspect({ hidden, shown }))
+end
+
+-- The counts at the end of the file's panel row.
+local function panel_counts(panel_buf, name)
+    for i, text in ipairs(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)) do
+        if text:match(name .. "$") then
+            for _, mark in ipairs(h.marks(panel_buf, "review_panel", i, i)) do
+                if mark[4].virt_text_pos == "right_align" then
+                    return table.concat(vim.tbl_map(function(chunk)
+                        return chunk[1]
+                    end, mark[4].virt_text))
+                end
+            end
+        end
+    end
+end
+
+function T.the_panel_counts_the_unresolved_threads_of_each_file()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["other.txt"] = h.lines(3) })
+    local base = vim.trim(h.git("rev-parse", "dev"))
+    local _, panel_buf = review({
+        thread(3, "Open", { id = 1 }),
+        thread(3, "Outdated", { id = 2, commit = base }),
+        thread(5, "Done", { id = 3, resolved = true }),
+    })
+    local file, other = panel_counts(panel_buf, "file.txt"), panel_counts(panel_buf, "other.txt")
+    finish()
+    assert(file == config.options.forge.thread_icon .. " 2 +1 -1 ", vim.inspect(file))
+    assert(other == "+3 ", vim.inspect(other))
 end
 
 function T.resolved_threads_are_dimmed()

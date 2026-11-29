@@ -90,7 +90,19 @@ local function pick_threads(opts)
                 title = "Thread",
                 define_preview = function(self, entry)
                     local marks = require("review.ui.threads.marks")
-                    marks.preview(self.state.bufnr, self.state.winid, entry.value)
+                    local state = self.state
+                    local function draw()
+                        if vim.api.nvim_win_is_valid(state.winid) then
+                            marks.preview(state.bufnr, state.winid, entry.value)
+                        end
+                    end
+                    draw()
+                    -- Again after telescope's loaded event, as configs can turn on line numbers then.
+                    vim.api.nvim_create_autocmd("User", {
+                        pattern = "TelescopePreviewerLoaded",
+                        once = true,
+                        callback = draw,
+                    })
                 end,
             }),
             attach_mappings = function(prompt_buf)

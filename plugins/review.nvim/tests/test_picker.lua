@@ -243,6 +243,33 @@ function T.the_threads_picker_previews_the_thread()
     )
 end
 
+-- Within the text, past line numbers a config turns on once the previewer loaded, like after telescope's event.
+function T.the_thread_preview_fits_line_numbers_turned_on_after_it()
+    local spec, main = pick_threads()
+    local preview_buf = vim.api.nvim_create_buf(false, true)
+    local preview_win = vim.api.nvim_open_win(preview_buf, false, {
+        relative = "editor",
+        row = 0,
+        col = 0,
+        width = 80,
+        height = 20,
+    })
+    local shown = spec.finder.entry_maker(spec.finder.results[1])
+    spec.previewer.define_preview({ state = { bufnr = preview_buf, winid = preview_win } }, shown)
+    vim.wo[preview_win].number = true
+    vim.api.nvim_exec_autocmds("User", { pattern = "TelescopePreviewerLoaded" })
+    local text_width = 80 - vim.fn.getwininfo(preview_win)[1].textoff
+    local widths = vim.tbl_map(function(line)
+        return vim.fn.strdisplaywidth(line)
+    end, vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false))
+    vim.api.nvim_win_close(preview_win, true)
+    vim.api.nvim_set_current_win(main)
+    finish_threads()
+    for _, width in ipairs(widths) do
+        assert(width == text_width, vim.inspect({ widths, text_width }))
+    end
+end
+
 function T.picking_a_thread_steps_into_it()
     local spec, main = pick_threads()
     vim.cmd.enew()

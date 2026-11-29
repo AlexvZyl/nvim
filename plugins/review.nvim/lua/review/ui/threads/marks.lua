@@ -307,7 +307,8 @@ function M.preview(bufnr, winid, found)
     local layout = require("review.ui.threads.layout")
     local rows = layout.rail(thread, {
         gutter = {},
-        window_width = vim.api.nvim_win_get_width(winid),
+        -- Within its text, past line numbers and signs.
+        window_width = vim.api.nvim_win_get_width(winid) - vim.fn.getwininfo(winid)[1].textoff,
         full_width = true,
         outdated = found.outdated,
         draft = state.drafts:get(thread),

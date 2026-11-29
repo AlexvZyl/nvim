@@ -74,13 +74,13 @@ local function finish()
     config.options.forge.enabled = false
 end
 
--- The summaries of the threads marked, by line.
+-- The summaries of the threads under each line, by line.
 local function marked(buf)
     local by_line = {}
     for _, mark in ipairs(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))) do
         by_line[mark[2] + 1] = vim.trim(table.concat(vim.tbl_map(function(chunk)
             return chunk[1]
-        end, mark[4].virt_text)))
+        end, mark[4].virt_lines[1])))
     end
     return by_line
 end
@@ -94,12 +94,17 @@ function T.threads_are_off_and_not_loaded_by_default()
     assert(not loaded and command == 0, vim.inspect({ loaded, command }))
 end
 
-function T.threads_show_at_the_end_of_their_line()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+function T.threads_show_under_their_line_indented_like_it()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "\tmod 3" }))
     local buf = review({ thread(3, "Why?\nSecond line") })
-    local shown = marked(buf)
+    vim.bo[buf].tabstop = 4
+    require("review.forge").load()
+    wait_for_threads()
+    vim.wait(100)
+    local shown, first_chunk = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1][1][1]
     finish()
     assert(vim.deep_equal(shown, { [3] = config.options.forge.thread_icon .. " 1 reviewer: Why?" }), vim.inspect(shown))
+    assert(first_chunk:match("^    %S"), vim.inspect(first_chunk))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -180,7 +185,7 @@ function T.resolved_threads_are_dimmed()
     local buf = review({ thread(3, "Done", { resolved = true }) })
     local mark = h.marks(buf, "review_threads", 3, 3)[1]
     finish()
-    assert(mark and mark[4].virt_text[1][2] == "ReviewThreadResolved", vim.inspect(mark))
+    assert(mark and mark[4].virt_lines[1][1][2] == "ReviewThreadResolved", vim.inspect(mark))
 end
 
 function T.a_thread_opens_in_a_float_with_its_comments()

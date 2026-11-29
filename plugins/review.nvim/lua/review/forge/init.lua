@@ -66,11 +66,13 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
-local function summary(thread)
+-- A virtual line under the thread's line, indented like it.
+local function summary(thread, line_text)
     local group = thread.resolved and "ReviewThreadResolved" or "ReviewThread"
     local first = thread.comments[1]
+    local indent = string.rep(" ", vim.fn.strdisplaywidth(line_text:match("^%s*")))
     return {
-        { ("  %s %d "):format(config.options.forge.thread_icon, #thread.comments), group },
+        { ("%s%s %d "):format(indent, config.options.forge.thread_icon, #thread.comments), group },
         { first.author .. ": " .. first_line(first.body), group },
     }
 end
@@ -89,7 +91,8 @@ local function mark(bufnr)
             text = text or buffer_text(bufnr)
             local line = line_in(thread, text, diffs)
             if line and line <= vim.api.nvim_buf_line_count(bufnr) then
-                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_text = summary(thread), hl_mode = "combine" })
+                local line_text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1]
+                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = { summary(thread, line_text) } })
                 threads_by_mark[bufnr][id] = thread
             end
         end

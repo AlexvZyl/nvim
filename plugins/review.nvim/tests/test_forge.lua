@@ -158,9 +158,9 @@ function T.threads_show_under_their_line()
     assert(vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
--- On the statuscolumn's last cell, with the cells before it like the line's gutter: its sign, and the diff
+-- On the statuscolumn's second last cell, with the cells before it like the line's gutter: its sign, and the diff
 -- background of its number on a changed line.
-function T.the_rail_is_on_the_last_cell_of_the_statuscolumn_over_the_lines_gutter()
+function T.the_rail_is_on_the_second_last_cell_of_the_statuscolumn_over_the_lines_gutter()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
     vim.o.statuscolumn, vim.o.signcolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ", "yes"
@@ -172,7 +172,7 @@ function T.the_rail_is_on_the_last_cell_of_the_statuscolumn_over_the_lines_gutte
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
     vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
-    assert(width_of(changed) == textoff - 1 and width_of(plain) == textoff - 1, vim.inspect({ changed, plain, textoff }))
+    assert(width_of(changed) == textoff - 2 and width_of(plain) == textoff - 2, vim.inspect({ changed, plain, textoff }))
     assert(vim.trim(changed[2][1]) == config.options.signs.committed, vim.inspect(changed))
     assert(vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }) and changed[3][2] == "ReviewAddNr", vim.inspect(changed))
     for _, chunk in ipairs(plain) do

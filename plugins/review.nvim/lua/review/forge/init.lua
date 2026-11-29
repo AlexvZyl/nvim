@@ -86,12 +86,12 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- The cells before the rail, all of the statuscolumn but its last, like the line's: a space, its sign and the
+-- The cells before the rail, all of the statuscolumn but its last two, like the line's: a space, its sign and the
 -- diff background of its number on a changed line, else blank numbers.
 local function gutter_chunks(winid, bufnr, line_group)
     -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
     local buffer = require("review.ui.buffer").get(bufnr)
-    local width = math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 1, 0)
+    local width = math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 2, 0)
     local sign = line_group and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
     if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
         return width > 0 and { { string.rep(" ", width), line_group and line_group .. "Nr" or "LineNr" } } or {}

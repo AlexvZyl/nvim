@@ -104,7 +104,7 @@ function T.threads_show_under_their_line_indented_like_it()
     local shown, first_chunk = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1][1][1]
     finish()
     assert(vim.deep_equal(shown, { [3] = config.options.forge.thread_icon .. " 1 reviewer: Why?" }), vim.inspect(shown))
-    assert(first_chunk:match("^    %S"), vim.inspect(first_chunk))
+    assert(first_chunk == "    ", vim.inspect(first_chunk))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -124,18 +124,20 @@ function T.threads_move_with_edits()
     assert(vim.deep_equal(shown, { 4 }), vim.inspect(shown))
 end
 
-function T.outdated_threads_are_not_shown_but_listed()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+-- At what replaced their line, as the panel counts them.
+function T.outdated_threads_show_where_their_line_was_and_say_so()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = { "mod 3", "more" } }))
     local base = vim.trim(h.git("rev-parse", "dev"))
     local buf = review({ thread(3, "Old", { id = 1, commit = base }), thread(5, "Current", { id = 2, resolved = true }) })
-    local shown = vim.tbl_keys(marked(buf))
+    local shown = marked(buf)
     require("review").threads()
     local listed = vim.tbl_map(function(item)
         return { item.lnum, item.text }
     end, vim.fn.getqflist())
     vim.cmd.cclose()
     finish()
-    assert(vim.deep_equal(shown, { 5 }), vim.inspect(shown))
+    local icon = config.options.forge.thread_icon
+    assert(vim.deep_equal(shown, { [3] = icon .. " 1 outdated · reviewer: Old", [5] = icon .. " 1 reviewer: Current" }), vim.inspect(shown))
     assert(vim.deep_equal(listed, { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }), vim.inspect(listed))
 end
 
@@ -180,12 +182,21 @@ function T.the_panel_counts_the_unresolved_threads_of_each_file()
     assert(other == "+3 ", vim.inspect(other))
 end
 
+function T.threads_have_the_virtual_lines_background_resolved_ones_too()
+    vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
+    config.set_highlights()
+    local thread = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
+    local resolved = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
+    vim.cmd("hi clear DiagnosticVirtualLinesInfo")
+    assert(thread.bg == 0x111111 and resolved.bg == 0x111111, vim.inspect({ thread, resolved }))
+end
+
 function T.resolved_threads_are_dimmed()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Done", { resolved = true }) })
     local mark = h.marks(buf, "review_threads", 3, 3)[1]
     finish()
-    assert(mark and mark[4].virt_lines[1][1][2] == "ReviewThreadResolved", vim.inspect(mark))
+    assert(mark and mark[4].virt_lines[1][2][2] == "ReviewThreadResolved", vim.inspect(mark))
 end
 
 function T.a_thread_opens_in_a_float_with_its_comments()

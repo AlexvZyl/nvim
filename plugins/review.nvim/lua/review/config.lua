@@ -58,11 +58,15 @@ function M.set_highlights()
         ReviewPanelAdded = "Added",
         ReviewPanelRemoved = "Removed",
         ReviewPanelDeleted = { strikethrough = true },
-        ReviewThread = "DiagnosticInfo",
-        ReviewThreadResolved = "Comment",
+        ReviewThread = "DiagnosticVirtualLinesInfo",
+        ReviewPanelThreads = "DiagnosticInfo",
         ReviewThreadAuthor = "Title",
     }
     require("shared.plugin").link(groups)
+    -- Dimmed, on the threads' background.
+    local thread_bg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).bg
+    local comment = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
+    vim.api.nvim_set_hl(0, "ReviewThreadResolved", { fg = comment.fg, bg = thread_bg, italic = comment.italic })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

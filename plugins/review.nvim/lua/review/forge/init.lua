@@ -52,13 +52,16 @@ local function first_line(text)
     return text:match("^[^\n]*")
 end
 
--- The line the thread is at in the text, nil when it changed since the thread's commit.
+-- The line the thread is at in the text, and whether it is outdated: its line changed since the thread's commit,
+-- so it is at what replaced it. Nil when git has no file at the commit.
 local function line_in(thread, text, diffs)
     if diffs[thread.commit] == nil then
         local at_commit = text_at(thread.commit, thread.path)
         diffs[thread.commit] = at_commit and Diff.new(at_commit, text) or false
     end
-    return diffs[thread.commit] and anchor.new_line(diffs[thread.commit], thread.line)
+    if diffs[thread.commit] then
+        return anchor.locate(diffs[thread.commit], thread.line)
+    end
 end
 
 local function buffer_text(bufnr)
@@ -67,13 +70,14 @@ local function buffer_text(bufnr)
 end
 
 -- A virtual line under the thread's line, indented like it.
-local function summary(thread, line_text)
+local function summary(thread, line_text, outdated)
     local group = thread.resolved and "ReviewThreadResolved" or "ReviewThread"
     local first = thread.comments[1]
     local indent = string.rep(" ", vim.fn.strdisplaywidth(line_text:match("^%s*")))
     return {
-        { ("%s%s %d "):format(indent, config.options.forge.thread_icon, #thread.comments), group },
-        { first.author .. ": " .. first_line(first.body), group },
+        { indent },
+        { (" %s %d "):format(config.options.forge.thread_icon, #thread.comments), group },
+        { (outdated and "outdated · " or "") .. first.author .. ": " .. first_line(first.body) .. " ", group },
     }
 end
 
@@ -89,10 +93,12 @@ local function mark(bufnr)
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
             text = text or buffer_text(bufnr)
-            local line = line_in(thread, text, diffs)
-            if line and line <= vim.api.nvim_buf_line_count(bufnr) then
+            local line, outdated = line_in(thread, text, diffs)
+            if line then
+                line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
                 local line_text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1]
-                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = { summary(thread, line_text) } })
+                local virt_lines = { summary(thread, line_text, outdated) }
+                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines })
                 threads_by_mark[bufnr][id] = thread
             end
         end
@@ -201,7 +207,7 @@ M.show = guarded(function()
     require("review.ui.thread").show(thread)
 end)
 
--- Every thread in the quickfix list, at its line now, or at its old line marked outdated.
+-- Every thread in the quickfix list, at its line now.
 M.list = guarded(function()
     if #M.threads == 0 then
         return warn(M.missing_reason or "No threads")
@@ -218,8 +224,11 @@ M.list = guarded(function()
             text = data and Text.new(data)
         end
         diffs_by_path[path] = diffs_by_path[path] or {}
-        local line = text and line_in(thread, text, diffs_by_path[path])
-        local tags = (line and "" or "[outdated] ") .. (thread.resolved and "[resolved] " or "")
+        local line, outdated = nil, false
+        if text then
+            line, outdated = line_in(thread, text, diffs_by_path[path])
+        end
+        local tags = (outdated and "[outdated] " or "") .. (thread.resolved and "[resolved] " or "")
         local first = thread.comments[1]
         table.insert(items, {
             filename = path,

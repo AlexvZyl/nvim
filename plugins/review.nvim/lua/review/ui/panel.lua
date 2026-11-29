@@ -89,7 +89,7 @@ local function count_chunks(file)
     local forge = package.loaded["review.forge"]
     local open_threads = forge and forge.open_counts[file.repo_path]
     if open_threads then
-        table.insert(chunks, { config.options.forge.thread_icon .. " " .. open_threads .. " ", "ReviewThread" })
+        table.insert(chunks, { config.options.forge.thread_icon .. " " .. open_threads .. " ", "ReviewPanelThreads" })
     end
     local lines_added, lines_removed = file:counts_to_show()
     for _, count in ipairs({ { lines_added, "+", "ReviewPanelAdded" }, { lines_removed, "-", "ReviewPanelRemoved" } }) do

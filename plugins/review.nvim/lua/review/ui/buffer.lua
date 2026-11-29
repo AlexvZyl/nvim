@@ -288,10 +288,11 @@ function Buffer:gutter(uncommitted, kind)
 end
 
 -- Width of the window's number and sign columns. Until the window draws the buffer, a statuscolumn still has its
--- width for the buffer before, so it is measured at the last line number, like the window will.
+-- width for the buffer before, so it is measured at the last line number, like the window will. A window showing
+-- another buffer cannot measure it, so its width is used until it is drawn.
 local function measure_gutter(winid, bufnr)
     local statuscolumn = vim.wo[winid].statuscolumn
-    if statuscolumn ~= "" then
+    if statuscolumn ~= "" and vim.api.nvim_win_get_buf(winid) == bufnr then
         local last_line = vim.api.nvim_buf_line_count(bufnr)
         return vim.api.nvim_eval_statusline(statuscolumn, { winid = winid, use_statuscol_lnum = last_line }).width
     end

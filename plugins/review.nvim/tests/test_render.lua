@@ -333,6 +333,19 @@ function T.deleted_lines_are_first_drawn_in_the_gutter_of_line_numbers()
     first_drawn_gutter("")
 end
 
+-- Like the review starting with longer files loaded but hidden behind a shorter one.
+function T.a_hidden_buffer_attaches_with_a_statuscolumn()
+    h.repo(h.lines(2000), h.edit(h.lines(2000), { [3] = false }))
+    vim.cmd("silent! %bwipeout!")
+    local hidden = vim.fn.bufadd("file.txt")
+    vim.fn.bufload(hidden)
+    vim.wo.statuscolumn = "%l "
+    assert(require("review.session").start("dev"))
+    local ok, err = pcall(require("review.ui.render").attach, hidden)
+    vim.wo.statuscolumn = ""
+    assert(ok, err)
+end
+
 function T.deleted_lines_follow_the_gutter_when_numbers_are_shown()
     h.repo(h.lines(20), h.lines(20))
     local buf = h.open()

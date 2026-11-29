@@ -179,6 +179,15 @@ function T.long_completion_labels_are_cut()
     )
 end
 
+-- By the width they take, so they are not cut inside a character and line up.
+function T.multibyte_completion_labels_are_cut_and_padded_by_width()
+    local completion = require("lang.completion")
+    local item = completion.format_item({ label = "a" .. ("é"):rep(30), detail = ("é"):rep(60) })
+    local abbr, menu = vim.fn.strdisplaywidth(item.abbr), vim.fn.strdisplaywidth(item.menu)
+    assert(abbr == 50 and item.abbr:find("é…", 1, true), item.abbr)
+    assert(menu == 50 and item.menu:find("é…", 1, true), item.menu)
+end
+
 -- Treesitter
 
 function T.treesitter_starts_for_a_filetype_with_a_parser()

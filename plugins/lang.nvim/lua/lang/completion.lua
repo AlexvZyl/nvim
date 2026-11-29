@@ -69,15 +69,21 @@ local kind_hl = {
     TypeParameter = "@type.definition",
 }
 
-function M.format_item(item)
-    local abbr = item.label
-    abbr = abbr:gsub("%b()", ""):gsub("%b{}", "")
-    abbr = abbr:match("[%w_.]+.*") or abbr
-    abbr = #abbr > ABBR_MAX_WIDTH and abbr:sub(1, ABBR_MAX_WIDTH - 1) .. "…" or abbr
-    abbr = #abbr < ABBR_MIN_WIDTH and abbr .. pad:sub(1, ABBR_MIN_WIDTH - #abbr) or abbr
+-- The bytes when ASCII, as most are and strdisplaywidth goes through Vimscript.
+local function width(text)
+    return text:find("[\128-\255]") and vim.fn.strdisplaywidth(text) or #text
+end
 
-    local menu = item.detail or ""
-    menu = #menu > MENU_MAX_WIDTH and menu:sub(1, MENU_MAX_WIDTH - 1) .. "…" or menu
+-- By characters, so none is cut in half.
+local function cut(text, max)
+    return width(text) > max and vim.fn.strcharpart(text, 0, max - 1) .. "…" or text
+end
+
+function M.format_item(item)
+    local abbr = item.label:gsub("%b()", ""):gsub("%b{}", "")
+    abbr = cut(abbr:match("[%w_.]+.*") or abbr, ABBR_MAX_WIDTH)
+    abbr = abbr .. pad:sub(1, ABBR_MIN_WIDTH - width(abbr))
+    local menu = cut(item.detail or "", MENU_MAX_WIDTH)
 
     local kind_name = kind_names[item.kind] or "Unknown"
     local kind = M.kind_icons[kind_name] or unknown_icon

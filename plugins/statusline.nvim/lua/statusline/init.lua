@@ -1,9 +1,27 @@
 local config = require("statusline.config")
-local highlights = require("statusline.highlights")
 local modes = require("statusline.mode")
 local parts = require("statusline.parts")
 
 local M = {}
+
+-- Default links, so colorschemes can override them.
+local groups = {
+    StatuslineModeNormal = "PmenuSel",
+    StatuslineModeInsert = "DiffAdd",
+    StatuslineModeVisual = "Visual",
+    StatuslineModeCommand = "IncSearch",
+    StatuslineModePrompt = "WildMenu",
+    StatuslineModeReplace = "DiffDelete",
+    StatuslineModeTerminal = "Search",
+    StatuslineModeUnknown = "ErrorMsg",
+    StatuslineOn = "DiagnosticOk",
+    StatuslineOff = "Comment",
+    StatuslineSeparator = "Comment",
+    StatuslineDiagError = "DiagnosticError",
+    StatuslineDiagWarn = "DiagnosticWarn",
+    StatuslineDiagInfo = "DiagnosticInfo",
+    StatuslineDiagHint = "DiagnosticHint",
+}
 
 function M.render()
     local mode = modes.current()
@@ -25,7 +43,7 @@ end
 
 function M.setup(opts)
     config.set(opts)
-    highlights.set()
+    require("shared.plugin").link(groups)
     local group = vim.api.nvim_create_augroup("statusline", { clear = true })
     vim.api.nvim_create_autocmd("DiagnosticChanged", {
         group = group,

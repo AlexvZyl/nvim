@@ -17,7 +17,7 @@ local diagnostic_levels = {
 }
 
 -- Buffers that show the clients of the buffer before them, like prompts.
-local keep_lsp_filetypes = { "noice", "TelescopePrompt", "" }
+local keep_lsp_filetypes = { noice = true, TelescopePrompt = true, [""] = true }
 
 local function highlight(group, text)
     return "%#" .. group .. "#" .. text .. "%*"
@@ -46,17 +46,14 @@ end
 
 local previous_lsp = ""
 function M.lsp_clients()
-    local names = {}
-    for _, client in ipairs(loaded("vim.lsp") and vim.lsp.get_clients({ bufnr = 0 }) or {}) do
-        vim.list_extend(names, client_names(client))
+    if not keep_lsp_filetypes[vim.bo.filetype] then
+        local names = {}
+        for _, client in ipairs(loaded("vim.lsp") and vim.lsp.get_clients({ bufnr = 0 }) or {}) do
+            vim.list_extend(names, client_names(client))
+        end
+        previous_lsp = table.concat(names, "•")
     end
-    local result = table.concat(names, "•")
-    if vim.tbl_contains(keep_lsp_filetypes, vim.bo.filetype) then
-        result = previous_lsp
-    else
-        previous_lsp = result
-    end
-    return "  " .. highlight("StatuslineOff", " [" .. result .. "]")
+    return "  " .. highlight("StatuslineOff", " [" .. previous_lsp .. "]")
 end
 
 -- By buffer, as counting goes through every diagnostic, which is slow to do on every redraw.
@@ -94,12 +91,8 @@ end
 function M.toggles()
     local parts = {}
     for i, toggle in ipairs(config.options.toggles) do
-        if toggle.separator then
-            parts[i] = highlight("StatuslineSeparator", toggle.separator)
-        else
-            parts[i] =
-                highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
-        end
+        parts[i] = toggle.separator and highlight("StatuslineSeparator", toggle.separator)
+            or highlight(toggle.enabled() and "StatuslineOn" or "StatuslineOff", toggle.icon)
     end
     return table.concat(parts)
 end

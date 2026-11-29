@@ -6,15 +6,8 @@ A minimal global statusline.
 
 ```lua
 require("statusline").setup({
-    toggles = {
-        {
-            enabled = function()
-                return vim.o.relativenumber
-            end,
-            icon = " ",
-        },
-        { separator = "· " }, -- Between toggles.
-    },
+    -- On the right: { enabled = function, icon = string }, highlighted by whether enabled, or { separator = string }.
+    toggles = {},
 })
 ```
 

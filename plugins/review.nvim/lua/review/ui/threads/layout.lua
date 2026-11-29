@@ -17,7 +17,11 @@ local function wrap(text, width)
                         table.insert(lines, line)
                         line = ""
                     end
+                    -- By cells, as wide characters take two.
                     local head = vim.fn.strcharpart(word, 0, width)
+                    while vim.fn.strdisplaywidth(head) > width and vim.fn.strchars(head) > 1 do
+                        head = vim.fn.strcharpart(head, 0, vim.fn.strchars(head) - 1)
+                    end
                     table.insert(lines, head)
                     word = vim.fn.strcharpart(word, vim.fn.strchars(head))
                 end

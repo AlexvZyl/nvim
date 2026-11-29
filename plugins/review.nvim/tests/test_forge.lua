@@ -472,6 +472,20 @@ function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()
     end
 end
 
+-- By cells, as each of these takes two.
+function T.long_words_of_wide_characters_wrap_at_the_max_width()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, ("漢"):rep(100)) })
+    local widths = rail_widths(buf, 3)
+    finish()
+    for _, width in ipairs(widths) do
+        assert(
+            width == widths[1] and width <= config.options.forge.max_width + 4,
+            vim.inspect(widths)
+        )
+    end
+end
+
 function T.threads_fit_a_narrow_window()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     -- One word, split at exactly the width.

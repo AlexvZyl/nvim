@@ -586,6 +586,39 @@ local function notified(fn)
     return messages
 end
 
+-- Given as a class, like one of the config's own.
+function T.an_integration_can_be_given_as_a_class()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local Given = require("review.forge.integration").extend()
+    function Given.new(options)
+        return setmetatable({ options = options }, Given)
+    end
+    function Given:threads(_, callback)
+        callback({ thread(3, "Given") })
+    end
+    config.options.forge.enabled, config.options.forge.integration = true, Given
+    local main = h.review("file.txt")
+    wait_for_threads()
+    local shown = marked(vim.api.nvim_win_get_buf(main))
+    config.options.forge.integration = "mock"
+    finish()
+    assert(
+        vim.deep_equal(shown[3], { config.options.forge.thread_icon .. " reviewer", "Given" }),
+        vim.inspect(shown)
+    )
+end
+
+-- Each extends the integration, with its methods.
+function T.every_integration_has_the_methods()
+    for _, name in ipairs({ "mock", "gh", "glab", "opencode", "claude" }) do
+        local class = require("review.forge.integrations." .. name)
+        for _, method in ipairs({ "new", "threads", "reply", "edit", "delete" }) do
+            assert(type(class[method]) == "function", name .. " has no " .. method)
+        end
+        assert(getmetatable(class) == require("review.forge.integration"), name)
+    end
+end
+
 function T.an_unreadable_mock_file_warns()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))

@@ -1,0 +1,16 @@
+-- Threads with an opencode agent. To be implemented.
+local Opencode = require("review.forge.integration").extend()
+
+function Opencode.new(options)
+    return setmetatable({}, Opencode)
+end
+
+function Opencode:threads(branch, callback) end
+
+function Opencode:reply(thread, body, callback) end
+
+function Opencode:edit(thread, index, body, callback) end
+
+function Opencode:delete(thread, index, callback) end
+
+return Opencode

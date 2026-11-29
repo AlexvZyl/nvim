@@ -14,7 +14,8 @@ local defaults = {
     -- Comments on the branch's pull request. Off by default while it is new.
     forge = {
         enabled = false,
-        -- From forge/integrations. Only "mock" for now, which keeps pull requests in a JSON file.
+        -- A name from forge/integrations, or a class extending review.forge.integration. "mock" keeps pull requests
+        -- in a JSON file, "gh", "glab", "opencode" and "claude" are to be implemented.
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,

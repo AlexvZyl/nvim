@@ -1,6 +1,8 @@
 -- A forge integration that keeps pull requests in a JSON file. For tests and trying it out.
-local Mock = {}
-Mock.__index = Mock
+---@class review.Mock: review.Integration
+---@field file string
+---@field delay integer Milliseconds
+local Mock = require("review.forge.integration").extend()
 
 -- The state: { requests = { { id, url, branch, threads } } }. A thread is { id, path, line, commit, resolved,
 -- comments = { { author, body } } }, at a line of the file, by its repo path, at the commit.

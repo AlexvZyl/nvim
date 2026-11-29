@@ -372,11 +372,13 @@ end)
 M.start = guarded(function()
     M.stop()
     local options = config.options.forge
-    integration = require("review.forge.integrations." .. options.integration).new(
-        vim.tbl_extend("force", options, {
-            mock_file = options.mock_file or session.git_dir .. "/review/mock-forge.json",
-        })
-    )
+    -- By name from forge/integrations, or a class given.
+    local class = type(options.integration) == "string"
+            and require("review.forge.integrations." .. options.integration)
+        or options.integration
+    integration = class.new(vim.tbl_extend("force", options, {
+        mock_file = options.mock_file or session.git_dir .. "/review/mock-forge.json",
+    }))
     vim.api.nvim_create_autocmd("BufReadPost", {
         group = augroup,
         callback = guarded(function(args)

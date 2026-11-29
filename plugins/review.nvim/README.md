@@ -15,7 +15,7 @@ require("review").setup({
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,
-        integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
+        integration = "mock", -- Or a class extending review.forge.integration. gh, glab, opencode, claude to come.
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
         refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.

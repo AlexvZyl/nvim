@@ -39,6 +39,8 @@
 
 ## Repo
 
+- [ ] Look into why agent usage sometimes climbs fast, like from long test and bench outputs read in full.
+
 - [x] Add an AGENTS.md in the root, without a CLAUDE.md.
 - [x] Add a disclaimer to the plugins.
 - [x] Find a better way to load the plugins from the config.

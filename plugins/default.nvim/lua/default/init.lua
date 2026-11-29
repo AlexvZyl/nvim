@@ -9,14 +9,14 @@ function M.load(opts)
     end
     vim.g.colors_name = "default"
 
-    if opts then
-        M.opts = vim.tbl_deep_extend("force", M.opts, opts or {})
-    end
+    M.opts = vim.tbl_deep_extend("force", M.opts, opts or {})
 
     vim.o.termguicolors = true
 
     local groups = require("default.groups")
-    require("default.utils").set_highlights_table(groups)
+    for group, config in pairs(groups) do
+        vim.api.nvim_set_hl(0, group, config)
+    end
     -- Over the group, or instead of its link, which nvim_set_hl would keep over the attributes.
     for group, config in pairs(M.opts.overrides) do
         local base = groups[group]

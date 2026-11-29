@@ -11,22 +11,22 @@ return {
     Changed = { fg = P.blue },
 
     -- Native UI.
-    Normal = { bg = U.get_bg(P.bg) },
-    NormalNC = { bg = U.get_bg(P.bg), sp = P.bg_dark },
+    Normal = { bg = P.bg },
+    NormalNC = { bg = P.bg, sp = P.bg_dark },
     Visual = { bg = P.bg_highlight },
     WinBar = {
         fg = P.fg_dim,
-        bg = U.get_bg(P.bg_float),
+        bg = P.bg_float,
         underline = true,
         sp = P.bg_dark,
     },
     WinBarNC = { link = "WinBar" },
     Pmenu = { link = "Normal" },
-    WinSeparator = { fg = P.bg_dark, bg = U.get_bg(P.bg) },
-    NormalFloat = { fg = P.fg, bg = U.get_bg(P.bg) },
-    FloatBorder = { fg = P.fg, bg = U.get_bg(P.bg) },
-    LineNR = { fg = P.gray2, bg = U.get_bg(P.bg) },
-    CursorLineNR = { fg = P.white0, bg = U.get_bg(P.bg), bold = true },
+    WinSeparator = { fg = P.bg_dark, bg = P.bg },
+    NormalFloat = { fg = P.fg, bg = P.bg },
+    FloatBorder = { fg = P.fg, bg = P.bg },
+    LineNR = { fg = P.gray2, bg = P.bg },
+    CursorLineNR = { fg = P.white0, bg = P.bg, bold = true },
     QuickFixFilename = { fg = P.fg },
     QuickFixLine = { fg = P.fg },
     LspInfoBorder = { link = "FloatBorder" },
@@ -37,7 +37,7 @@ return {
     PmenuMatch = { fg = P.yellow },
 
     -- Syntax tweaks.
-    MatchParen = { bg = U.get_bg(P.bg), underline = true },
+    MatchParen = { bg = P.bg, underline = true },
     Statement = { fg = P.orange, bold = false },
     Comment = { fg = P.gray2, bold = false, italic = true },
     Title = { fg = P.yellow, bold = true },
@@ -82,31 +82,11 @@ return {
     DiagnosticUnderlineHint = { sp = P.green, underline = true, undercurl = false },
     DiagnosticUnderlineOk = { sp = P.green, underline = true, undercurl = false },
     DiagnosticUnderlineInfo = { sp = P.blue, underline = true, undercurl = false },
-    DiagnosticVirtualTextError = {
-        fg = P.red,
-        bg = U.get_bg(P.bg),
-        underline = true,
-    },
-    DiagnosticVirtualTextWarn = {
-        fg = P.yellow,
-        bg = U.get_bg(P.bg),
-        underline = true,
-    },
-    DiagnosticVirtualTextHint = {
-        fg = P.green,
-        bg = U.get_bg(P.bg),
-        underline = true,
-    },
-    DiagnosticVirtualTextOk = {
-        fg = P.green,
-        bg = U.get_bg(P.bg),
-        underline = true,
-    },
-    DiagnosticVirtualTextInfo = {
-        fg = P.blue,
-        bg = U.get_bg(P.bg),
-        underline = true,
-    },
+    DiagnosticVirtualTextError = { fg = P.red, bg = P.bg, underline = true },
+    DiagnosticVirtualTextWarn = { fg = P.yellow, bg = P.bg, underline = true },
+    DiagnosticVirtualTextHint = { fg = P.green, bg = P.bg, underline = true },
+    DiagnosticVirtualTextOk = { fg = P.green, bg = P.bg, underline = true },
+    DiagnosticVirtualTextInfo = { fg = P.blue, bg = P.bg, underline = true },
     DiagnosticVirtualLinesError = { fg = P.red, bg = P.bg_float },
     DiagnosticVirtualLinesWarn = { fg = P.yellow, bg = P.bg_float },
     DiagnosticVirtualLinesHint = { fg = P.green, bg = P.bg_float },
@@ -114,7 +94,7 @@ return {
     DiagnosticVirtualLinesInfo = { fg = P.blue, bg = P.bg_float },
 
     -- Telescope.
-    TelescopePromptPrefix = { fg = P.yellow, bg = U.get_bg(P.bg) },
+    TelescopePromptPrefix = { fg = P.yellow, bg = P.bg },
     TelescopeTitle = { fg = P.bg_dark, bg = P.orange },
     TelescopeMultiIcon = { fg = P.fg },
 

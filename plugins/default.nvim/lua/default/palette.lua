@@ -1,9 +1,7 @@
 local U = require("default.utils")
 
-local M = {}
-
--- NOTE: Using builtin neovim colors.
-M = {
+-- From Neovim's built-in colour names.
+local M = {
     -- Colors.
     red = U.get_color_hex("LightCoral"),
     green = U.get_color_hex("NvimLightGreen"),

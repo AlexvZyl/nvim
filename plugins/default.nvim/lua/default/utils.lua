@@ -1,15 +1,5 @@
+-- Colour helpers for the palette and groups.
 local M = {}
-local TRANSPARENT = false
-
-function M.set_highlights_table(table)
-    for group, config in pairs(table) do
-        vim.api.nvim_set_hl(0, group, config)
-    end
-end
-
-function M.get_bg(color)
-    return TRANSPARENT and "NONE" or color
-end
 
 -- Taken from folke/tokyonight
 ---@param c  string

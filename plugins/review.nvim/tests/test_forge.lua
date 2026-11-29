@@ -1513,6 +1513,37 @@ function T.comment_and_reply_statuses_are_right_aligned()
     end
 end
 
+-- Spaces alone are no reply, so nothing is posted, the prompt back to its placeholder.
+function T.enter_on_a_reply_of_spaces_clears_it()
+    local buf, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    h.input("   <CR>")
+    vim.wait(200)
+    local rows, comments, status = rows_under(buf, 3), stored_comments(), status_at(buf, 3, #rows_under(buf, 3))
+    local in_view = vim.api.nvim_get_current_win() ~= main
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(rows[#rows] == "> Reply" and #comments == 1, vim.inspect({ rows, comments }))
+    assert(status == nil and in_view, vim.inspect({ status, in_view }))
+end
+
+-- Spaces alone change nothing, so it is neither dirty nor saved.
+function T.an_edit_of_only_spaces_is_no_change()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input("   ")
+    local typing = status_at(buf, 3, 4)
+    h.input("<CR>")
+    vim.wait(200)
+    local after, stored = status_at(buf, 3, 4), stored_comments()[2].body
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(typing == nil and after == nil, vim.inspect({ typing, after }))
+    assert(stored == "Because", stored)
+end
+
 function T.q_in_a_thread_goes_back_to_its_line()
     local _, main = review_to_step()
     h.input("3G")

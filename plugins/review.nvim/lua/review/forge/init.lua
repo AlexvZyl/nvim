@@ -60,6 +60,11 @@ local texts_at = {}
 -- Callbacks of a stopped forge are dropped.
 local generation = 0
 
+-- Whether the text changes the original, ignoring spaces around it, which forges drop.
+local function changes(text, original)
+    return vim.trim(text or "") ~= vim.trim(original or "")
+end
+
 -- Whether a reply, edit or delete of the thread is sending.
 local function sending_in(thread)
     for key, count in pairs(sending) do
@@ -72,7 +77,7 @@ end
 
 -- Whether the thread has a draft, an open edit that changed it, or something sending.
 local function dirty(thread)
-    local changing = replying ~= nil and replying.thread.id == thread.id and replying.comment ~= nil and replying.body ~= replying.original
+    local changing = replying ~= nil and replying.thread.id == thread.id and replying.comment ~= nil and changes(replying.body, replying.original)
     return changing or vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or sending_in(thread)
 end
 
@@ -86,7 +91,7 @@ local function status_of(thread, comment)
     local changed
     if comment then
         local editing = replying ~= nil and replying.thread.id == thread.id and replying.comment == comment
-        changed = (M.edit_drafts[thread.id] or {})[comment] ~= nil or (editing and replying.body ~= replying.original)
+        changed = (M.edit_drafts[thread.id] or {})[comment] ~= nil or (editing and changes(replying.body, replying.original))
     else
         changed = vim.trim(M.drafts[thread.id] or "") ~= ""
     end
@@ -602,11 +607,11 @@ end
 -- unchanged or emptied.
 local function keep_draft(thread, comment, text)
     if not comment then
-        M.drafts[thread.id] = text
+        M.drafts[thread.id] = changes(text, "") and text or nil
         return
     end
     local edit_drafts = M.edit_drafts[thread.id] or {}
-    edit_drafts[comment] = text ~= thread.comments[comment].body and vim.trim(text) ~= "" and text or nil
+    edit_drafts[comment] = changes(text, thread.comments[comment].body) and changes(text, "") and text or nil
     M.edit_drafts[thread.id] = edit_drafts
 end
 
@@ -699,7 +704,7 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         vim.cmd.stopinsert()
         close_and_return(cursor)
         -- An emptied comment is deleted.
-        if (body == "" and not comment) or body == original then
+        if (body == "" and not comment) or (comment and not changes(body, original)) then
             return
         end
         local posting = generation

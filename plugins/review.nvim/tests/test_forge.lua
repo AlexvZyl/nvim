@@ -174,9 +174,20 @@ function T.threads_are_off_and_not_loaded_by_default()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     package.loaded["review.forge"] = nil
     h.review("file.txt")
-    local loaded, command = package.loaded["review.forge"] ~= nil, vim.fn.exists(":ReviewThread")
+    -- Nor by the thread keys, the picker or the statusline.
+    vim.notify = function() end
+    for _, call in ipairs({ "next_thread", "prev_thread", "toggle_threads", "pick_threads" }) do
+        require("review")[call]()
+    end
+    local shown = require("review").threads_shown()
+    local loaded = vim.tbl_filter(function(name)
+        return name:match("^review%.forge") or name:match("^review%.ui%.threads")
+    end, vim.tbl_keys(package.loaded))
+    local command = vim.fn.exists(":ReviewThread")
+    local has_group, autocmds = pcall(vim.api.nvim_get_autocmds, { group = "review_forge" })
     require("review").stop()
-    assert(not loaded and command == 0, vim.inspect({ loaded, command }))
+    assert(#loaded == 0 and command == 0 and not shown, vim.inspect({ loaded, command, shown }))
+    assert(not has_group or #autocmds == 0, vim.inspect(autocmds))
 end
 
 function T.threads_show_under_their_line()

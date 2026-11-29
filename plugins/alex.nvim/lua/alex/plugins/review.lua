@@ -1,1 +1,1 @@
-require("review").setup({ forge = { enabled = true, reply_prompt = "\u{eb70}" } })
+require("review").setup({ forge = { enabled = false, reply_prompt = "\u{eb70}" } })

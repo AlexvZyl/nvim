@@ -17,5 +17,5 @@
 - [x] Add an AGENTS.md in the root, without a CLAUDE.md.
 - [x] Add a disclaimer to the plugins.
 - [x] Find a better way to load the plugins from the config.
-- [ ] Move the language configuration into a plugin.
+- [x] Move the language configuration into a plugin.
 - [ ] Revisit how other people install the plugins.

@@ -16,7 +16,10 @@ For a bug, write the failing test first, see it fail, then fix it.
 - Format with stylua (`.stylua.toml`).
 - Self-describing names.
 - Short, plain comments; one-line module headers.
-- Minimal READMEs.
+- Minimal plugin READMEs, in this order:
+  - `# name.nvim`, then one line on what it does.
+  - `## Setup`: the `setup` call with every option at its default, with short comments.
+  - `## Commands`: one table of the public API, `| Command | Function | Does |`, a row per command and function, `-` where there is none.
 - Benchmarks as % diff against main, negative is faster.
 
 ## Git

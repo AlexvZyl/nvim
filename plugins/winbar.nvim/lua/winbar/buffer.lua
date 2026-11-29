@@ -18,9 +18,10 @@ function M.icon()
     return require("nvim-web-devicons").get_icon_by_filetype(vim.bo.filetype)
 end
 
+local unmodifiable = { nofile = true, prompt = true, help = true }
+
 function M.modifiable()
-    return not vim.tbl_contains({ "nofile", "prompt", "help" }, vim.bo.buftype)
-        and not vim.bo.readonly
+    return not unmodifiable[vim.bo.buftype] and not vim.bo.readonly
 end
 
 return M

@@ -19,7 +19,8 @@ end
 
 -- Escaped, as the winbar is a statusline format where % starts an item.
 function M.get_winbar()
-    return (text():gsub("%%", "%%%%"))
+    local winbar = text()
+    return winbar:find("%", 1, true) and (winbar:gsub("%%", "%%%%")) or winbar
 end
 
 function M.set_winbar()

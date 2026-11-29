@@ -74,13 +74,35 @@ local function finish()
     config.options.forge.enabled = false
 end
 
+local function is_box(chunk)
+    return type(chunk[2]) == "string" and chunk[2]:match("^ReviewThread") ~= nil
+end
+
+-- A row's chunks before its box: the gutter and the indent.
+local function before_box(chunks)
+    local before = {}
+    for _, chunk in ipairs(chunks) do
+        if is_box(chunk) then
+            break
+        end
+        table.insert(before, chunk)
+    end
+    return before
+end
+
 -- A box row's text, without the gutter, indent and the rest of the row.
 local function box_row(chunks)
-    local parts = {}
-    for i = 3, #chunks - 1 do
-        table.insert(parts, chunks[i][1])
+    return table.concat(vim.tbl_map(function(chunk)
+        return chunk[1]
+    end, vim.tbl_filter(is_box, chunks)))
+end
+
+local function width_of(chunks)
+    local width = 0
+    for _, chunk in ipairs(chunks) do
+        width = width + vim.fn.strdisplaywidth(chunk[1])
     end
-    return table.concat(parts)
+    return width
 end
 
 -- What the box under each line says, by line: its labels and lines, without the borders.
@@ -127,7 +149,8 @@ function T.threads_show_under_their_line_indented_like_it()
     finish()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
-    assert(chunks[2][1] == "    " and chunks[3][1]:match("^╭"), vim.inspect(chunks))
+    local before = before_box(chunks)
+    assert(before[#before][1] == "    " and box_row(chunks):match("^╭"), vim.inspect(chunks))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -234,17 +257,17 @@ function T.the_row_around_the_box_keeps_the_line_background()
     local buf = review({ thread(3, "Changed"), thread(5, "Unchanged", { id = 5 }) })
     local changed, unchanged = h.marks(buf, "review_threads", 3, 3)[1][4], h.marks(buf, "review_threads", 5, 5)[1][4]
     local textoff, window_width = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff, vim.api.nvim_win_get_width(0)
-    local width = 0
-    for _, chunk in ipairs(changed.virt_lines[2]) do
-        width = width + vim.fn.strdisplaywidth(chunk[1])
-    end
     vim.o.number = false
     finish()
     local row, plain = changed.virt_lines[2], unchanged.virt_lines[2]
-    assert(changed.virt_lines_leftcol and row[1][1] == string.rep(" ", textoff), vim.inspect(row))
-    assert(row[1][2] == "ReviewAddNr" and row[#row][2] == "ReviewAdd" and row[3][2] == "ReviewThreadBorder", vim.inspect(row))
-    assert(plain[1][2] == "LineNr" and plain[#plain][2] == nil, vim.inspect(plain))
-    assert(width == window_width, width .. " " .. window_width)
+    -- Like a deleted line's gutter: the sign on its own, without the diff background.
+    local gutter = { row[1], row[2] }
+    assert(changed.virt_lines_leftcol and width_of(gutter) == textoff, vim.inspect(row))
+    assert(gutter[1][2] == "LineNr" and gutter[2][2] == "ReviewSignAdd", vim.inspect(gutter))
+    assert(vim.startswith(gutter[2][1], config.options.signs.committed), vim.inspect(gutter))
+    assert(row[3][2] == "ReviewAdd" and row[#row][2] == "ReviewAdd" and is_box(row[4]), vim.inspect(row))
+    assert(plain[1][1] == string.rep(" ", textoff) and plain[1][2] == nil and plain[#plain][2] == nil, vim.inspect(plain))
+    assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 
 function T.short_threads_are_as_wide_as_the_min_width()
@@ -294,7 +317,8 @@ function T.threads_follow_the_gutter_when_it_widens()
     vim.api.nvim_buf_set_lines(buf, 0, 0, false, h.lines(200))
     h.flush()
     h.flush()
-    local gutter = h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))[1][4].virt_lines[1][1][1]
+    local before = before_box(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))[1][4].virt_lines[1])
+    local gutter = string.rep(" ", width_of(before) - width_of({ before[#before] }))
     local textoff = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff
     vim.o.number = false
     finish()
@@ -306,7 +330,8 @@ function T.resolved_threads_are_dimmed()
     local buf = review({ thread(3, "Done", { resolved = true }) })
     local mark = h.marks(buf, "review_threads", 3, 3)[1]
     finish()
-    assert(mark and mark[4].virt_lines[1][3][2] == "ReviewThreadResolved", vim.inspect(mark))
+    local box = mark and vim.tbl_filter(is_box, mark[4].virt_lines[1])
+    assert(box and #box > 0 and box[1][2] == "ReviewThreadResolved", vim.inspect(mark))
 end
 
 function T.a_thread_opens_in_a_float_with_its_comments()

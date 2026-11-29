@@ -49,13 +49,17 @@ local function border(left, label, right, inner, groups)
     return { { left .. "─", groups.border }, { " " .. label .. " ", groups.label }, { string.rep("─", fill) .. right, groups.border } }
 end
 
--- The thread as virtual lines, each its chunks: the box at the indent, with the gutter, indent and the rest of the
--- window in the line's highlights. Layout has gutter, gutter_group, indent, line_group, window_width, min_width,
+-- The thread as virtual lines, each its chunks: the gutter's chunks, then the box at the indent, with the indent and
+-- the rest of the window in the line's highlight. Layout has gutter, indent, line_group, window_width, min_width,
 -- max_width, outdated and icon.
 function M.box(thread, layout)
     local groups = thread.resolved and { border = "ReviewThreadResolved", label = "ReviewThreadResolved", text = "ReviewThreadResolved" }
         or { border = "ReviewThreadBorder", label = "ReviewThreadBorderAuthor", text = "ReviewThread" }
-    local room = layout.window_width - layout.gutter - layout.indent - 4
+    local gutter_width = 0
+    for _, chunk in ipairs(layout.gutter) do
+        gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
+    end
+    local room = layout.window_width - gutter_width - layout.indent - 4
     local max_inner = math.max(math.min(layout.max_width, room), 1)
     local tags = table.concat(vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {}), " · ")
     local wrapped, widest = {}, math.min(layout.min_width, max_inner)
@@ -78,9 +82,8 @@ function M.box(thread, layout)
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
         table.insert(row, 1, { string.rep(" ", layout.indent), layout.line_group })
-        table.insert(row, 1, { string.rep(" ", layout.gutter), layout.gutter_group })
         table.insert(row, { string.rep(" ", right), layout.line_group })
-        return row
+        return vim.list_extend(vim.deepcopy(layout.gutter), row)
     end, rows)
 end
 

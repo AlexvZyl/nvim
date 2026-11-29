@@ -71,11 +71,14 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- Width of the number and sign columns, as the review measured them to draw deleted lines.
-local function gutter_width(bufnr)
+-- The number and sign columns as chunks, like deleted lines have them: blank, with the sign of a changed line.
+local function gutter_chunks(bufnr, line_group)
     local buffer = require("review.ui.buffer").get(bufnr)
+    if buffer and buffer.gutter_width and line_group then
+        return buffer:gutter(line_group == "ReviewLocalAdd", "Add")
+    end
     local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
-    return buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff
+    return { { string.rep(" ", buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) } }
 end
 
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
@@ -86,12 +89,12 @@ local function mark(bufnr)
         return
     end
     local repo_path = repo_path_of(bufnr)
-    local text, diffs, gutter = nil, {}, nil
+    local text, diffs = nil, {}
     local window_width = vim.api.nvim_win_get_width(vim.fn.win_findbuf(bufnr)[1] or 0)
     drawn_widths[bufnr] = window_width
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
-            text, gutter = text or buffer_text(bufnr), gutter or gutter_width(bufnr)
+            text = text or buffer_text(bufnr)
             local line, outdated = line_in(thread, text, diffs)
             if line then
                 line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
@@ -100,8 +103,7 @@ local function mark(bufnr)
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
                 local virt_lines = require("review.ui.thread").box(thread, {
-                    gutter = gutter,
-                    gutter_group = line_group and line_group .. "Nr" or "LineNr",
+                    gutter = gutter_chunks(bufnr, line_group),
                     indent = vim.fn.strdisplaywidth(line_text:match("^%s*")),
                     line_group = line_group,
                     window_width = window_width,

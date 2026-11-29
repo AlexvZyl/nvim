@@ -48,3 +48,7 @@ To load them with lazy:
     end,
 },
 ```
+
+---
+
+*Built with a lot of help from Claude, but not vibe coded: I design and review the code, and everything is tested and benchmarked. Written in-house to keep external plugins, and their security risk, to a minimum.*

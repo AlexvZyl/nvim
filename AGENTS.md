@@ -23,3 +23,5 @@ For a bug, write the failing test first, see it fail, then fix it.
 
 - Never push.
 - No Co-Authored-By trailers.
+- Commit subjects at most 50 characters.
+- Add a commit description to give context when it makes sense.

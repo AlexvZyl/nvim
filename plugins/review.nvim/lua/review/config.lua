@@ -11,6 +11,15 @@ local defaults = {
     signs = { committed = "│", uncommitted = "╎" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
+    -- Comments on the branch's pull request. Off by default while it is new.
+    forge = {
+        enabled = false,
+        -- From forge/integrations. Only "mock" for now, which keeps pull requests in a JSON file.
+        integration = "mock",
+        -- The mock's file, by default in the git dir.
+        mock_file = nil,
+        thread_icon = "",
+    },
     -- False to unmap.
     keymaps = {
         -- In the panel.
@@ -49,6 +58,9 @@ function M.set_highlights()
         ReviewPanelAdded = "Added",
         ReviewPanelRemoved = "Removed",
         ReviewPanelDeleted = { strikethrough = true },
+        ReviewThread = "DiagnosticInfo",
+        ReviewThreadResolved = "Comment",
+        ReviewThreadAuthor = "Title",
     }
     require("shared.plugin").link(groups)
     -- Background only, to put over syntax highlights.

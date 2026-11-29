@@ -12,6 +12,7 @@ require("review").setup({
     sign_priority = 6,
     view = "since_review", -- Or "all" for every change against the base.
     signs = { committed = "│", uncommitted = "╎" },
+    forge = { enabled = false, integration = "mock", thread_icon = "" }, -- Pull request threads, new.
     keymaps = {
         open = "<CR>",
         mark_reviewed = "d",
@@ -31,6 +32,9 @@ require("review").setup({
 | `:Review [ref]` | `require("review").start(ref)` | Starts or switches the review and opens the panel. |
 | `:ReviewStop` | `require("review").stop()` | Stops reviewing. |
 | `:ReviewReset` | `require("review").reset()` | Forgets which files were reviewed. |
+| `:ReviewThread` | `require("review").thread()` | Shows the thread on the cursor line. |
+| `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
+| - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").panel()` | Toggles the panel. |
 | - | `require("review").view([view])` | Sets or gives the view. |
 | - | `require("review").toggle_view()` | Toggles the view. |

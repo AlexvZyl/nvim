@@ -5,6 +5,7 @@
 - [x] Review against a commit SHA, not only a ref.
 - [ ] Re-review `Buffer`.
 - [ ] Add `---@field` lists to `Buffer` and `ChangedFile`.
+- [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 
 ## lang.nvim

@@ -1,0 +1,247 @@
+local h = require("tests.helpers")
+local anchor = require("review.forge.anchor")
+local config = require("review.config")
+local Diff = require("review.data.diff")
+local Mock = require("review.forge.integrations.mock")
+local Text = require("review.data.text")
+
+local T = {}
+
+-- Anchor
+
+local function new_lines(old, new)
+    local diff = Diff.new(Text.new(table.concat(old, "\n") .. "\n"), Text.new(table.concat(new, "\n") .. "\n"))
+    local lines = {}
+    for line = 1, #old do
+        lines[line] = anchor.new_line(diff, line) or false
+    end
+    return lines
+end
+
+function T.lines_shift_past_lines_added_above()
+    local lines = new_lines(h.lines(4), h.edit(h.lines(4), { [2] = { "line 2", "new", "new" } }))
+    assert(vim.deep_equal(lines, { 1, 2, 5, 6 }), vim.inspect(lines))
+end
+
+function T.lines_shift_past_lines_deleted_above()
+    local lines = new_lines(h.lines(4), h.edit(h.lines(4), { [2] = false }))
+    assert(vim.deep_equal(lines, { 1, false, 2, 3 }), vim.inspect(lines))
+end
+
+function T.changed_lines_have_no_new_line()
+    local lines = new_lines(h.lines(4), h.edit(h.lines(4), { [2] = "changed", [3] = { "changed", "more" } }))
+    assert(vim.deep_equal(lines, { 1, false, false, 5 }), vim.inspect(lines))
+end
+
+-- Threads
+
+local forge = function()
+    return require("review.forge")
+end
+
+local function head()
+    return vim.trim(h.git("rev-parse", "HEAD"))
+end
+
+local function thread(line, body, fields)
+    local comments = { { author = "reviewer", body = body } }
+    return vim.tbl_extend("force", { id = line, path = "file.txt", line = line, commit = head(), resolved = false, comments = comments }, fields or {})
+end
+
+local function store(requests)
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    Mock.write(git_dir .. "/review/mock-forge.json", { requests = requests })
+end
+
+local function wait_for_threads()
+    vim.wait(1000, function()
+        return #forge().threads > 0 or forge().missing_reason ~= nil
+    end)
+end
+
+-- Reviews file.txt with threads on and the branch's pull request having the threads. Returns its buffer.
+local function review(threads)
+    store({ { id = 1, branch = "branch", threads = threads } })
+    config.options.forge.enabled = true
+    local main = h.review("file.txt")
+    wait_for_threads()
+    return vim.api.nvim_win_get_buf(main)
+end
+
+local function finish()
+    require("review").stop()
+    config.options.forge.enabled = false
+end
+
+-- The summaries of the threads marked, by line.
+local function marked(buf)
+    local by_line = {}
+    for _, mark in ipairs(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))) do
+        by_line[mark[2] + 1] = vim.trim(table.concat(vim.tbl_map(function(chunk)
+            return chunk[1]
+        end, mark[4].virt_text)))
+    end
+    return by_line
+end
+
+function T.threads_are_off_and_not_loaded_by_default()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    package.loaded["review.forge"] = nil
+    h.review("file.txt")
+    local loaded, command = package.loaded["review.forge"] ~= nil, vim.fn.exists(":ReviewThread")
+    require("review").stop()
+    assert(not loaded and command == 0, vim.inspect({ loaded, command }))
+end
+
+function T.threads_show_at_the_end_of_their_line()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?\nSecond line") })
+    local shown = marked(buf)
+    finish()
+    assert(vim.deep_equal(shown, { [3] = config.options.forge.thread_icon .. " 1 reviewer: Why?" }), vim.inspect(shown))
+end
+
+function T.threads_follow_their_line_past_local_changes()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }), h.edit(h.edit(h.lines(5), { [3] = "mod 3" }), { [1] = { "new", "line 1" } }))
+    local buf = review({ thread(3, "Moved") })
+    local shown = vim.tbl_keys(marked(buf))
+    finish()
+    assert(vim.deep_equal(shown, { 4 }), vim.inspect(shown))
+end
+
+function T.threads_move_with_edits()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Moved") })
+    h.keys("ggOnew")
+    local shown = vim.tbl_keys(marked(buf))
+    finish()
+    assert(vim.deep_equal(shown, { 4 }), vim.inspect(shown))
+end
+
+function T.outdated_threads_are_not_shown_but_listed()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local base = vim.trim(h.git("rev-parse", "dev"))
+    local buf = review({ thread(3, "Old", { id = 1, commit = base }), thread(5, "Current", { id = 2, resolved = true }) })
+    local shown = vim.tbl_keys(marked(buf))
+    require("review").threads()
+    local listed = vim.tbl_map(function(item)
+        return { item.lnum, item.text }
+    end, vim.fn.getqflist())
+    vim.cmd.cclose()
+    finish()
+    assert(vim.deep_equal(shown, { 5 }), vim.inspect(shown))
+    assert(vim.deep_equal(listed, { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }), vim.inspect(listed))
+end
+
+function T.toggling_hides_the_threads_and_shows_them_again()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    require("review").toggle_threads()
+    local hidden = vim.tbl_keys(marked(buf))
+    require("review").toggle_threads()
+    local shown = vim.tbl_keys(marked(buf))
+    finish()
+    assert(vim.deep_equal(hidden, {}) and vim.deep_equal(shown, { 3 }), vim.inspect({ hidden, shown }))
+end
+
+function T.resolved_threads_are_dimmed()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Done", { resolved = true }) })
+    local mark = h.marks(buf, "review_threads", 3, 3)[1]
+    finish()
+    assert(mark and mark[4].virt_text[1][2] == "ReviewThreadResolved", vim.inspect(mark))
+end
+
+function T.a_thread_opens_in_a_float_with_its_comments()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local replied = thread(3, "Why?")
+    table.insert(replied.comments, { author = "you", body = "Because\nreasons" })
+    review({ replied })
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    require("review").thread()
+    local float = vim.api.nvim_win_get_config(0)
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.press("q")
+    local closed = vim.api.nvim_win_get_config(0).relative == ""
+    finish()
+    assert(float.relative ~= "", "not a float")
+    assert(vim.deep_equal(lines, { "reviewer", "Why?", "", "you", "Because", "reasons" }), vim.inspect(lines))
+    assert(closed, "q did not close it")
+end
+
+function T.lines_without_a_thread_say_so()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local warned, notify = nil, vim.notify
+    vim.notify = function(message)
+        warned = message
+    end
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    require("review").thread()
+    vim.notify = notify
+    finish()
+    assert(warned == "No thread on this line", warned)
+end
+
+function T.a_branch_without_a_pull_request_says_so()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    store({})
+    config.options.forge.enabled = true
+    h.review("file.txt")
+    wait_for_threads()
+    local warned, notify = nil, vim.notify
+    vim.notify = function(message)
+        warned = message
+    end
+    require("review").threads()
+    vim.notify = notify
+    finish()
+    assert(warned == "No pull request for branch", warned)
+end
+
+function T.threads_load_again_on_refresh()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "First") })
+    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    require("review").refresh()
+    vim.wait(1000, function()
+        return #forge().threads == 2
+    end)
+    local shown = vim.tbl_keys(marked(buf))
+    table.sort(shown)
+    finish()
+    assert(vim.deep_equal(shown, { 3, 5 }), vim.inspect(shown))
+end
+
+function T.files_opened_later_show_their_threads()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["other.txt"] = h.lines(3) })
+    review({ thread(2, "Other", { path = "other.txt" }) })
+    vim.cmd.edit("other.txt")
+    local shown = vim.tbl_keys(marked(vim.api.nvim_get_current_buf()))
+    finish()
+    assert(vim.deep_equal(shown, { 2 }), vim.inspect(shown))
+end
+
+function T.an_error_stops_threads_but_not_the_review()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local threads, notify, errored = Mock.threads, vim.notify, nil
+    Mock.threads = function()
+        error("broken")
+    end
+    vim.notify = function(message, level)
+        errored = level == vim.log.levels.ERROR and message or errored
+    end
+    local ok, err = pcall(review, {})
+    vim.wait(1000, function()
+        return errored ~= nil
+    end)
+    Mock.threads, vim.notify = threads, notify
+    local reviewing, threads_on = require("review").active(), forge().active()
+    finish()
+    assert(ok, err)
+    assert(errored and errored:find("broken", 1, true), errored)
+    assert(reviewing and not threads_on, vim.inspect({ reviewing, threads_on }))
+end
+
+return T

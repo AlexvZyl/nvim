@@ -58,6 +58,28 @@ M.files = when_active(function(opts)
     require("telescope").load_extension("review").pick(opts)
 end)
 
+-- Threads need the flag, and are only loaded with it.
+local function when_threads(fn)
+    return when_active(function()
+        if not config.options.forge.enabled then
+            return vim.notify("Threads are off, set forge.enabled to show them", vim.log.levels.WARN)
+        end
+        fn(require("review.forge"))
+    end)
+end
+
+M.thread = when_threads(function(forge)
+    forge.show()
+end)
+
+M.threads = when_threads(function(forge)
+    forge.list()
+end)
+
+M.toggle_threads = when_threads(function(forge)
+    forge.toggle()
+end)
+
 M.reset = when_active(function()
     if session.reload() then
         session.reset_progress()
@@ -95,6 +117,9 @@ function M.refresh()
     end
     require("review.ui.deleted").refresh(moved)
     require("review.ui.panel").refresh()
+    if config.options.forge.enabled then
+        require("review.forge").load()
+    end
 end
 
 local function autocmd(event, callback)
@@ -142,6 +167,9 @@ local function teardown()
     require("review.ui.render").detach_all()
     require("review.ui.deleted").wipe()
     require("review.ui.diagnostics").stop()
+    if package.loaded["review.forge"] then
+        require("review.forge").stop()
+    end
 end
 
 -- Starts or switches the review, and opens the panel.
@@ -163,6 +191,9 @@ function M.start(base_ref)
         -- Before attaching, as the since_review view diffs against reviewed versions.
         session.load_progress()
         require("review.ui.render").attach_all()
+        if config.options.forge.enabled then
+            require("review.forge").start()
+        end
         if not switching then
             vim.api.nvim_exec_autocmds("User", { pattern = "ReviewStart" })
         end
@@ -195,6 +226,10 @@ function M.setup(opts)
     })
     vim.api.nvim_create_user_command("ReviewStop", M.stop, {})
     vim.api.nvim_create_user_command("ReviewReset", M.reset, {})
+    if config.options.forge.enabled then
+        vim.api.nvim_create_user_command("ReviewThread", M.thread, {})
+        vim.api.nvim_create_user_command("ReviewThreads", M.threads, {})
+    end
 end
 
 return M

@@ -37,12 +37,14 @@ My config:
 git clone https://github.com/AlexvZyl/nvim ~/.config/nvim
 ```
 
-Only the plugins, with lazy. Keep the ones you want, shared.nvim is added for you:
+Only the plugins, with lazy. Keep the ones you want (shared.nvim is added for you):
 
 ```lua
 {
     "AlexvZyl/nvim",
-    priority = 1000, -- Only for default, so the theme is set before other plugins.
+    priority = 1000, -- Only strictly required for default.nvim because it is a theme.
+    cmd = "Review", -- If you only install review.nvim, you can lazyload it like this.
+    lazy = false, -- Otherwise, you probably need this.
     dependencies = { "nvim-tree/nvim-web-devicons", "nvim-telescope/telescope.nvim" },
     config = function()
         require("alexvzyl").load({ "default", "review", "statusline", "winbar" })
@@ -53,8 +55,6 @@ Only the plugins, with lazy. Keep the ones you want, shared.nvim is added for yo
     end,
 },
 ```
-
-With only review, it can load lazily with `cmd = "Review"`.
 
 ---
 

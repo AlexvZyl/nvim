@@ -39,13 +39,8 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines from the window's first column, each its chunks: the gutter's chunks, then a rail with
--- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
--- highlight, drawn by the forge options. Layout has gutter, line_group, window_width, outdated, draft, edit_drafts by
--- comment index, replying, and editing, the index and body of the comment being edited, both making the thread as
--- wide as it gets. statuses has a status chunk by comment index and for the reply, shown at its top right, and
--- synced says at the thread's top right whether all of it is. Also returns the prompt's row, column and text width,
--- and each comment's, for its text.
+-- The thread as virtual lines: the gutter, a rail of its comments under their authors, then the reply prompt.
+-- Also returns where the prompt's and each comment's texts are.
 function M.rail(thread, layout)
     local options = require("review.config").options.forge
     local groups = thread.resolved

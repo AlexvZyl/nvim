@@ -181,10 +181,8 @@ function Reply:map(on_close)
     end)
 end
 
--- Opens a float over the prompt of the thread under the line of the window, to write a reply in, or with a
--- comment's index, over the comment's text to edit it. Enter posts it. q, Esc or leaving keeps the draft. On q, Esc
--- or Enter, then calls back with where the cursor was in the text on q or Esc. With a start, starts there by its
--- key, like A, else at the end.
+-- Opens a float to reply over the thread's prompt, or to edit the comment of the index over its text. With a start,
+-- the cursor starts there by its key, like A.
 function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
     if state.open_reply then
         state.open_reply:close()

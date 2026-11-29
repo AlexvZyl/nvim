@@ -351,7 +351,13 @@ for line = thread_line, 3000 do
 end
 vim.cmd("normal! " .. thread_line .. "Gzz")
 bench("threads step in", 20, function()
-    View.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], false)
+    View.open(
+        thread_win,
+        thread_buf,
+        thread_line,
+        marks.threads_on(thread_buf, thread_line)[1],
+        false
+    )
     vim.cmd("redraw")
     require("review.forge.state").open_view:close()
 end)

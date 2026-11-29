@@ -169,9 +169,7 @@ end
 
 -- Editing
 
--- The editable text nearest its cursor, of our comments and the prompt: the comment's index, nil for the prompt,
--- how far it is, and where in a comment the cursor goes by the key: where it is when on it, else at the start of
--- text below it or the end of text above it.
+-- The editable text nearest its cursor, our comment or the prompt, and where the cursor goes in it by the key.
 function View:nearest_editable(key)
     local rail = self:rail()
     local view_row, view_col = unpack(vim.api.nvim_win_get_cursor(self.winid))

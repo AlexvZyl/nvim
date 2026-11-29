@@ -8,10 +8,8 @@ function M.text_rows(winid)
     return first, first + info.height - 1
 end
 
--- The screen row, from 0, of a row of the line's virtual lines, past its wrapped rows. Past the window's text rows
--- when the row is scrolled off them, nil when the line is further off above. Floats are placed on the editor by it,
--- as Neovim misplaces floats opened on windows not at the left, by bufpos or not. From the window's view rather than
--- screenpos, which waits for a redraw after scrolling.
+-- The screen row, from 0, of a row of the line's virtual lines, nil when the line is off above. Floats are placed
+-- by it, as Neovim misplaces floats on windows not at the left, and screenpos waits for a redraw.
 function M.row(winid, line, mark_row)
     local view = vim.api.nvim_win_call(winid, vim.fn.winsaveview)
     local function fill_above(lnum)

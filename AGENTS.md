@@ -31,7 +31,8 @@ Commit each step on its own. Add to `docs/TODO.md` what you find and leave for l
 - Prefer fewer lines, simplicity and performance, and classes (metatables, `Name.__index = Name`) where they fit.
 - Format with stylua (`.stylua.toml`).
 - Self-describing names.
-- Short, plain comments; one-line module headers.
+- Short, plain comments, at most two lines, saying what and why; never list fields or arguments. One-line module
+  headers.
 - Minimal plugin READMEs, in this order:
   - `# name.nvim`, then one line on what it does.
   - `## Setup`: the `setup` call with every option at its default, with short comments.

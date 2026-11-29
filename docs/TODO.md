@@ -17,6 +17,8 @@
   - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
   - [ ] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
+- [ ] Look into reorganizing the layout: maybe everything into `ui` and `data`, instead of splitting on feature
+  like `forge`.
 
 ## lang.nvim
 

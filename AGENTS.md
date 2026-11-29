@@ -24,7 +24,7 @@ change:
 3. Add benchmarks for what has none.
 4. Optimise against them, reporting each as % diff against main.
 
-Commit each step on its own.
+Commit each step on its own. Add to `docs/TODO.md` what you find and leave for later.
 
 ## Style
 

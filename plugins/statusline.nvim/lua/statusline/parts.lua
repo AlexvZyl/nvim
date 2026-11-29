@@ -70,20 +70,20 @@ function M.diagnostics()
     if not loaded("vim.diagnostic") or not vim.diagnostic.is_enabled({ bufnr = buf }) then
         return ""
     end
-    local signs = vim.tbl_get(vim.diagnostic.config() or {}, "signs", "text") or {}
     counts[buf] = counts[buf] or vim.diagnostic.count(buf)
+    if not next(counts[buf]) then
+        return ""
+    end
+    local signs = vim.tbl_get(vim.diagnostic.config() or {}, "signs", "text") or {}
     local parts = {}
     for _, level in ipairs(diagnostic_levels) do
-        local count = counts[buf][level.severity] or 0
-        if count > 0 then
+        local count = counts[buf][level.severity]
+        if count then
             table.insert(
                 parts,
                 highlight(level.group, (signs[level.severity] or level.letter) .. " " .. count)
             )
         end
-    end
-    if #parts == 0 then
-        return ""
     end
     return "  " .. table.concat(parts, " ")
 end

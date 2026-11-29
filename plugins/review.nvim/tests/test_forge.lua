@@ -501,6 +501,23 @@ function T.threads_fit_a_narrow_window()
     end
 end
 
+-- A header wider than the room is cut, as the rows are as wide as the window.
+function T.long_headers_fit_a_narrow_window()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local base = vim.trim(h.git("rev-parse", "dev"))
+    local author = { author = ("a"):rep(60), body = "Long name" }
+    local buf =
+        review({ thread(3, "Old", { commit = base, resolved = true, comments = { author } }) })
+    vim.cmd("vertical resize 30")
+    vim.api.nvim_exec_autocmds("WinResized", { group = "review_forge" })
+    local widths = rail_widths(buf, 3)
+    local room = vim.api.nvim_win_get_width(0)
+    finish()
+    for _, width in ipairs(widths) do
+        assert(width == room, vim.inspect({ widths, room }))
+    end
+end
+
 function T.author_names_are_bold_in_open_and_resolved_threads()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Open"), thread(5, "Done", { id = 5, resolved = true }) })

@@ -3,6 +3,15 @@ local M = {}
 
 -- Rail
 
+-- The most of the text's characters that fit the width, at least one. By cells, as wide characters take two.
+local function fit(text, width)
+    local head = vim.fn.strcharpart(text, 0, width)
+    while vim.fn.strdisplaywidth(head) > width and vim.fn.strchars(head) > 1 do
+        head = vim.fn.strcharpart(head, 0, vim.fn.strchars(head) - 1)
+    end
+    return head
+end
+
 -- The text split into lines of at most the width, at words. Lines that fit stay as they are, keeping code aligned.
 local function wrap(text, width)
     local lines = {}
@@ -17,11 +26,7 @@ local function wrap(text, width)
                         table.insert(lines, line)
                         line = ""
                     end
-                    -- By cells, as wide characters take two.
-                    local head = vim.fn.strcharpart(word, 0, width)
-                    while vim.fn.strdisplaywidth(head) > width and vim.fn.strchars(head) > 1 do
-                        head = vim.fn.strcharpart(head, 0, vim.fn.strchars(head) - 1)
-                    end
+                    local head = fit(word, width)
                     table.insert(lines, head)
                     word = vim.fn.strcharpart(word, vim.fn.strchars(head))
                 end
@@ -124,7 +129,6 @@ function M.rail(thread, layout)
         local body = editing.index == i and editing.body or draft or comment.body
         comments[i] = {
             header = header,
-            header_width = header_width,
             lines = wrap(body, max_inner),
             group = groups.text,
         }
@@ -156,12 +160,17 @@ function M.rail(thread, layout)
     local blank = { " ", groups.text }
     -- Padded with the text's background, the comment's status at the right, and the first's the thread's after it.
     local function add_header(comment, i)
-        local row =
-            vim.list_extend({ unpack(editing_rows(i) and written_rail or rail) }, comment.header)
-        table.insert(row, {
-            string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)),
-            groups.text,
-        })
+        local row = { unpack(editing_rows(i) and written_rail or rail) }
+        -- Cut to leave a space before the statuses, as no row is wider than the thread.
+        local room, used = inner - 1 - status_cells(i), 0
+        for _, part in ipairs(comment.header) do
+            if used < room then
+                local text = fit(part[1], room - used)
+                table.insert(row, { text, part[2] })
+                used = used + vim.fn.strdisplaywidth(text)
+            end
+        end
+        table.insert(row, { string.rep(" ", inner - used - status_cells(i)), groups.text })
         vim.list_extend(
             row,
             i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank }

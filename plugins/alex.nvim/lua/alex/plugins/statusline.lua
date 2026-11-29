@@ -30,5 +30,11 @@ require("statusline").setup({
             end,
             icon = " ",
         },
+        {
+            enabled = function()
+                return package.loaded.review ~= nil and require("review").threads_shown()
+            end,
+            icon = "󰅺 ",
+        },
     },
 })

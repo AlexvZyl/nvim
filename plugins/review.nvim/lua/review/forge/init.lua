@@ -752,9 +752,14 @@ local function send(bufnr, thread, comment, body)
         end
         if comment then
             (M.edit_drafts[thread.id] or {})[comment] = nil
-            -- Its comments after it moved up.
+            -- Its comments after it moved up, their drafts with them.
             if body == "" then
                 drop_text_buffers(thread)
+                local moved = {}
+                for index, draft in pairs(M.edit_drafts[thread.id] or {}) do
+                    moved[index > comment and index - 1 or index] = draft
+                end
+                M.edit_drafts[thread.id] = moved
             end
         else
             M.drafts[thread.id] = nil

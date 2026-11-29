@@ -1547,6 +1547,28 @@ function T.saving_an_emptied_comment_deletes_it()
     assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
 end
 
+-- The drafts of comments after it move up with them.
+function T.deleting_a_comment_keeps_the_drafts_of_those_after_it()
+    local buf, main = step_to_own_comment(nil, { { author = "test", body = "Later" } })
+    h.input("3j")
+    h.input("A")
+    h.input(" more<Esc>")
+    h.input("3k")
+    h.input("dd")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return #stored_comments() == 2
+    end)
+    vim.wait(1000, function()
+        return not vim.tbl_contains(marked(buf)[3] or {}, "Because")
+    end)
+    local shown, drafts = marked(buf)[3], vim.deepcopy(forge().edit_drafts[3])
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(shown[#shown] == "Later more", vim.inspect(shown))
+    assert(vim.deep_equal(drafts, { [2] = "Later more" }), vim.inspect(drafts))
+end
+
 -- Quietly, as warnings for it get in the way.
 function T.changing_someone_elses_comment_does_nothing()
     local buf, main = step_to_own_comment()

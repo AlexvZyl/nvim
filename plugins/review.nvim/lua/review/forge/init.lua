@@ -22,6 +22,8 @@ M.open_counts = {}
 M.shown = true
 -- Threads by mark id, by buffer.
 local threads_by_mark = {}
+-- The window width each buffer's boxes fit, by buffer.
+local drawn_widths = {}
 -- Each file at a commit, by "commit:path", false when git has none. Threads of a file share commits.
 local texts_at = {}
 -- Callbacks of a stopped forge are dropped.
@@ -76,24 +78,6 @@ local function gutter_width(bufnr)
     return buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff
 end
 
--- A virtual line under the thread's line, like a deleted line: from the window's edge, the text indented like the
--- line, padded to the editor's edge.
-local function summary(thread, line_text, outdated, gutter)
-    local group = thread.resolved and "ReviewThreadResolved" or "ReviewThread"
-    local first = thread.comments[1]
-    local indent = string.rep(" ", vim.fn.strdisplaywidth(line_text:match("^%s*")))
-    local text = ("%s%s %d %s%s: %s"):format(
-        indent,
-        config.options.forge.thread_icon,
-        #thread.comments,
-        outdated and "outdated · " or "",
-        first.author,
-        first_line(first.body)
-    )
-    local padding = string.rep(" ", math.max(vim.o.columns - gutter - vim.fn.strdisplaywidth(text), 0))
-    return { { string.rep(" ", gutter), group }, { text, group }, { padding, group } }
-end
-
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
 local function mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
@@ -103,6 +87,8 @@ local function mark(bufnr)
     end
     local repo_path = repo_path_of(bufnr)
     local text, diffs, gutter = nil, {}, nil
+    local window_width = vim.api.nvim_win_get_width(vim.fn.win_findbuf(bufnr)[1] or 0)
+    drawn_widths[bufnr] = window_width
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
             text, gutter = text or buffer_text(bufnr), gutter or gutter_width(bufnr)
@@ -110,7 +96,20 @@ local function mark(bufnr)
             if line then
                 line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
                 local line_text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1]
-                local virt_lines = { summary(thread, line_text, outdated, gutter) }
+                -- The rest of the row keeps the line's background, added or not.
+                local line_group = require("review.ui.render").changed_lines(bufnr)[line]
+                local options = config.options.forge
+                local virt_lines = require("review.ui.thread").box(thread, {
+                    gutter = gutter,
+                    gutter_group = line_group and line_group .. "Nr" or "LineNr",
+                    indent = vim.fn.strdisplaywidth(line_text:match("^%s*")),
+                    line_group = line_group,
+                    window_width = window_width,
+                    min_width = options.min_width,
+                    max_width = options.max_width,
+                    outdated = outdated,
+                    icon = options.thread_icon,
+                })
                 local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
                 threads_by_mark[bufnr][id] = thread
             end
@@ -177,6 +176,18 @@ M.start = guarded(function()
             mark(args.buf)
         end),
     })
+    -- Boxes fit their window, like when the panel opens next to it.
+    vim.api.nvim_create_autocmd("WinResized", {
+        group = augroup,
+        callback = guarded(function()
+            for _, winid in ipairs(vim.api.nvim_list_wins()) do
+                local bufnr = vim.api.nvim_win_get_buf(winid)
+                if drawn_widths[bufnr] and drawn_widths[bufnr] ~= vim.api.nvim_win_get_width(winid) then
+                    mark(bufnr)
+                end
+            end
+        end),
+    })
     M.load()
 end)
 
@@ -189,6 +200,7 @@ function M.stop()
         end
     end
     integration, M.threads, M.missing_reason, M.open_counts, threads_by_mark, texts_at = nil, {}, nil, {}, {}, {}
+    drawn_widths = {}
 end
 
 -- Draws the buffer's threads again, like after its gutter changed width.

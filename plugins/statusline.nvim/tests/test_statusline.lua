@@ -54,12 +54,7 @@ function T.submodes_show_as_their_mode()
     end)
 end
 
-function T.toggles_are_highlighted_by_whether_they_are_enabled()
-    local toggles = parts.toggles()
-    assert(toggles == "%#StatuslineOn#on%*%#StatuslineOff#off%*", toggles)
-end
-
-function T.separators_show_between_toggles()
+function T.toggles_are_highlighted_by_whether_enabled_with_separators()
     local options = require("statusline.config").options
     local toggles = options.toggles
     options.toggles = { toggles[1], { separator = "|" }, toggles[2] }

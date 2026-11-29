@@ -111,9 +111,16 @@ local function width_of(chunks)
     return width
 end
 
--- A rail row's text without the rail and the editable mark.
+-- A rail row's text without the rail and the status icon.
 local function row_text(chunks)
-    return vim.trim(vim.fn.strcharpart(rail_row(chunks), 2))
+    local options = config.options.forge
+    local text = vim.trim(vim.fn.strcharpart(rail_row(chunks), 2))
+    for _, icon in ipairs({ options.synced_icon, options.dirty_icon }) do
+        if vim.endswith(text, icon) then
+            text = vim.trim(text:sub(1, -#icon - 1))
+        end
+    end
+    return text
 end
 
 -- What the rail under each line says, by line: its headers and lines, without the rail and the reply prompt.
@@ -602,6 +609,53 @@ function T.a_reply_posts_to_the_thread_and_shows_under_it()
     assert(not in_float, "the reply stayed open")
 end
 
+-- The chunk at the top right of the thread under the line, before the space after the text.
+local function status_chunk(buf, line)
+    local row = h.marks(buf, "review_threads", line, line)[1][4].virt_lines[1]
+    local last = 0
+    for i, chunk in ipairs(row) do
+        if is_rail(chunk) then
+            last = i
+        end
+    end
+    return row[last - 1], row[last]
+end
+
+function T.threads_say_at_the_top_right_whether_they_are_synced_or_have_drafts()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local options = config.options.forge
+    local synced, synced_space = status_chunk(buf, 3)
+    local widths = rail_widths(buf, 3)
+    reply(3, "Half")
+    h.press("q")
+    local dirty = status_chunk(buf, 3)
+    finish()
+    assert(vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }) and synced_space[1] == " ", vim.inspect({ synced, synced_space }))
+    assert(vim.deep_equal(dirty, { options.dirty_icon, "ReviewThreadDirty" }), vim.inspect(dirty))
+    for _, width in ipairs(widths) do
+        assert(width == widths[1], vim.inspect(widths))
+    end
+    local synced_hl, added_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadSynced", link = false }), vim.api.nvim_get_hl(0, { name = "Added", link = false })
+    local dirty_hl, header_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadDirty", link = false }), vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
+    assert(synced_hl.fg == added_hl.fg and dirty_hl.fg == header_hl.fg and synced_hl.bg == header_hl.bg, vim.inspect({ synced_hl, dirty_hl }))
+end
+
+-- Until the forge has it.
+function T.a_thread_is_dirty_while_its_reply_is_sent()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    reply(3, "Sent")
+    h.press("<CR>")
+    local sending = status_chunk(buf, 3)
+    vim.wait(1000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    local sent = status_chunk(buf, 3)
+    finish()
+    assert(sending[1] == config.options.forge.dirty_icon and sent[1] == config.options.forge.synced_icon, vim.inspect({ sending, sent }))
+end
+
 function T.a_closed_reply_keeps_its_draft_on_the_prompt()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
@@ -990,6 +1044,33 @@ function T.the_editable_text_i_goes_to_is_marked_green_with_its_header()
     local editable_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadEditable", link = false })
     local added_hl = vim.api.nvim_get_hl(0, { name = "Added", link = false })
     assert(editable_hl.fg == added_hl.fg and editable_hl.bg == nil, vim.inspect(editable_hl))
+end
+
+-- In the thread's rows while writing, on the comment with its header, or the prompt.
+function T.the_editable_mark_stays_while_writing()
+    local buf, main = step_to_own_comment()
+    local function marked_rows()
+        local rows = {}
+        for row, chunk in ipairs(marks_after_rail(buf, 3)) do
+            if chunk[1] == config.options.forge.editable_mark then
+                table.insert(rows, row)
+            end
+        end
+        return rows
+    end
+    h.input("A")
+    local editing = marked_rows()
+    h.input("<Esc>")
+    h.input("2j")
+    h.input("A")
+    local replying = marked_rows()
+    h.input("<Esc>")
+    local left = marked_rows()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(editing, { 4, 5 }), vim.inspect(editing))
+    assert(vim.deep_equal(replying, { 7 }), vim.inspect(replying))
+    assert(vim.deep_equal(left, {}), vim.inspect(left))
 end
 
 -- Rows: the reviewer's, ours on 5, another of the reviewer's on 8, the prompt on 10.

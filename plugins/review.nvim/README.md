@@ -22,6 +22,8 @@ require("review").setup({
         rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         editable_mark = "▎", -- Against the rail on what i goes to in a thread, one cell.
         thread_icon = "󰅺",
+        synced_icon = "󰄴", -- At a thread's top right when nothing is unsent.
+        dirty_icon = "󰝦", -- Instead, with a draft or something sending.
         outdated_icon = "",
         reply_prompt = ">", -- Before a reply, one cell.
     },

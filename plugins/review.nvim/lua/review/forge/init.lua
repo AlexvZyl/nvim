@@ -24,6 +24,13 @@ M.shown = true
 M.drafts = {}
 -- Drafts of edits by comment index, by thread id, kept when the edit closes unsaved.
 M.edit_drafts = {}
+-- Replies, edits and deletes sent and not done, by thread id.
+local sending = {}
+
+-- Whether the thread has a draft or something sending.
+local function dirty(thread)
+    return vim.trim(M.drafts[thread.id] or "") ~= "" or next(M.edit_drafts[thread.id] or {}) ~= nil or (sending[thread.id] or 0) > 0
+end
 -- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
 -- first row and rows in the mark, and its reply prompt's and comments' texts: their rows in the mark, column and
 -- width.
@@ -177,6 +184,10 @@ local function mark(bufnr)
                 reply_prompt = options.reply_prompt,
                 draft = M.drafts[thread.id],
                 edit_drafts = M.edit_drafts[thread.id],
+                editable_mark = options.editable_mark,
+                dirty = dirty(thread),
+                synced_icon = options.synced_icon,
+                dirty_icon = options.dirty_icon,
                 replying = ours and not replying.comment,
                 editing = ours and replying.comment and { index = replying.comment, body = replying.body } or nil,
             })
@@ -328,7 +339,7 @@ function M.stop()
         end
     end
     integration, M.threads, M.missing_reason, M.open_counts, rails_by_mark, texts_at = nil, {}, nil, {}, {}, {}
-    M.drafts, M.edit_drafts = {}, {}
+    M.drafts, M.edit_drafts, sending = {}, {}, {}
     drawn_widths = {}
 end
 
@@ -523,11 +534,15 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
             return
         end
         local posting = generation
+        sending[thread.id] = (sending[thread.id] or 0) + 1
+        M.redraw(bufnr)
         local function posted(_, reason)
             if posting ~= generation then
                 return
             end
+            sending[thread.id] = sending[thread.id] - 1
             if reason then
+                M.redraw(bufnr)
                 return warn(reason)
             end
             if comment then

@@ -25,6 +25,9 @@ local defaults = {
         rail = "🮇",
         editable_mark = "▎",
         thread_icon = "󰅺",
+        -- At a thread's top right: nothing unsent, or a draft or something sending.
+        synced_icon = "󰄴",
+        dirty_icon = "󰝦",
         outdated_icon = "",
         -- Before a reply, one cell.
         reply_prompt = ">",
@@ -86,6 +89,8 @@ function M.set_highlights()
     vim.api.nvim_set_hl(0, "ReviewThreadResolvedRail", { fg = comment.fg })
     -- Only the colour, over the thread's background.
     vim.api.nvim_set_hl(0, "ReviewThreadEditable", { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg })
+    vim.api.nvim_set_hl(0, "ReviewThreadSynced", { fg = vim.api.nvim_get_hl(0, { name = "Added", link = false }).fg, bg = thread_bg })
+    vim.api.nvim_set_hl(0, "ReviewThreadDirty", { fg = author.fg, bg = thread_bg })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

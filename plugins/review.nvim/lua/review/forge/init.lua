@@ -30,6 +30,13 @@ local prompts_by_mark = {}
 local replying
 -- Moves the reply with its line, defined with the reply.
 local place_reply
+-- The thread the cursor stepped into: its float and buffer, the thread, its line and buffer, and the window it is
+-- over.
+local viewing
+-- Fills and places the view again, defined with it.
+local refresh_view
+-- Where the cursor was by window, to step into the threads it moves past a line at a time.
+local cursors = {}
 -- The window width each buffer's boxes fit, by buffer.
 local drawn_widths = {}
 -- Each file at a commit, by "commit:path", false when git has none. Threads of a file share commits.
@@ -134,6 +141,9 @@ local function mark(bufnr)
             end
         end
     end
+    if viewing and viewing.bufnr == bufnr then
+        refresh_view()
+    end
 end
 
 local function mark_all()
@@ -201,6 +211,15 @@ M.start = guarded(function()
             if replying and vim.api.nvim_win_is_valid(replying.winid) then
                 place_reply()
             end
+            if viewing then
+                refresh_view()
+            end
+        end),
+    })
+    vim.api.nvim_create_autocmd("CursorMoved", {
+        group = augroup,
+        callback = guarded(function()
+            M.step_in()
         end),
     })
     -- Boxes fit their window, like when the panel opens next to it.
@@ -225,8 +244,18 @@ local function close_reply()
     replying = nil
 end
 
+local function close_view()
+    local closing = viewing
+    viewing = nil
+    if closing and vim.api.nvim_win_is_valid(closing.winid) then
+        vim.api.nvim_win_close(closing.winid, true)
+    end
+end
+
 function M.stop()
     close_reply()
+    close_view()
+    cursors = {}
     generation = generation + 1
     vim.api.nvim_clear_autocmds({ group = augroup })
     for bufnr in pairs(threads_by_mark) do
@@ -275,6 +304,25 @@ M.show = guarded(function()
     require("review.ui.thread").show(thread)
 end)
 
+-- The mark of the thread on the line, by the thread's id as threads load again.
+local function mark_of(bufnr, line, thread)
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
+        local marked = (threads_by_mark[bufnr] or {})[found[1]]
+        if marked and marked.id == thread.id then
+            return found[1]
+        end
+    end
+end
+
+-- The threads under the line, in the order they show.
+local function threads_on(bufnr, line)
+    local threads = {}
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
+        table.insert(threads, (threads_by_mark[bufnr] or {})[found[1]])
+    end
+    return threads
+end
+
 -- The screen row, from 0, of a row of the mark's virtual lines, past its line's wrapped rows and the marks before it
 -- on the line. Nil when the line is off screen. Floats are placed on the editor by it, as Neovim misplaces floats
 -- opened on windows not at the left, by bufpos or not.
@@ -297,7 +345,7 @@ end
 -- Where the reply goes, over its prompt after the rail, the prompt and their spaces. Hidden while its line is off
 -- screen.
 local function reply_position()
-    local _, mark_id = M.thread_at(replying.bufnr, replying.line)
+    local mark_id = mark_of(replying.bufnr, replying.line, replying.thread)
     local prompt = mark_id and prompts_by_mark[replying.bufnr][mark_id]
     local row = prompt and screen_row(replying.parent, replying.bufnr, replying.line, mark_id, prompt.row)
     local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + 4
@@ -308,18 +356,13 @@ function place_reply()
     vim.api.nvim_win_set_config(replying.winid, reply_position())
 end
 
--- Opens a float over the prompt of the thread on the cursor line to write a reply in. Enter in normal mode posts
--- it, q or leaving keeps the draft.
-M.reply = guarded(function()
-    local winid, bufnr, line = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
-    local thread = M.thread_at(bufnr, line)
-    if not thread then
-        return warn(M.missing_reason or "No thread on this line")
-    end
+-- Opens a float over the prompt of the thread under the line of the window, to write a reply in. Enter in normal
+-- mode posts it, q or leaving keeps the draft. On q or Enter, then calls back.
+local function open_reply(winid, bufnr, line, thread, on_close)
     close_reply()
     replying = { bufnr = bufnr, thread = thread, parent = winid, line = line }
     mark(bufnr)
-    local _, mark_id = M.thread_at(bufnr, line)
+    local mark_id = mark_of(bufnr, line, thread)
     local input = vim.api.nvim_create_buf(false, true)
     vim.bo[input].bufhidden = "wipe"
     vim.bo[input].filetype = "markdown"
@@ -339,6 +382,12 @@ M.reply = guarded(function()
             M.redraw(bufnr)
         end
     end
+    local function close_and_return()
+        close()
+        if on_close then
+            on_close()
+        end
+    end
     -- The prompt grows with the draft, then the float.
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
         buffer = input,
@@ -352,10 +401,10 @@ M.reply = guarded(function()
         end),
     })
     vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
-    vim.keymap.set("n", "q", close, { buffer = input })
+    vim.keymap.set("n", "q", close_and_return, { buffer = input })
     vim.keymap.set("n", "<CR>", function()
         local body = vim.trim(table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n"))
-        close()
+        close_and_return()
         if body == "" then
             return
         end
@@ -372,7 +421,183 @@ M.reply = guarded(function()
         end))
     end, { buffer = input })
     vim.cmd.startinsert({ bang = true })
+end
+
+-- Opens a float over the prompt of the thread on the cursor line to write a reply in.
+M.reply = guarded(function()
+    local winid, bufnr, line = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local thread = M.thread_at(bufnr, line)
+    if not thread then
+        return warn(M.missing_reason or "No thread on this line")
+    end
+    open_reply(winid, bufnr, line, thread)
 end)
+
+-- Stepping into threads: a float over the thread, like its virtual lines, that the cursor moves through.
+
+local view_namespace = vim.api.nvim_create_namespace("review_thread_view")
+
+-- Draws the thread's rows into the view, like its virtual lines. Nil when the thread is gone, else its rows.
+local function fill_view()
+    local mark_id = mark_of(viewing.bufnr, viewing.line, viewing.thread)
+    if not mark_id then
+        return nil
+    end
+    local virt_lines = vim.api.nvim_buf_get_extmark_by_id(viewing.bufnr, namespace, mark_id, { details = true })[3].virt_lines
+    local lines, highlights = {}, {}
+    for row, chunks in ipairs(virt_lines) do
+        local text = ""
+        for _, chunk in ipairs(chunks) do
+            if chunk[2] then
+                table.insert(highlights, { row - 1, #text, #text + #chunk[1], chunk[2] })
+            end
+            text = text .. chunk[1]
+        end
+        lines[row] = text
+    end
+    vim.bo[viewing.view_buf].modifiable = true
+    vim.api.nvim_buf_set_lines(viewing.view_buf, 0, -1, false, lines)
+    vim.bo[viewing.view_buf].modifiable = false
+    vim.api.nvim_buf_clear_namespace(viewing.view_buf, view_namespace, 0, -1)
+    for _, highlight in ipairs(highlights) do
+        local row, first, last, group = unpack(highlight)
+        vim.api.nvim_buf_set_extmark(viewing.view_buf, view_namespace, row, first, { end_col = last, hl_group = group })
+    end
+    return #lines, mark_id
+end
+
+-- Over the thread, from the window's first column. Hidden while its line is off screen.
+local function view_position(rows, mark_id)
+    local row = screen_row(viewing.parent, viewing.bufnr, viewing.line, mark_id, 1)
+    return {
+        relative = "editor",
+        row = row or 0,
+        col = vim.fn.win_screenpos(viewing.parent)[2] - 1,
+        width = vim.api.nvim_win_get_width(viewing.parent),
+        height = rows,
+        hide = row == nil,
+    }
+end
+
+function refresh_view()
+    if not vim.api.nvim_win_is_valid(viewing.parent) then
+        return close_view()
+    end
+    local rows, mark_id = fill_view()
+    if not rows then
+        return close_view()
+    end
+    vim.api.nvim_win_set_config(viewing.winid, view_position(rows, mark_id))
+end
+
+-- Puts the cursor on the line of the window, without stepping into a thread for it.
+local function go_to_line(winid, line)
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    line = math.max(math.min(line, vim.api.nvim_buf_line_count(bufnr)), 1)
+    cursors[winid] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_win_set_cursor(winid, { line, vim.api.nvim_win_get_cursor(winid)[2] })
+end
+
+local open_view
+
+-- Leaves the thread down or up, for the thread next to it under the same line, or the lines around it.
+local function step_out(down)
+    local left = viewing
+    local threads = threads_on(left.bufnr, left.line)
+    for i, thread in ipairs(threads) do
+        if thread.id == left.thread.id and threads[i + (down and 1 or -1)] then
+            return open_view(left.parent, left.bufnr, left.line, threads[i + (down and 1 or -1)], not down)
+        end
+    end
+    close_view()
+    go_to_line(left.parent, down and left.line + 1 or left.line)
+end
+
+local function reply_from_view()
+    local left = viewing
+    close_view()
+    vim.api.nvim_set_current_win(left.parent)
+    open_reply(left.parent, left.bufnr, left.line, left.thread, function()
+        open_view(left.parent, left.bufnr, left.line, left.thread, true)
+    end)
+end
+
+-- Opens the view on the thread under the line of the window, the cursor on its first row or its prompt.
+function open_view(parent, bufnr, line, thread, at_prompt)
+    close_view()
+    local view_buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[view_buf].bufhidden = "wipe"
+    viewing = { parent = parent, bufnr = bufnr, line = line, thread = thread, view_buf = view_buf }
+    local rows, mark_id = fill_view()
+    if not rows then
+        viewing = nil
+        return vim.api.nvim_buf_delete(view_buf, { force = true })
+    end
+    viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", view_position(rows, mark_id), {
+        style = "minimal",
+        zindex = 30,
+    }))
+    local winid = viewing.winid
+    vim.wo[winid].winhighlight = "NormalFloat:Normal"
+    vim.wo[winid].wrap = false
+    -- On the text, after the rail and its space.
+    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, #config.options.forge.rail + 1 })
+    local function map(keys, fn)
+        for _, key in ipairs(keys) do
+            vim.keymap.set("n", key, guarded(fn), { buffer = view_buf, nowait = true })
+        end
+    end
+    map({ "j", "<Down>" }, function()
+        if vim.fn.line(".") + vim.v.count1 > vim.fn.line("$") then
+            return step_out(true)
+        end
+        vim.cmd("normal! " .. vim.v.count1 .. "j")
+    end)
+    map({ "k", "<Up>" }, function()
+        if vim.fn.line(".") - vim.v.count1 < 1 then
+            return step_out(false)
+        end
+        vim.cmd("normal! " .. vim.v.count1 .. "k")
+    end)
+    map({ "q", "<Esc>" }, function()
+        local left = viewing
+        close_view()
+        go_to_line(left.parent, left.line)
+    end)
+    map({ "i", "a", "I", "A", "o", "O", "<CR>" }, reply_from_view)
+    -- Leaving it another way, like with the mouse, closes it.
+    vim.api.nvim_create_autocmd("WinLeave", {
+        buffer = view_buf,
+        once = true,
+        callback = vim.schedule_wrap(function()
+            if viewing and viewing.winid == winid and vim.api.nvim_get_current_win() ~= winid then
+                close_view()
+            end
+        end),
+    })
+end
+
+-- Steps into the thread the cursor moved past by a line, from its line or the line below it.
+function M.step_in()
+    local winid, bufnr, line = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local before = cursors[winid]
+    cursors[winid] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+    if not before or before.bufnr ~= bufnr or before.tick ~= vim.b[bufnr].changedtick or vim.api.nvim_get_mode().mode ~= "n" then
+        return
+    end
+    if line == before.line + 1 then
+        local threads = threads_on(bufnr, before.line)
+        if threads[1] then
+            open_view(winid, bufnr, before.line, threads[1], false)
+        end
+    elseif line == before.line - 1 then
+        local threads = threads_on(bufnr, line)
+        if #threads > 0 then
+            open_view(winid, bufnr, line, threads[#threads], true)
+        end
+    end
+end
 
 -- Every thread in the quickfix list, at its line now.
 M.list = guarded(function()

@@ -592,4 +592,119 @@ function T.the_prompt_grows_with_the_draft()
     assert(vim.deep_equal(vim.list_slice(rows, #rows - 1), { "> One", "Two" }) and height == 2, vim.inspect({ rows, height }))
 end
 
+-- Stepping into threads
+
+-- Reviews with threads on lines 3 and 5, the cursor on the main window.
+local function review_to_step()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?"), thread(5, "And this?", { id = 5 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    return buf, main
+end
+
+local function in_view(main)
+    local winid = vim.api.nvim_get_current_win()
+    return winid ~= main and vim.api.nvim_win_get_config(winid).relative ~= ""
+end
+
+function T.j_on_a_threads_line_steps_into_it_over_the_thread()
+    local buf, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("j")
+    local stepped_in, view_lines, cursor = in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.fn.line(".")
+    vim.cmd.redraw()
+    local view_top, view_left = unpack(vim.fn.win_screenpos(0))
+    local thread_top, main_left = vim.fn.screenpos(main, 3, 1).row + 1, vim.fn.win_screenpos(main)[2]
+    local rows = vim.tbl_map(function(chunks)
+        return table.concat(vim.tbl_map(function(chunk)
+            return chunk[1]
+        end, chunks))
+    end, h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(stepped_in and cursor == 1, vim.inspect({ stepped_in, cursor }))
+    assert(vim.deep_equal(view_lines, rows), vim.inspect({ view_lines, rows }))
+    assert(view_top == thread_top and view_left == main_left, vim.inspect({ view_top, thread_top, view_left, main_left }))
+end
+
+function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
+    local _, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("j")
+    h.input("G")
+    h.input("j")
+    local below, below_line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    h.input("k")
+    local back_in, back_row, last_row = in_view(main), vim.fn.line("."), vim.fn.line("$")
+    h.input("gg")
+    h.input("k")
+    local above, above_line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    finish()
+    assert(below and below_line == 4, vim.inspect({ below, below_line }))
+    assert(back_in and back_row == last_row, vim.inspect({ back_in, back_row, last_row }))
+    assert(above and above_line == 3, vim.inspect({ above, above_line }))
+end
+
+function T.moving_by_more_than_a_line_skips_threads()
+    local _, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 2, 0 })
+    h.input("2j")
+    local stayed, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    finish()
+    assert(stayed and line == 4, vim.inspect({ stayed, line }))
+end
+
+function T.i_in_a_thread_writes_a_reply_on_its_prompt()
+    local buf, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("j")
+    h.input("i")
+    local mode, writable = vim.api.nvim_get_mode().mode, vim.bo.modifiable and vim.bo.buftype == "nofile"
+    h.input("Thanks<Esc><CR>")
+    vim.wait(1000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    local shown = marked(buf)[3]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(mode == "i" and writable, vim.inspect({ mode, writable }))
+    assert(shown[#shown] == "Thanks", vim.inspect(shown))
+end
+
+function T.the_thread_view_follows_its_line_and_hides_off_screen()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local buf = review({ thread(50, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    local view = vim.api.nvim_get_current_win()
+    local function scroll(keys)
+        vim.api.nvim_win_call(main, function()
+            vim.cmd("normal! " .. keys)
+        end)
+        -- Headless Neovim has no screen to fire it.
+        vim.api.nvim_exec_autocmds("WinScrolled", { group = "review_forge" })
+        vim.cmd.redraw()
+        return vim.fn.win_screenpos(view)[1], vim.fn.screenpos(main, 50, 1).row + 1, vim.api.nvim_win_get_config(view).hide
+    end
+    local moved_top, thread_top, moved_hidden = scroll("40Gzt")
+    local _, _, off_hidden = scroll("80Gzt")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(view ~= main and moved_top == thread_top and not moved_hidden, vim.inspect({ moved_top, thread_top, moved_hidden }))
+    assert(off_hidden, "shown with its line off screen")
+end
+
+function T.q_in_a_thread_goes_back_to_its_line()
+    local _, main = review_to_step()
+    vim.api.nvim_win_set_cursor(main, { 3, 0 })
+    h.input("j")
+    h.input("q")
+    local back, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    finish()
+    assert(back and line == 3, vim.inspect({ back, line }))
+end
+
 return T

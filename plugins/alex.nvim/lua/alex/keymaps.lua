@@ -225,12 +225,15 @@ function M.telescope()
     end, default_settings)
 
     keymap(n, "ft", function()
+        require("review").pick_threads()
+    end, default_settings)
+    keymap(n, "fn", function()
         local buf = U.current_buffer_file_relative()
         if buf ~= "" then
             vim.cmd("TodoTelescope previewer=false wrap_results=false search_dirs=" .. buf)
         end
     end, default_settings)
-    keymap(n, "fT", "<Cmd>TodoTelescope previewer=false wrap_results=false<CR>", default_settings)
+    keymap(n, "fN", "<Cmd>TodoTelescope previewer=false wrap_results=false<CR>", default_settings)
 
     -- For LSP.
     keymap(n, "fs", "<Cmd>Telescope lsp_document_symbols<CR>", default_settings)

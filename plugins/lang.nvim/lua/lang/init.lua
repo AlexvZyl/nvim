@@ -37,7 +37,8 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("LspLog", function()
         vim.cmd.edit(vim.lsp.log.get_filename())
     end, {})
-    vim.api.nvim_create_autocmd("BufWritePost", {
+    -- Before writing, so the formatted buffer is what gets written.
+    vim.api.nvim_create_autocmd("BufWritePre", {
         group = vim.api.nvim_create_augroup("lang_format", { clear = true }),
         callback = function()
             if M.format_on_save_enabled then

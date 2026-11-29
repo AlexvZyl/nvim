@@ -124,6 +124,15 @@ function T.format_on_save_trims_trailing_whitespace_keeping_the_cursor()
     assert(cursor[1] == 2 and cursor[2] == 2, vim.inspect(cursor))
 end
 
+function T.format_on_save_writes_the_formatted_buffer()
+    lang.toggle_format_on_save()
+    pcall(write_with_trailing_whitespace)
+    lang.toggle_format_on_save()
+    local written = vim.fn.readfile(vim.api.nvim_buf_get_name(0))
+    assert(vim.deep_equal(written, { "text", "more" }), vim.inspect(written))
+    assert(not vim.bo.modified, "modified after saving")
+end
+
 function T.formatting_uses_the_client_set_for_the_filetype()
     local used
     with(vim.lsp.buf, "format", function(opts)

@@ -19,7 +19,7 @@ local defaults = {
         -- The mock's file, by default in the git dir.
         mock_file = nil,
         -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.
-        min_width = 0.5,
+        min_width = 0.6,
         max_width = 80,
         -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
         rail = "▎",

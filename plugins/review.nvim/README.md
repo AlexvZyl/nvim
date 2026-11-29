@@ -18,6 +18,7 @@ require("review").setup({
         integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
+        refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.
         min_width = 0.6, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
         rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.

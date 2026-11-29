@@ -18,6 +18,8 @@ local defaults = {
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,
+        -- Seconds between loading the threads again, for comments others post. 0 to only load on refresh.
+        refresh_interval = 60,
         -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
         mock_delay = 800,
         -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.

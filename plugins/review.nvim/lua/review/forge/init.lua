@@ -59,6 +59,11 @@ local drawn_widths = {}
 local texts_at = {}
 -- Callbacks of a stopped forge are dropped.
 local generation = 0
+-- The generation of the load not back yet, as loads wait for it, and whether one was asked for meanwhile.
+local loading_generation
+local load_again = false
+-- Loads the threads again every refresh interval.
+local refresh_timer
 
 -- Whether the text changes the original past spaces around it, which forges drop, so worth sending.
 local function changes(text, original)
@@ -290,10 +295,21 @@ M.load = guarded(function()
     if not integration then
         return
     end
+    -- A forge's process can take longer than the refresh interval. Then once more for what changed meanwhile.
+    if loading_generation == generation then
+        load_again = true
+        return
+    end
     local loading = generation
+    loading_generation = loading
     integration:threads(session.branch, guarded(function(threads, reason)
         if loading ~= generation then
             return
+        end
+        loading_generation = nil
+        if load_again then
+            load_again = false
+            vim.schedule(M.load)
         end
         M.threads, M.missing_reason, M.open_counts = threads or {}, reason, {}
         for _, thread in ipairs(M.threads) do
@@ -361,6 +377,12 @@ M.start = guarded(function()
             end
         end),
     })
+    -- For comments others post.
+    local interval = options.refresh_interval or 0
+    if interval > 0 then
+        refresh_timer = vim.uv.new_timer()
+        refresh_timer:start(interval * 1000, interval * 1000, vim.schedule_wrap(M.load))
+    end
     M.load()
 end)
 
@@ -384,6 +406,11 @@ function M.stop()
     close_view()
     cursors = {}
     generation = generation + 1
+    load_again = false
+    if refresh_timer then
+        refresh_timer:close()
+        refresh_timer = nil
+    end
     vim.api.nvim_clear_autocmds({ group = augroup })
     for bufnr in pairs(rails_by_mark) do
         if vim.api.nvim_buf_is_valid(bufnr) then

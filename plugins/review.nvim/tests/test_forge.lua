@@ -512,6 +512,46 @@ function T.threads_load_again_on_refresh()
     assert(vim.deep_equal(shown, { 3, 5 }), vim.inspect(shown))
 end
 
+-- New comments on the forge show without a refresh.
+function T.threads_load_again_every_refresh_interval()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    config.options.forge.refresh_interval = 0.2
+    local buf = review({ thread(3, "First") })
+    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    local loaded = vim.wait(2000, function()
+        return #forge().threads == 2
+    end)
+    local shown = vim.tbl_keys(marked(buf))
+    table.sort(shown)
+    finish()
+    config.options.forge.refresh_interval = 60
+    assert(loaded and vim.deep_equal(shown, { 3, 5 }), vim.inspect({ loaded, shown }))
+end
+
+-- Until the last load is back, as a forge's process can take longer than the interval, then loads once more for
+-- what changed meanwhile, like a reply posted.
+function T.a_load_waits_for_the_last_one()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "First") })
+    local integration_threads = require("review.forge.integrations.mock").threads
+    local calls = 0
+    require("review.forge.integrations.mock").threads = function(self, branch, callback)
+        calls = calls + 1
+        vim.defer_fn(function()
+            integration_threads(self, branch, callback)
+        end, 200)
+    end
+    forge().load()
+    store({ { id = 1, branch = "branch", threads = { thread(3, "First"), thread(5, "Second", { id = 5 }) } } })
+    forge().load()
+    forge().load()
+    vim.wait(800)
+    require("review.forge.integrations.mock").threads = integration_threads
+    local loaded = #forge().threads
+    finish()
+    assert(calls == 2 and loaded == 2, vim.inspect({ calls, loaded }))
+end
+
 function T.files_opened_later_show_their_threads()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     h.commit({ ["other.txt"] = h.lines(3) })

@@ -164,7 +164,10 @@ TS.setup({
         ["ui-select"] = {
             require("telescope.themes").get_dropdown({}),
         },
-        review = U.merge(small_no_preview, { threads = preview_vertical }),
+        review = U.merge(small_no_preview, {
+            -- Half of it the preview, to show the thread.
+            threads = U.merge(preview_vertical, { layout_config = { preview_height = 0.5 } }),
+        }),
     },
 })
 

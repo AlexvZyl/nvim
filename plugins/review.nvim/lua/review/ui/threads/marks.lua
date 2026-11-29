@@ -144,16 +144,22 @@ local function draw_line(bufnr, line, threads, id)
         end
         local rail_lines, prompt, texts =
             rail(found.thread, found.outdated, winid, bufnr, line_group, window_width)
-        -- A rule between threads in the rail's colour, as wide as the one above, so each stands apart.
+        -- A rule between threads, as wide as the one above, so each stands apart.
         if #virt_lines > 0 then
             local separator = gutter_chunks(winid, bufnr, line_group)
             local gutter_width = width_of(separator)
             local above = virt_lines[#virt_lines]
             local thread_width = width_of(above) - gutter_width - width_of({ above[#above] })
+            local rail_cell = config.options.forge.rail
             vim.list_extend(separator, {
+                -- The rail kept, the rule touching it, on the threads' background.
                 {
-                    string.rep("─", thread_width),
+                    rail_cell,
                     { line_group and line_group .. "Nr" or "Normal", "ReviewThreadRail" },
+                },
+                {
+                    string.rep("─", thread_width - vim.fn.strdisplaywidth(rail_cell)),
+                    { "ReviewThread", "ReviewThreadRail" },
                 },
                 {
                     string.rep(" ", math.max(window_width - gutter_width - thread_width, 0)),

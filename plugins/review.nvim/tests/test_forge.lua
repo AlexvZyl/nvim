@@ -1474,7 +1474,7 @@ function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
     assert(back, back_row)
 end
 
--- A rule in the rail's colour between them, as wide as the threads.
+-- A rule in the rail's colour on the threads' background between them, from the rail, as wide as the threads.
 function T.threads_on_one_line_have_a_rule_between_them()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "First", { id = 1 }), thread(3, "Second", { id = 2 }) })
@@ -1483,7 +1483,8 @@ function T.threads_on_one_line_have_a_rule_between_them()
     local texts = vim.tbl_map(rail_row, rows)
     local blank = 0
     for i, text in ipairs(texts) do
-        if text ~= "" and text:gsub("─", "") == "" then
+        local rail = config.options.forge.rail
+        if vim.startswith(text, rail .. "─") and text:sub(#rail + 1):gsub("─", "") == "" then
             blank = i
         end
     end
@@ -1496,6 +1497,10 @@ function T.threads_on_one_line_have_a_rule_between_them()
         vim.fn.strdisplaywidth(texts[blank]) == vim.fn.strdisplaywidth(texts[1]),
         vim.inspect({ texts[blank], texts[1] })
     )
+    local rule = vim.tbl_filter(function(chunk)
+        return chunk[1]:find("─", 1, true) ~= nil
+    end, rows[blank])[1]
+    assert(vim.deep_equal(rule[2], { "ReviewThread", "ReviewThreadRail" }), vim.inspect(rule))
 end
 
 -- In one mark, so the float is over the rows of the thread it shows.

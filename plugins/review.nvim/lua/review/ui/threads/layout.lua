@@ -144,7 +144,7 @@ function M.rail(thread, layout)
         table.insert(
             rows,
             vim.list_extend(
-                vim.deepcopy(written and written_rail or rail),
+                { unpack(written and written_rail or rail) },
                 { { pad(text, inner) .. " ", group } }
             )
         )
@@ -152,10 +152,8 @@ function M.rail(thread, layout)
     local blank = { " ", groups.text }
     -- Padded with the text's background, the comment's status at the right, and the first's the thread's after it.
     local function add_header(comment, i)
-        local row = vim.list_extend(
-            vim.deepcopy(editing_rows(i) and written_rail or rail),
-            vim.deepcopy(comment.header)
-        )
+        local row =
+            vim.list_extend({ unpack(editing_rows(i) and written_rail or rail) }, comment.header)
         table.insert(row, {
             string.rep(" ", math.max(inner - comment.header_width - status_cells(i), 1)),
             groups.text,
@@ -189,7 +187,7 @@ function M.rail(thread, layout)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
         local row = vim.list_extend(
-            vim.deepcopy(layout.replying and written_rail or rail),
+            { unpack(layout.replying and written_rail or rail) },
             { { i == 1 and options.reply_prompt .. " " or "  ", groups.rail } }
         )
         local empty = (layout.draft or "") == ""
@@ -203,7 +201,7 @@ function M.rail(thread, layout)
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
         table.insert(row, { string.rep(" ", right), layout.line_group })
-        return vim.list_extend(vim.deepcopy(layout.gutter), row)
+        return vim.list_extend({ unpack(layout.gutter) }, row)
     end, rows),
         {
             row = prompt_row,

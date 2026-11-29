@@ -288,37 +288,21 @@ end
 
 -- Spinner
 
--- Shows the next frame of the sending icons on threads sending, in their marks and the view. Stops once none are.
+-- Shows the next frame of the sending icons, drawing the lines of threads sending again. Stops once none are.
 local function next_frame()
-    local icons = config.options.forge.sending_icons
-    spinner.frame = spinner.frame % #icons + 1
+    spinner.frame = spinner.frame % #config.options.forge.sending_icons + 1
     local spinning = false
     for bufnr, rails_by_id in pairs(rails_by_mark) do
         for mark_id, rails in pairs(rails_by_id) do
             for _, found in ipairs(rails) do
                 if state.drafts:sending_in(found.thread) and vim.api.nvim_buf_is_valid(bufnr) then
                     spinning = true
-                    local mark = vim.api.nvim_buf_get_extmark_by_id(
-                        bufnr,
-                        M.namespace,
-                        mark_id,
-                        { details = true }
-                    )
-                    local virt_lines = mark[3] and mark[3].virt_lines
-                    for row = found.first_row, found.first_row + found.rows - 1 do
-                        for _, chunk in ipairs(virt_lines and virt_lines[row] or {}) do
-                            if chunk[2] == "ReviewThreadSending" then
-                                chunk[1] = icons[spinner.frame]
-                            end
-                        end
+                    local row =
+                        vim.api.nvim_buf_get_extmark_by_id(bufnr, M.namespace, mark_id, {})[1]
+                    if row then
+                        draw_line(bufnr, row + 1, rails, mark_id)
                     end
-                    if virt_lines then
-                        vim.api.nvim_buf_set_extmark(bufnr, M.namespace, mark[1], 0, {
-                            id = mark_id,
-                            virt_lines = virt_lines,
-                            virt_lines_leftcol = true,
-                        })
-                    end
+                    break
                 end
             end
         end

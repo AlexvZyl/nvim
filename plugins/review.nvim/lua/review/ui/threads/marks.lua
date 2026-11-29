@@ -274,8 +274,35 @@ end
 
 local preview_namespace = vim.api.nvim_create_namespace("review_thread_preview")
 
+local preview_highlights = vim.api.nvim_create_namespace("review_thread_preview_highlights")
+local thread_groups = {
+    "ReviewThread",
+    "ReviewThreadText",
+    "ReviewThreadHeader",
+    "ReviewThreadResolved",
+    "ReviewThreadResolvedHeader",
+    "ReviewThreadSynced",
+    "ReviewThreadUnsynced",
+    "ReviewThreadDirty",
+    "ReviewThreadSending",
+}
+
+-- The window's Normal and the threads' groups on Normal's background, over a picker's darker one.
+local function on_normal_background(winid)
+    local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
+    vim.api.nvim_set_hl(preview_highlights, "Normal", normal)
+    vim.api.nvim_set_hl(preview_highlights, "NormalFloat", normal)
+    for _, group in ipairs(thread_groups) do
+        local highlight = vim.api.nvim_get_hl(0, { name = group, link = false })
+        highlight.bg = normal.bg
+        vim.api.nvim_set_hl(preview_highlights, group, highlight)
+    end
+    vim.api.nvim_win_set_hl_ns(winid, preview_highlights)
+end
+
 -- Shows the thread located in the buffer of the window, like under its line.
 function M.preview(bufnr, winid, found)
+    on_normal_background(winid)
     local thread = found.thread
     local layout = require("review.ui.threads.layout")
     local rows = layout.rail(thread, {

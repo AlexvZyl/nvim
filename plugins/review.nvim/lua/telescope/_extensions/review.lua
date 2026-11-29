@@ -90,8 +90,6 @@ local function pick_threads(opts)
                 title = "Thread",
                 define_preview = function(self, entry)
                     local marks = require("review.ui.threads.marks")
-                    -- On the code's background, like under its line.
-                    vim.wo[self.state.winid].winhighlight = "Normal:Normal,NormalFloat:Normal"
                     marks.preview(self.state.bufnr, self.state.winid, entry.value)
                 end,
             }),

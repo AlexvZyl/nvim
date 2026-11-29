@@ -1,0 +1,25 @@
+# AGENTS.md
+
+Neovim config. Own plugins live in `plugins/`, each with its own tests. Open work is in `docs/TODO.md`.
+
+## Tests
+
+From a plugin's directory:
+
+    nvim --clean --headless -c "luafile tests/run.lua"     # FILTER=text runs only matching tests
+    nvim --clean --headless -c "luafile tests/bench.lua"   # benchmarks
+
+For a bug, write the failing test first, see it fail, then fix it.
+
+## Style
+
+- Format with stylua (`.stylua.toml`).
+- Self-describing names.
+- Short, plain comments; one-line module headers.
+- Minimal READMEs.
+- Benchmarks as % diff against main, negative is faster.
+
+## Git
+
+- Never push.
+- No Co-Authored-By trailers.

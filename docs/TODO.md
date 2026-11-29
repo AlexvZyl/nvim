@@ -14,7 +14,7 @@
 
 ## Repo
 
-- [ ] Add an AGENTS.md in the root, without a CLAUDE.md.
+- [x] Add an AGENTS.md in the root, without a CLAUDE.md.
 - [ ] Add a disclaimer to the plugins.
 - [ ] Find a better way to load the plugins from the config.
 - [ ] Move the language configuration into a plugin.

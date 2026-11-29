@@ -140,10 +140,12 @@ M.toggle = guarded(function()
     state.shown = not state.shown
     if not state.shown then
         local parent = (state.open_reply or state.open_view or {}).parent
-        for _, open in ipairs({ state.open_reply or false, state.open_view or false }) do
-            if open then
-                open:close()
-            end
+        -- The reply kept as its draft, like on leaving it.
+        if state.open_reply then
+            state.open_reply:leave()
+        end
+        if state.open_view then
+            state.open_view:close()
         end
         if parent and vim.api.nvim_win_is_valid(parent) then
             vim.api.nvim_set_current_win(parent)

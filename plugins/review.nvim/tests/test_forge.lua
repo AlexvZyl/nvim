@@ -1666,6 +1666,20 @@ function T.the_editable_mark_is_after_the_rail_when_the_sign_is_the_same()
     assert(#columns == 2 and columns[1] == after_rail, vim.inspect({ columns, after_rail, chunks }))
 end
 
+-- Like leaving it another way.
+function T.hiding_threads_while_editing_keeps_the_draft()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more")
+    require("review").toggle_threads()
+    vim.cmd.stopinsert()
+    require("review").toggle_threads()
+    local rows = rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(rows[5] == "Because more", vim.inspect(rows))
+end
+
 -- The drafts of comments after it move up with them.
 function T.deleting_a_comment_keeps_the_drafts_of_those_after_it()
     local buf, main = step_to_own_comment(nil, { { author = "test", body = "Later" } })

@@ -237,7 +237,10 @@ function M.changed_files(ref)
             return nil, reason
         end
         for _, path in ipairs(untracked or {}) do
-            table.insert(files, untracked_file(path))
+            -- A repo inside is listed as its directory.
+            if path:sub(-1) ~= "/" then
+                table.insert(files, untracked_file(path))
+            end
         end
         return files
     end

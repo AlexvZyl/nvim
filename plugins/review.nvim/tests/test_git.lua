@@ -64,4 +64,18 @@ function T.reads_large_and_missing_objects_together()
     assert(contents[1][1] == expected and contents[2][1] == nil and contents[3][1] == expected)
 end
 
+-- Git lists an untracked repo inside as its directory, which is not a file to review.
+function T.untracked_repos_inside_are_skipped()
+    h.repo(h.lines(5), h.lines(6))
+    vim.fn.mkdir("sub")
+    vim.system({ "git", "-C", "sub", "init", "-q" }):wait()
+    h.write("sub/file.txt", { "a" })
+    h.write("untracked.txt", { "a" })
+    local ok, files = pcall(git.changed_files("dev"))
+    local paths = ok and vim.tbl_map(function(file)
+        return file.path
+    end, files) or files
+    assert(ok and vim.deep_equal(paths, { "file.txt", "untracked.txt" }), vim.inspect(paths))
+end
+
 return T

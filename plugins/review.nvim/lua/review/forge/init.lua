@@ -26,8 +26,10 @@ M.drafts = {}
 local threads_by_mark = {}
 -- Each mark's reply prompt, its row and text width, by mark id, by buffer.
 local prompts_by_mark = {}
--- The open reply: its window, and the thread and buffer it is on.
+-- The open reply: its window, the thread, its line and buffer, and the window it is over.
 local replying
+-- Moves the reply with its line, defined with the reply.
+local place_reply
 -- The window width each buffer's boxes fit, by buffer.
 local drawn_widths = {}
 -- Each file at a commit, by "commit:path", false when git has none. Threads of a file share commits.
@@ -77,16 +79,6 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- The number and sign columns as chunks, like deleted lines have them: blank, with the sign of a changed line.
-local function gutter_chunks(bufnr, line_group)
-    local buffer = require("review.ui.buffer").get(bufnr)
-    if buffer and buffer.gutter_width and line_group then
-        return buffer:gutter(line_group == "ReviewLocalAdd", "Add")
-    end
-    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
-    return { { string.rep(" ", buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) } }
-end
-
 -- Jumps to the next or previous thread's line, like to hunks.
 function M.jump(forward)
     local bufnr, cursor_line = vim.api.nvim_get_current_buf(), vim.fn.line(".")
@@ -125,7 +117,6 @@ local function mark(bufnr)
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
                 local virt_lines, prompt = require("review.ui.thread").rail(thread, {
-                    gutter = gutter_chunks(bufnr, line_group),
                     line_group = line_group,
                     window_width = window_width,
                     min_width = options.min_width,
@@ -204,6 +195,14 @@ M.start = guarded(function()
             mark(args.buf)
         end),
     })
+    vim.api.nvim_create_autocmd({ "WinScrolled", "WinResized" }, {
+        group = augroup,
+        callback = guarded(function()
+            if replying and vim.api.nvim_win_is_valid(replying.winid) then
+                place_reply()
+            end
+        end),
+    })
     -- Boxes fit their window, like when the panel opens next to it.
     vim.api.nvim_create_autocmd("WinResized", {
         group = augroup,
@@ -276,19 +275,37 @@ M.show = guarded(function()
     require("review.ui.thread").show(thread)
 end)
 
--- Where the mark's prompt is: rows below the start of its line, past the line's wrapped rows and the marks before
--- it on the line, and the prompt's text width.
-local function prompt_position(winid, bufnr, line, mark_id)
-    local prompt = prompts_by_mark[bufnr][mark_id]
+-- The screen row, from 0, of a row of the mark's virtual lines, past its line's wrapped rows and the marks before it
+-- on the line. Nil when the line is off screen. Floats are placed on the editor by it, as Neovim misplaces floats
+-- opened on windows not at the left, by bufpos or not.
+local function screen_row(winid, bufnr, line, mark_id, mark_row)
+    local line_row = vim.fn.screenpos(winid, line, 1).row
+    if line_row == 0 then
+        return nil
+    end
     -- Without virtual lines above it, like deleted lines.
     local height = vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
-    local row = height.all - height.fill - 1 + prompt.row
+    local row = line_row - 1 + height.all - height.fill - 1 + mark_row
     for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, { details = true })) do
         if found[1] < mark_id then
             row = row + #found[4].virt_lines
         end
     end
-    return row, prompt.width
+    return row
+end
+
+-- Where the reply goes, over its prompt after the rail, the prompt and their spaces. Hidden while its line is off
+-- screen.
+local function reply_position()
+    local _, mark_id = M.thread_at(replying.bufnr, replying.line)
+    local prompt = mark_id and prompts_by_mark[replying.bufnr][mark_id]
+    local row = prompt and screen_row(replying.parent, replying.bufnr, replying.line, mark_id, prompt.row)
+    local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + 4
+    return { relative = "editor", row = row or 0, col = col, hide = row == nil }
+end
+
+function place_reply()
+    vim.api.nvim_win_set_config(replying.winid, reply_position())
 end
 
 -- Opens a float over the prompt of the thread on the cursor line to write a reply in. Enter in normal mode posts
@@ -300,26 +317,19 @@ M.reply = guarded(function()
         return warn(M.missing_reason or "No thread on this line")
     end
     close_reply()
-    replying = { bufnr = bufnr, thread = thread }
+    replying = { bufnr = bufnr, thread = thread, parent = winid, line = line }
     mark(bufnr)
     local _, mark_id = M.thread_at(bufnr, line)
-    local row, width = prompt_position(winid, bufnr, line, mark_id)
     local input = vim.api.nvim_create_buf(false, true)
     vim.bo[input].bufhidden = "wipe"
     vim.bo[input].filetype = "markdown"
     vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(M.drafts[thread.id] or "", "\n"))
-    -- After the rail, the prompt and their spaces.
-    replying.winid = vim.api.nvim_open_win(input, true, {
-        relative = "win",
-        win = winid,
-        bufpos = { line - 1, 0 },
-        row = row,
-        col = 4,
-        width = math.max(width, 1),
+    replying.winid = vim.api.nvim_open_win(input, true, vim.tbl_extend("force", reply_position(), {
+        width = math.max(prompts_by_mark[bufnr][mark_id].width, 1),
         height = math.max(vim.api.nvim_buf_line_count(input), 1),
         style = "minimal",
         zindex = 40,
-    })
+    }))
     vim.wo[replying.winid].winhighlight = "Normal:ReviewThreadText"
     vim.wo[replying.winid].wrap = false
     local opened = replying

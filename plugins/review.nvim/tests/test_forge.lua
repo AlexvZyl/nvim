@@ -144,7 +144,7 @@ function T.threads_are_off_and_not_loaded_by_default()
     assert(not loaded and command == 0, vim.inspect({ loaded, command }))
 end
 
-function T.threads_show_under_their_line_right_after_the_gutter()
+function T.threads_show_under_their_line_from_the_line_numbers()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "\tmod 3" }))
     local buf = review({ thread(3, "Why?\nSecond line") })
     vim.bo[buf].tabstop = 4
@@ -152,11 +152,10 @@ function T.threads_show_under_their_line_right_after_the_gutter()
     wait_for_threads()
     vim.wait(100)
     local shown, chunks = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
-    local gutter_width = require("review.ui.buffer").get(buf).gutter_width
     finish()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
-    assert(width_of(before_rail(chunks)) == gutter_width and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
+    assert(#before_rail(chunks) == 0 and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -266,22 +265,17 @@ function T.every_comment_shows_under_its_author()
 end
 
 -- Only the rail has the threads' background, the rest of the row is like the line above it.
-function T.the_row_around_the_rail_keeps_the_line_background()
+function T.the_row_after_the_rail_keeps_the_line_background()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     vim.o.number = true
     local buf = review({ thread(3, "Changed"), thread(5, "Unchanged", { id = 5 }) })
     local changed, unchanged = h.marks(buf, "review_threads", 3, 3)[1][4], h.marks(buf, "review_threads", 5, 5)[1][4]
-    local textoff, window_width = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff, vim.api.nvim_win_get_width(0)
+    local window_width = vim.api.nvim_win_get_width(0)
     vim.o.number = false
     finish()
     local row, plain = changed.virt_lines[2], unchanged.virt_lines[2]
-    -- Like a deleted line's gutter: the sign on its own, without the diff background.
-    local gutter = { row[1], row[2] }
-    assert(changed.virt_lines_leftcol and width_of(gutter) == textoff, vim.inspect(row))
-    assert(gutter[1][2] == "LineNr" and gutter[2][2] == "ReviewSignAdd", vim.inspect(gutter))
-    assert(vim.startswith(gutter[2][1], config.options.signs.committed), vim.inspect(gutter))
-    assert(is_rail(row[3]) and row[#row][2] == "ReviewAdd", vim.inspect(row))
-    assert(plain[1][1] == string.rep(" ", textoff) and plain[1][2] == nil and plain[#plain][2] == nil, vim.inspect(plain))
+    assert(changed.virt_lines_leftcol and is_rail(row[1]) and row[#row][2] == "ReviewAdd", vim.inspect(row))
+    assert(is_rail(plain[1]) and plain[#plain][2] == nil, vim.inspect(plain))
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 
@@ -294,9 +288,7 @@ function T.short_threads_are_as_wide_as_the_min_width_in_columns_or_a_ratio()
     config.options.forge.min_width = 0.5
     require("review.forge").redraw(buf)
     local as_ratio = rail_widths(buf, 3)
-    -- Without the gutter the rail was drawn with.
-    local before = before_rail(h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1])
-    local text_width = vim.api.nvim_win_get_width(0) - width_of(before)
+    local text_width = vim.api.nvim_win_get_width(0)
     config.options.forge.min_width = min_width
     finish()
     assert(in_columns[1] == 33 and in_columns[#in_columns] == 33, vim.inspect(in_columns))
@@ -335,32 +327,15 @@ function T.threads_fit_a_narrow_window()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     -- One word, split at exactly the width.
     local buf = review({ thread(3, ("x"):rep(200)) })
-    -- Once the gutter is measured, which draws threads again too.
-    h.flush()
-    h.flush()
     vim.cmd("vertical resize 50")
     -- Headless Neovim has no screen to fire it.
     vim.api.nvim_exec_autocmds("WinResized", { group = "review_forge" })
     local widths = rail_widths(buf, 3)
-    local room = vim.api.nvim_win_get_width(0) - vim.fn.getwininfo(vim.fn.win_getid())[1].textoff
+    local room = vim.api.nvim_win_get_width(0)
     finish()
     for _, width in ipairs(widths) do
         assert(width == room, vim.inspect({ widths, room }))
     end
-end
-
-function T.threads_follow_the_gutter_when_it_widens()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    vim.o.number = true
-    local buf = review({ thread(3, "Why?") })
-    vim.api.nvim_buf_set_lines(buf, 0, 0, false, h.lines(200))
-    h.flush()
-    h.flush()
-    local before = before_rail(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))[1][4].virt_lines[1])
-    local textoff = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff
-    vim.o.number = false
-    finish()
-    assert(width_of(before) == textoff, width_of(before) .. " " .. textoff)
 end
 
 function T.author_names_are_bold_in_open_and_resolved_threads()
@@ -540,10 +515,40 @@ function T.the_reply_opens_over_the_prompt()
     local prompt_row = #rows_under(buf, 3)
     vim.cmd.redraw()
     local float_top, prompt_top = vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + prompt_row
+    -- After the rail, the prompt and their spaces, from the window's first column.
+    local float_left, prompt_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 4
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(float.relative == "win" and float.win == main, vim.inspect(float))
-    assert(float.bufpos[1] == 2 and float_top == prompt_top, vim.inspect({ float_top, prompt_top }))
+    assert(float.relative ~= "", vim.inspect(float))
+    assert(float_top == prompt_top, vim.inspect({ float_top, prompt_top }))
+    assert(float_left == prompt_left, vim.inspect({ float_left, prompt_left }))
+end
+
+function T.the_reply_follows_its_line_and_hides_off_screen()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local buf = review({ thread(50, "Why?") })
+    local main = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_call(main, function()
+        vim.cmd("normal! 50Gzt")
+    end)
+    reply(50, "")
+    local reply_win = vim.api.nvim_get_current_win()
+    local function scroll(keys)
+        vim.api.nvim_win_call(main, function()
+            vim.cmd("normal! " .. keys)
+        end)
+        -- Headless Neovim has no screen to fire it.
+        vim.api.nvim_exec_autocmds("WinScrolled", { group = "review_forge" })
+        vim.cmd.redraw()
+        local prompt_top = vim.fn.screenpos(main, 50, 1).row + #rows_under(buf, 50)
+        return vim.fn.win_screenpos(reply_win)[1], prompt_top, vim.api.nvim_win_get_config(reply_win).hide
+    end
+    local moved_top, moved_prompt, moved_hidden = scroll("40Gzt")
+    local _, _, off_hidden = scroll("80Gzt")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(moved_top == moved_prompt and not moved_hidden, vim.inspect({ moved_top, moved_prompt, moved_hidden }))
+    assert(off_hidden, "shown with its line off screen")
 end
 
 function T.a_reply_posts_to_the_thread_and_shows_under_it()

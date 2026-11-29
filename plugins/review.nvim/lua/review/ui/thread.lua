@@ -39,18 +39,14 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines, each its chunks: the gutter's chunks, then a rail with each comment under its author,
--- then a prompt with the draft reply, with the rest of the window in the line's highlight. Layout has gutter,
+-- The thread as virtual lines from the window's first column, each its chunks: a rail with each comment under its
+-- author, then a prompt with the draft reply, with the rest of the window in the line's highlight. Layout has
 -- line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail, reply_prompt, draft and
 -- replying, which makes the thread as wide as it gets. Also returns the prompt's row and text width.
 function M.rail(thread, layout)
     local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
-    local gutter_width = 0
-    for _, chunk in ipairs(layout.gutter) do
-        gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
-    end
-    local text_width = layout.window_width - gutter_width
+    local text_width = layout.window_width
     local function columns(width)
         return width < 1 and math.floor(text_width * width) or width
     end
@@ -118,7 +114,7 @@ function M.rail(thread, layout)
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
         table.insert(row, { string.rep(" ", right), layout.line_group })
-        return vim.list_extend(vim.deepcopy(layout.gutter), row)
+        return row
     end, rows), { row = prompt_row, width = inner - 2 }
 end
 

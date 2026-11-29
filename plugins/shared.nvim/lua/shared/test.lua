@@ -22,30 +22,37 @@ local function collect(root)
     return tests
 end
 
+local function fail(name, err)
+    io.stdout:write(
+        "FAIL  " .. name .. "\n" .. tostring(err):gsub("^", "      "):gsub("\n", "\n      ") .. "\n"
+    )
+end
+
+local function finish(passed, failed)
+    io.stdout:write(("\n%d passed, %d failed\n"):format(passed, failed))
+    os.exit(failed == 0 and 0 or 1)
+end
+
 function M.run(root)
     -- A file that does not load would leave Neovim open, as nothing else exits.
     local loaded, tests = pcall(collect, root)
     if not loaded then
-        io.stdout:write("FAIL  " .. tostring(tests) .. "\n")
-        os.exit(1)
+        fail("loading the tests", tests)
+        finish(0, 1)
     end
     local failed, passed = 0, 0
     local function run(i)
         local test = tests[i]
         if not test then
-            io.stdout:write(("\n%d passed, %d failed\n"):format(passed, failed))
-            os.exit(failed == 0 and 0 or 1)
+            finish(passed, failed)
         end
         vim.cmd("silent! %bwipeout!")
         local finished = false
         -- Like waiting on a key, which would hang the run.
         vim.defer_fn(function()
             if not finished then
-                io.stdout:write(
-                    "FAIL  " .. test.name .. "\n      Did not finish, like waiting on a key\n"
-                )
-                io.stdout:write(("\n%d passed, %d failed\n"):format(passed, failed + 1))
-                os.exit(1)
+                fail(test.name, "Did not finish, like waiting on a key")
+                finish(passed, failed + 1)
             end
         end, tonumber(os.getenv("TEST_TIMEOUT")) or 10000)
         coroutine.wrap(function()
@@ -55,13 +62,7 @@ function M.run(root)
                 io.stdout:write("ok    " .. test.name .. "\n")
             else
                 failed = failed + 1
-                io.stdout:write(
-                    "FAIL  "
-                        .. test.name
-                        .. "\n"
-                        .. tostring(err):gsub("^", "      "):gsub("\n", "\n      ")
-                        .. "\n"
-                )
+                fail(test.name, err)
             end
             finished = true
             -- Ends keys a test left waiting, like q for its register, which would stop the run in the main loop.

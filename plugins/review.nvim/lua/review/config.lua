@@ -18,7 +18,7 @@ local defaults = {
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,
-        -- Columns of text in a thread's box, or below 1 a ratio of the window's. The box also fits the window.
+        -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.
         min_width = 0.5,
         max_width = 80,
         thread_icon = "",
@@ -66,14 +66,14 @@ function M.set_highlights()
         ReviewThreadAuthor = "Title",
     }
     require("shared.plugin").link(groups)
-    -- On the threads' background: dimmed when resolved, the border, and authors in it.
+    -- On the threads' background: dimmed when resolved, the rail, and the authors.
     local thread_bg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).bg
     local comment = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
     vim.api.nvim_set_hl(0, "ReviewThreadResolved", { fg = comment.fg, bg = thread_bg, italic = comment.italic })
     local border = vim.api.nvim_get_hl(0, { name = "FloatBorder", link = false })
     local author = vim.api.nvim_get_hl(0, { name = "ReviewThreadAuthor", link = false })
-    vim.api.nvim_set_hl(0, "ReviewThreadBorder", { fg = border.fg, bg = thread_bg })
-    vim.api.nvim_set_hl(0, "ReviewThreadBorderAuthor", { fg = author.fg, bg = thread_bg, bold = true })
+    vim.api.nvim_set_hl(0, "ReviewThreadRail", { fg = border.fg, bg = thread_bg })
+    vim.api.nvim_set_hl(0, "ReviewThreadHeader", { fg = author.fg, bg = thread_bg, bold = true })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

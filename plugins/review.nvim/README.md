@@ -17,7 +17,7 @@ require("review").setup({
         enabled = false,
         integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
-        min_width = 0.5, -- Columns of text in a thread's box, or below 1 a ratio of the window's.
+        min_width = 0.5, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
         thread_icon = "",
     },

@@ -119,7 +119,7 @@ local function mark(bufnr)
                 -- The rest of the row keeps the line's background, added or not.
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
-                local virt_lines = require("review.ui.thread").box(thread, {
+                local virt_lines = require("review.ui.thread").rail(thread, {
                     gutter = gutter_chunks(bufnr, line_group),
                     indent = vim.fn.strdisplaywidth(line_text:match("^%s*")),
                     line_group = line_group,

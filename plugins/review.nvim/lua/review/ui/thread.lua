@@ -1,7 +1,7 @@
--- A thread's comments, in a box of virtual lines under its line or in a float.
+-- A thread's comments, on a rail of virtual lines under its line or in a float.
 local M = {}
 
--- Box
+-- Rail
 
 -- The text split into lines of at most the width, at words. Lines that fit stay as they are, keeping code aligned.
 local function wrap(text, width)
@@ -39,22 +39,12 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- A border as chunks, like "╭─ label ───╮", for a box with text the inner width.
-local function border(left, label, right, inner, groups)
-    if label == "" then
-        return { { left .. string.rep("─", inner + 2) .. right, groups.border } }
-    end
-    label = vim.fn.strcharpart(label, 0, inner - 2)
-    local fill = inner - 1 - vim.fn.strdisplaywidth(label)
-    return { { left .. "─", groups.border }, { " " .. label .. " ", groups.label }, { string.rep("─", fill) .. right, groups.border } }
-end
-
--- The thread as virtual lines, each its chunks: the gutter's chunks, then the box at the indent, with the indent and
--- the rest of the window in the line's highlight. Layout has gutter, indent, line_group, window_width, min_width,
--- max_width, outdated and icon.
-function M.box(thread, layout)
-    local groups = thread.resolved and { border = "ReviewThreadResolved", label = "ReviewThreadResolved", text = "ReviewThreadResolved" }
-        or { border = "ReviewThreadBorder", label = "ReviewThreadBorderAuthor", text = "ReviewThread" }
+-- The thread as virtual lines, each its chunks: the gutter's chunks, then at the indent a rail with each comment
+-- under its author, with the indent and the rest of the window in the line's highlight. Layout has gutter, indent,
+-- line_group, window_width, min_width, max_width, outdated and icon.
+function M.rail(thread, layout)
+    local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolved", text = "ReviewThreadResolved" }
+        or { rail = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThread" }
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
@@ -63,26 +53,34 @@ function M.box(thread, layout)
     local function columns(width)
         return width < 1 and math.floor(text_width * width) or width
     end
-    local room = text_width - layout.indent - 4
+    -- "┃ " before the text and a space after it.
+    local room = text_width - layout.indent - 3
     local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
-    local tags = table.concat(vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {}), " · ")
-    local wrapped, widest = {}, math.min(columns(layout.min_width), max_inner)
+    local tags = vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {})
+    -- Each comment as its header, then its lines.
+    local comments, widest = {}, math.min(columns(layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
-        wrapped[i] = wrap(comment.body, max_inner)
-        for _, line in ipairs(wrapped[i]) do
+        local header = i == 1 and table.concat(vim.list_extend({ layout.icon .. " " .. comment.author }, tags), " · ") or comment.author
+        comments[i] = { header = vim.fn.strcharpart(header, 0, max_inner), lines = wrap(comment.body, max_inner) }
+        widest = math.max(widest, vim.fn.strdisplaywidth(comments[i].header))
+        for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
-    for i, comment in ipairs(thread.comments) do
-        local author = i == 1 and layout.icon .. " " .. comment.author or comment.author
-        table.insert(rows, border(i == 1 and "╭" or "├", author, i == 1 and "╮" or "┤", inner, groups))
-        for _, line in ipairs(wrapped[i]) do
-            table.insert(rows, { { "│ ", groups.border }, { pad(line, inner), groups.text }, { " │", groups.border } })
+    local function add(text, group)
+        table.insert(rows, { { "┃ ", groups.rail }, { pad(text, inner) .. " ", group } })
+    end
+    for i, comment in ipairs(comments) do
+        if i > 1 then
+            add("", groups.text)
+        end
+        add(comment.header, groups.header)
+        for _, line in ipairs(comment.lines) do
+            add(line, groups.text)
         end
     end
-    table.insert(rows, border("╰", tags, "╯", inner, groups))
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
         table.insert(row, 1, { string.rep(" ", layout.indent), layout.line_group })

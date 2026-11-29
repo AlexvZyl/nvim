@@ -1,6 +1,6 @@
 -- Runs the tests of a plugin, with FILTER=text only the ones with it in their name, then exits with whether they
 -- passed. Each test runs in the main loop, which is where typed keys change the mode and mark a buffer modified, and
--- can wait for it.
+-- can wait for it. A test that does not finish in TEST_TIMEOUT milliseconds, by default 10000, fails the run.
 local M = {}
 
 -- Every function of the tests/test_*.lua modules of the plugin, sorted by file and name.
@@ -32,6 +32,15 @@ function M.run(root)
             os.exit(failed == 0 and 0 or 1)
         end
         vim.cmd("silent! %bwipeout!")
+        local finished = false
+        -- Like waiting on a key, which would hang the run.
+        vim.defer_fn(function()
+            if not finished then
+                io.stdout:write("FAIL  " .. test.name .. "\n      Did not finish, like waiting on a key\n")
+                io.stdout:write(("\n%d passed, %d failed\n"):format(passed, failed + 1))
+                os.exit(1)
+            end
+        end, tonumber(os.getenv("TEST_TIMEOUT")) or 10000)
         coroutine.wrap(function()
             local ok, err = pcall(test.fn)
             if ok then
@@ -41,6 +50,9 @@ function M.run(root)
                 failed = failed + 1
                 io.stdout:write("FAIL  " .. test.name .. "\n" .. tostring(err):gsub("^", "      "):gsub("\n", "\n      ") .. "\n")
             end
+            finished = true
+            -- Ends keys a test left waiting, like q for its register, which would stop the run in the main loop.
+            vim.api.nvim_input("<Esc>")
             vim.schedule(function()
                 run(i + 1)
             end)

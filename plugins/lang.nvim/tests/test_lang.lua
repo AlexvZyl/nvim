@@ -114,23 +114,17 @@ function T.saving_leaves_the_buffer_as_it_is_until_format_on_save_is_on()
     assert(vim.deep_equal(lines, { "text   ", "more\t" }), vim.inspect(lines))
 end
 
+-- What is written, with the buffer left unmodified.
 function T.format_on_save_trims_trailing_whitespace_keeping_the_cursor()
     lang.toggle_format_on_save()
     local ok, lines = pcall(write_with_trailing_whitespace)
     local cursor = vim.api.nvim_win_get_cursor(0)
     lang.toggle_format_on_save()
-    assert(ok, lines)
-    assert(vim.deep_equal(lines, { "text", "more" }), vim.inspect(lines))
-    assert(cursor[1] == 2 and cursor[2] == 2, vim.inspect(cursor))
-end
-
-function T.format_on_save_writes_the_formatted_buffer()
-    lang.toggle_format_on_save()
-    pcall(write_with_trailing_whitespace)
-    lang.toggle_format_on_save()
     local written = vim.fn.readfile(vim.api.nvim_buf_get_name(0))
+    assert(ok, lines)
     assert(vim.deep_equal(written, { "text", "more" }), vim.inspect(written))
     assert(not vim.bo.modified, "modified after saving")
+    assert(cursor[1] == 2 and cursor[2] == 2, vim.inspect(cursor))
 end
 
 function T.formatting_uses_the_client_set_for_the_filetype()
@@ -170,22 +164,18 @@ function T.completion_items_are_padded_with_their_kind_icon_and_highlight()
     assert(item.kind_hlgroup == "@variable", vim.inspect(item))
 end
 
-function T.long_completion_labels_are_cut()
-    local completion = require("lang.completion")
-    local item = completion.format_item({ label = ("x"):rep(40), kind = 999 })
-    assert(
-        item.abbr:find("…", 1, true) and item.kind == completion.kind_icons.Unknown,
-        vim.inspect(item)
-    )
-end
-
 -- By the width they take, so they are not cut inside a character and line up.
-function T.multibyte_completion_labels_are_cut_and_padded_by_width()
+function T.long_completion_labels_are_cut_by_width()
     local completion = require("lang.completion")
-    local item = completion.format_item({ label = "a" .. ("é"):rep(30), detail = ("é"):rep(60) })
+    local item = completion.format_item({
+        label = "a" .. ("é"):rep(30),
+        detail = ("é"):rep(60),
+        kind = 999,
+    })
     local abbr, menu = vim.fn.strdisplaywidth(item.abbr), vim.fn.strdisplaywidth(item.menu)
     assert(abbr == 50 and item.abbr:find("é…", 1, true), item.abbr)
     assert(menu == 50 and item.menu:find("é…", 1, true), item.menu)
+    assert(item.kind == completion.kind_icons.Unknown, vim.inspect(item))
 end
 
 -- Treesitter

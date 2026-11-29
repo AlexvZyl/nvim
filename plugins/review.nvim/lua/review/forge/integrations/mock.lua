@@ -4,11 +4,18 @@ Mock.__index = Mock
 
 -- The state: { requests = { { id, url, branch, threads } } }. A thread is { id, path, line, commit, resolved,
 -- comments = { { author, body } } }, at a line of the file, by its repo path, at the commit.
+-- Without the file, none. Unreadable, also with why.
 function Mock.read(file)
+    if not vim.uv.fs_stat(file) then
+        return { requests = {} }
+    end
     local ok, state = pcall(function()
         return vim.json.decode(table.concat(vim.fn.readfile(file), "\n"))
     end)
-    return ok and type(state) == "table" and state or { requests = {} }
+    if ok and type(state) == "table" and type(state.requests) == "table" then
+        return state
+    end
+    return { requests = {} }, ("Could not read the mock forge's %s: %s"):format(file, ok and "no requests" or state)
 end
 
 function Mock.write(file, state)
@@ -16,10 +23,10 @@ function Mock.write(file, state)
     vim.fn.writefile({ vim.json.encode(state) }, file)
 end
 
--- Takes the forge options. Replies are by git's user.
+-- Takes the forge options. Replies are by git's user, and changes take the delay, like a forge's process.
 function Mock.new(options)
     local user = require("review.git").run("config", "user.name")
-    return setmetatable({ file = options.mock_file, author = user and vim.trim(user) or "you" }, Mock)
+    return setmetatable({ file = options.mock_file, author = user and vim.trim(user) or "you", delay = options.mock_delay or 0 }, Mock)
 end
 
 -- Calls back later, like a forge's process would.
@@ -30,9 +37,27 @@ local function later(callback, ...)
     end)
 end
 
+-- Changes the state after the delay, then calls back with what the change returns.
+function Mock:change(callback, change)
+    vim.defer_fn(function()
+        local state, unreadable = Mock.read(self.file)
+        -- Kept to fix rather than written over.
+        if unreadable then
+            return callback(nil, unreadable)
+        end
+        local result, reason = change(state)
+        Mock.write(self.file, state)
+        callback(result, reason)
+    end, self.delay)
+end
+
 -- Calls back with the threads of the branch's pull request, or nil and why there are none.
 function Mock:threads(branch, callback)
-    for _, request in ipairs(Mock.read(self.file).requests) do
+    local state, unreadable = Mock.read(self.file)
+    if unreadable then
+        vim.notify(unreadable, vim.log.levels.WARN)
+    end
+    for _, request in ipairs(state.requests) do
         if request.branch == branch then
             return later(callback, request.threads)
         end
@@ -42,59 +67,65 @@ end
 
 -- Adds the reply to the thread, calling back with the comment, or nil and why it was not added.
 function Mock:reply(thread, body, callback)
-    local state = Mock.read(self.file)
+    self:change(callback, function(state)
+        for _, request in ipairs(state.requests) do
+            for _, stored in ipairs(request.threads) do
+                if stored.id == thread.id then
+                    local comment = { author = self.author, body = body }
+                    table.insert(stored.comments, comment)
+                    return comment
+                end
+            end
+        end
+        return nil, "No thread " .. thread.id
+    end)
+end
+
+-- The stored thread's comment of the index, its thread and the thread's request, or nil and why when it is not ours.
+local function own_comment(self, state, thread, index)
     for _, request in ipairs(state.requests) do
         for _, stored in ipairs(request.threads) do
-            if stored.id == thread.id then
-                local comment = { author = self.author, body = body }
-                table.insert(stored.comments, comment)
-                Mock.write(self.file, state)
-                return later(callback, comment)
+            local comment = stored.id == thread.id and stored.comments[index]
+            if comment and comment.author == self.author then
+                return comment, stored, request
+            elseif comment then
+                return nil, "Not your comment"
             end
         end
     end
-    later(callback, nil, "No thread " .. thread.id)
+    return nil, "No comment " .. index .. " in thread " .. thread.id
 end
 
 -- Sets the body of the thread's comment of the index, when it is ours, calling back with the comment, or nil and why
 -- it was not set.
 function Mock:edit(thread, index, body, callback)
-    local state = Mock.read(self.file)
-    for _, request in ipairs(state.requests) do
-        for _, stored in ipairs(request.threads) do
-            local comment = stored.id == thread.id and stored.comments[index]
-            if comment and comment.author == self.author then
-                comment.body = body
-                Mock.write(self.file, state)
-                return later(callback, comment)
-            elseif comment then
-                return later(callback, nil, "Not your comment")
-            end
+    self:change(callback, function(state)
+        local comment, reason = own_comment(self, state, thread, index)
+        if not comment then
+            return nil, reason
         end
-    end
-    later(callback, nil, "No comment " .. index .. " in thread " .. thread.id)
+        comment.body = body
+        return comment
+    end)
 end
 
 -- Deletes the thread's comment of the index, when it is ours, and the thread with its last comment, calling back
 -- with true, or nil and why it was not deleted.
 function Mock:delete(thread, index, callback)
-    local state = Mock.read(self.file)
-    for _, request in ipairs(state.requests) do
-        for position, stored in ipairs(request.threads) do
-            local comment = stored.id == thread.id and stored.comments[index]
-            if comment and comment.author == self.author then
-                table.remove(stored.comments, index)
-                if #stored.comments == 0 then
-                    table.remove(request.threads, position)
-                end
-                Mock.write(self.file, state)
-                return later(callback, true)
-            elseif comment then
-                return later(callback, nil, "Not your comment")
+    self:change(callback, function(state)
+        local comment, stored, request = own_comment(self, state, thread, index)
+        if not comment then
+            return nil, stored
+        end
+        table.remove(stored.comments, index)
+        for position, other in ipairs(#stored.comments == 0 and request.threads or {}) do
+            if other == stored then
+                table.remove(request.threads, position)
+                break
             end
         end
-    end
-    later(callback, nil, "No comment " .. index .. " in thread " .. thread.id)
+        return true
+    end)
 end
 
 return Mock

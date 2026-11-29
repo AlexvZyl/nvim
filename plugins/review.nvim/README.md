@@ -17,13 +17,15 @@ require("review").setup({
         enabled = false,
         integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
+        mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
         min_width = 0.6, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
         rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         editable_mark = "▎", -- Against the rail on what i goes to in a thread, one cell.
         thread_icon = "󰅺",
         synced_icon = "󰄴", -- At a thread's top right when nothing is unsent.
-        dirty_icon = "󰝦", -- Instead, with a draft or something sending.
+        dirty_icon = "󰝦", -- Instead, with a draft.
+        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" }, -- Spun through while sending.
         outdated_icon = "",
         reply_prompt = ">", -- Before a reply, one cell.
     },

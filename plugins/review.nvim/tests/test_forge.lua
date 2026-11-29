@@ -59,11 +59,12 @@ local function wait_for_threads()
     end)
 end
 
--- Reviews file.txt with threads on and the branch's pull request having the threads. Returns its buffer and the
--- panel's.
-local function review(threads)
+-- Reviews file.txt with threads on and the branch's pull request having the threads, the mock answering changes
+-- after the delay, by default at once. Returns its buffer and the panel's.
+local function review(threads, mock_delay)
     store({ { id = 1, branch = "branch", threads = threads } })
     config.options.forge.enabled = true
+    config.options.forge.mock_delay = mock_delay or 0
     local main, _, panel_buf = h.review("file.txt")
     wait_for_threads()
     return vim.api.nvim_win_get_buf(main), panel_buf
@@ -470,6 +471,33 @@ function T.a_branch_without_a_pull_request_says_so()
     assert(warned == "No pull request for branch", warned)
 end
 
+-- The messages notified while running the function, with their levels.
+local function notified(fn)
+    local messages, notify = {}, vim.notify
+    vim.notify = function(message, level)
+        table.insert(messages, { message = message, level = level })
+    end
+    local ok, err = pcall(fn)
+    vim.notify = notify
+    assert(ok, err)
+    return messages
+end
+
+function T.an_unreadable_mock_file_warns()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    local messages = notified(function()
+        vim.fn.mkdir(git_dir .. "/review", "p")
+        vim.fn.writefile({ "{ not json" }, git_dir .. "/review/mock-forge.json")
+        config.options.forge.enabled = true
+        h.review("file.txt")
+        wait_for_threads()
+    end)
+    finish()
+    assert(#messages == 1 and messages[1].level == vim.log.levels.WARN, vim.inspect(messages))
+    assert(messages[1].message:find("mock-forge.json", 1, true), vim.inspect(messages))
+end
+
 function T.threads_load_again_on_refresh()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "First") })
@@ -642,18 +670,32 @@ function T.threads_say_at_the_top_right_whether_they_are_synced_or_have_drafts()
 end
 
 -- Until the forge has it.
-function T.a_thread_is_dirty_while_its_reply_is_sent()
+-- Spinning in the dirty colour, as a forge's process takes a while.
+function T.a_thread_spins_while_its_reply_is_sent()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    local buf = review({ thread(3, "Why?") })
+    local buf = review({ thread(3, "Why?") }, 400)
     reply(3, "Sent")
     h.press("<CR>")
-    local sending = status_chunk(buf, 3)
-    vim.wait(1000, function()
+    local frames = {}
+    for _ = 1, 3 do
+        local chunk = status_chunk(buf, 3)
+        frames[#frames + 1] = chunk[1]
+        assert(chunk[2] == "ReviewThreadDirty", vim.inspect(chunk))
+        vim.wait(110)
+    end
+    local posted_early = #stored_comments()
+    vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
     end)
     local sent = status_chunk(buf, 3)
     finish()
-    assert(sending[1] == config.options.forge.dirty_icon and sent[1] == config.options.forge.synced_icon, vim.inspect({ sending, sent }))
+    local icons = config.options.forge.sending_icons
+    for _, frame in ipairs(frames) do
+        assert(vim.tbl_contains(icons, frame), vim.inspect(frames))
+    end
+    assert(frames[1] ~= frames[2] and frames[2] ~= frames[3], vim.inspect(frames))
+    assert(posted_early == 1, posted_early)
+    assert(sent[1] == config.options.forge.synced_icon, vim.inspect(sent))
 end
 
 function T.a_closed_reply_keeps_its_draft_on_the_prompt()
@@ -685,9 +727,9 @@ end
 -- Stepping into threads
 
 -- Reviews with threads on lines 3 and 5, the cursor on the main window.
-local function review_to_step()
+local function review_to_step(mock_delay)
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    local buf = review({ thread(3, "Why?"), thread(5, "And this?", { id = 5 }) })
+    local buf = review({ thread(3, "Why?"), thread(5, "And this?", { id = 5 }) }, mock_delay)
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
     return buf, main
@@ -1191,6 +1233,19 @@ function T.saving_an_emptied_comment_deletes_it()
     assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
 end
 
+function T.changing_someone_elses_comment_warns()
+    local _, main = step_to_own_comment()
+    h.input("4k")
+    local messages = notified(function()
+        h.input("dd")
+    end)
+    local stayed = vim.api.nvim_get_current_win() ~= main and not vim.bo.modifiable
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(stayed, "left the thread")
+    assert(vim.deep_equal(messages, { { message = "Only your comments can be changed", level = vim.log.levels.WARN } }), vim.inspect(messages))
+end
+
 function T.i_goes_to_the_nearest_editable_text()
     local _, main = step_to_own_comment(nil, { { author = "reviewer", body = "No" } })
     h.input("3k")
@@ -1264,6 +1319,32 @@ function T.esc_in_a_thread_stays_there()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(stayed and row == last_row, vim.inspect({ stayed, row, last_row }))
+end
+
+-- The view shows it spinning too.
+function T.the_thread_view_spins_while_sending()
+    local buf, main = review_to_step(400)
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    h.input("Sent<CR>")
+    local function view_icon()
+        local first = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
+        for _, icon in ipairs(config.options.forge.sending_icons) do
+            if first:find(icon, 1, true) then
+                return icon
+            end
+        end
+    end
+    local in_view, first = vim.api.nvim_get_current_win() ~= main, view_icon()
+    vim.wait(220)
+    local later = view_icon()
+    vim.wait(2000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(in_view and first and later and first ~= later, vim.inspect({ in_view, first, later }))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

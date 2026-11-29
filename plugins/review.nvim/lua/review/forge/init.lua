@@ -26,6 +26,8 @@ M.drafts = {}
 M.edit_drafts = {}
 -- Replies, edits and deletes sent and not done, by thread id.
 local sending = {}
+-- Spins the status of threads sending, with its frame of the sending icons.
+local spinner = { frame = 1 }
 -- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
 -- first row and rows in the mark, and its reply prompt's and comments' texts: their rows in the mark, column and
 -- width.
@@ -40,6 +42,8 @@ local place_reply
 local viewing
 -- Fills and places the view again, defined with it.
 local refresh_view
+-- Spins the status of threads sending, defined with the spinner.
+local spin
 -- Marks what i goes to in the view, defined with it.
 local mark_editable
 -- Scrolling the code with the view, defined with it.
@@ -190,7 +194,7 @@ local function mark(bufnr)
                 editable_mark = options.editable_mark,
                 dirty = dirty(thread),
                 synced_icon = options.synced_icon,
-                dirty_icon = options.dirty_icon,
+                dirty_icon = (sending[thread.id] or 0) > 0 and options.sending_icons[spinner.frame] or options.dirty_icon,
                 replying = ours and not replying.comment,
                 editing = ours and replying.comment and { index = replying.comment, body = replying.body } or nil,
             })
@@ -343,7 +347,51 @@ function M.stop()
     end
     integration, M.threads, M.missing_reason, M.open_counts, rails_by_mark, texts_at = nil, {}, nil, {}, {}, {}
     M.drafts, M.edit_drafts, sending = {}, {}, {}
+    if spinner.timer then
+        spinner.timer:close()
+        spinner.timer = nil
+    end
     drawn_widths = {}
+end
+
+-- Shows the next frame of the sending icons on threads sending, in their marks and the view. Stops once none are.
+local function next_frame()
+    local icons = config.options.forge.sending_icons
+    spinner.frame = spinner.frame % #icons + 1
+    local spinning = false
+    for bufnr, rails_by_id in pairs(rails_by_mark) do
+        for mark_id, rails in pairs(rails_by_id) do
+            for _, rail in ipairs(rails) do
+                if (sending[rail.thread.id] or 0) > 0 and vim.api.nvim_buf_is_valid(bufnr) then
+                    spinning = true
+                    local found = vim.api.nvim_buf_get_extmark_by_id(bufnr, namespace, mark_id, { details = true })
+                    for _, chunk in ipairs(found[3] and found[3].virt_lines[rail.first_row] or {}) do
+                        if chunk[2] == "ReviewThreadDirty" then
+                            chunk[1] = icons[spinner.frame]
+                        end
+                    end
+                    if found[3] then
+                        vim.api.nvim_buf_set_extmark(bufnr, namespace, found[1], 0, { id = mark_id, virt_lines = found[3].virt_lines, virt_lines_leftcol = true })
+                    end
+                end
+            end
+        end
+        if viewing and viewing.bufnr == bufnr and spinning then
+            refresh_view()
+        end
+    end
+    if not spinning and spinner.timer then
+        spinner.timer:close()
+        spinner.timer = nil
+    end
+end
+
+-- Starts the spinner, if not spinning.
+function spin()
+    if not spinner.timer then
+        spinner.timer = vim.uv.new_timer()
+        spinner.timer:start(100, 100, vim.schedule_wrap(guarded(next_frame)))
+    end
 end
 
 -- Draws the buffer's threads again, like after its gutter changed width.
@@ -561,6 +609,7 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
         end
         local posting = generation
         sending[thread.id] = (sending[thread.id] or 0) + 1
+        spin()
         M.redraw(bufnr)
         local function posted(_, reason)
             if posting ~= generation then
@@ -839,6 +888,11 @@ local function write_from_view(key, only_edit)
     local nearest = nearest_editable(key)
     local comment, start = nearest.comment, nearest.start
     if only_edit and not (comment and nearest.start.on_text) then
+        warn("Only your comments can be changed")
+        -- With the motion or character it takes, like Neovim on text it can't change.
+        if vim.tbl_contains({ "d", "c", "<", ">", "r" }, key:sub(-1)) then
+            pcall(vim.fn.getcharstr)
+        end
         return
     end
     close_view()

@@ -18,6 +18,8 @@ local defaults = {
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,
+        -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
+        mock_delay = 800,
         -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.
         min_width = 0.6,
         max_width = 80,
@@ -28,6 +30,8 @@ local defaults = {
         -- At a thread's top right: nothing unsent, or a draft or something sending.
         synced_icon = "󰄴",
         dirty_icon = "󰝦",
+        -- Spun through while sending.
+        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" },
         outdated_icon = "",
         -- Before a reply, one cell.
         reply_prompt = ">",

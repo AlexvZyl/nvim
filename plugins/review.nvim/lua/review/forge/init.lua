@@ -133,7 +133,7 @@ end
 -- Draws the buffer's threads again, like after its gutter changed width.
 M.redraw = guarded(marks.redraw)
 
-M.jump = marks.jump
+M.jump = guarded(View.jump)
 
 -- Shows or hides the marks.
 M.toggle = guarded(function()

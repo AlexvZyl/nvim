@@ -269,21 +269,15 @@ function M.text_of(found, comment)
     return found and (comment and found.texts[comment] or found.prompt)
 end
 
--- Jumps to the next or previous thread's line, like to hunks.
-function M.jump(forward)
-    local bufnr, cursor_line = vim.api.nvim_get_current_buf(), vim.fn.line(".")
-    local target
+-- Every thread of the buffer with its line, in the order they show.
+function M.threads_in(bufnr)
+    local threads = {}
     for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.namespace, 0, -1, {})) do
-        local line = found[2] + 1
-        if forward and line > cursor_line then
-            target = target or line
-        elseif not forward and line < cursor_line then
-            target = line
+        for _, rail in ipairs((rails_by_mark[bufnr] or {})[found[1]] or {}) do
+            table.insert(threads, { line = found[2] + 1, thread = rail.thread })
         end
     end
-    if target then
-        vim.api.nvim_win_set_cursor(0, { target, 0 })
-    end
+    return threads
 end
 
 -- Spinner

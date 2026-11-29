@@ -54,7 +54,7 @@ require("review").setup({
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread on the cursor line, Enter posts it, Esc or q keeps the draft. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
-| - | `require("review").next_thread()` / `prev_thread()` | Jumps to a thread. |
+| - | `require("review").next_thread()` / `prev_thread()` | Steps into the next or previous thread, also from inside one. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |
 | - | `require("review").panel()` | Toggles the panel. |
 | - | `require("review").view([view])` | Sets or gives the view. |

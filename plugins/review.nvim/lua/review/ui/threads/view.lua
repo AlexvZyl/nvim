@@ -506,4 +506,32 @@ function View.step_in()
     end
 end
 
+-- Steps into the next or previous thread, on its first row, from the thread it is in or the cursor's line, like
+-- the hunk jumps. Threads under a line are after it.
+function View.jump(forward)
+    local open = state.open_view
+    local winid = open and open.parent or vim.api.nvim_get_current_win()
+    local bufnr, cursor_line = vim.api.nvim_win_get_buf(winid), vim.fn.line(".", winid)
+    local threads, target = marks.threads_in(bufnr), nil
+    for i, found in ipairs(threads) do
+        if open and found.line == open.line and found.thread.id == open.thread.id then
+            target = threads[i + (forward and 1 or -1)]
+            break
+        elseif not open and forward and found.line >= cursor_line then
+            target = found
+            break
+        elseif not open and not forward and found.line < cursor_line then
+            target = found
+        end
+    end
+    if target then
+        -- The code scrolled to the thread's line first, for the thread to show.
+        if open then
+            open:close()
+        end
+        go_to_line(winid, target.line)
+        View.open(winid, bufnr, target.line, target.thread, false)
+    end
+end
+
 return View

@@ -435,25 +435,40 @@ function T.short_threads_are_as_wide_as_the_min_width_in_columns_or_a_ratio()
     assert(as_ratio[1] == math.floor(text_width / 2) + 4, vim.inspect({ as_ratio, text_width }))
 end
 
-function T.jumping_goes_to_the_next_and_previous_threads()
+-- Into each thread on its first row, those under a line in order, staying at the last like the hunk jumps.
+function T.jumping_steps_into_the_next_and_previous_threads()
     h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3", [7] = "mod 7" }))
-    review({ thread(3, "First"), thread(7, "Second", { id = 7 }) })
-    local review_api = require("review")
+    local buf = review({
+        thread(3, "First"),
+        thread(3, "Also first", { id = 33 }),
+        thread(7, "Second", { id = 7 }),
+    })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
-    local lines = {}
-    for _, jump in ipairs({
-        "next_thread",
-        "next_thread",
-        "next_thread",
-        "prev_thread",
-        "prev_thread",
-    }) do
-        review_api[jump]()
-        table.insert(lines, vim.fn.line("."))
+    local review_api, jumped = require("review"), {}
+    for _, jump in ipairs({ "next", "next", "next", "next", "prev", "prev", "prev" }) do
+        review_api[jump .. "_thread"]()
+        local view = require("review.forge.state").open_view
+        table.insert(jumped, { view and view.thread.id, vim.fn.line(".") })
     end
     finish()
-    -- Stays at the last, like the hunk jumps.
-    assert(vim.deep_equal(lines, { 3, 7, 7, 3, 3 }), vim.inspect(lines))
+    local expected = { { 3, 1 }, { 33, 1 }, { 7, 1 }, { 7, 1 }, { 33, 1 }, { 3, 1 }, { 3, 1 } }
+    assert(vim.deep_equal(jumped, expected), vim.inspect(jumped))
+end
+
+-- From line 1 to a thread off screen, which the code scrolls to.
+function T.jumping_to_a_thread_off_screen_shows_it()
+    h.repo(h.lines(200), h.edit(h.lines(200), { [150] = "mod 150" }))
+    local buf = review({ thread(150, "Far") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    require("review").next_thread()
+    local view = require("review.forge.state").open_view
+    local hidden = view and vim.api.nvim_win_get_config(view.winid).hide
+    finish()
+    assert(view and not hidden, vim.inspect({ view ~= nil, hidden }))
 end
 
 function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()
@@ -1136,6 +1151,23 @@ function T.moving_by_more_than_a_line_skips_threads()
     local stayed, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
     finish()
     assert(stayed and line == 4, vim.inspect({ stayed, line }))
+end
+
+-- From inside a thread, to the next and previous on their first rows.
+function T.jumping_from_inside_a_thread_goes_to_the_next_and_previous()
+    review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    require("review").next_thread()
+    local next_view = require("review.forge.state").open_view
+    local next_thread, next_row = next_view and next_view.thread.id, vim.fn.line(".")
+    require("review").prev_thread()
+    local prev_view = require("review.forge.state").open_view
+    local prev_thread, prev_row = prev_view and prev_view.thread.id, vim.fn.line(".")
+    finish()
+    assert(next_thread == 5 and next_row == 1, vim.inspect({ next_thread, next_row }))
+    assert(prev_thread == 3 and prev_row == 1, vim.inspect({ prev_thread, prev_row }))
 end
 
 function T.i_in_a_thread_writes_a_reply_on_its_prompt()

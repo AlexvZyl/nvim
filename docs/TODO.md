@@ -32,6 +32,18 @@
   option (height, width, border, align, and highlight from #42686), fixing neovim/neovim#38248. Then replace the
   hack with `vim.opt.completepopup = "border:rounded"`.
 
+- [ ] Format on save with `async = true`, like kotlin with efm, still lands after the write and leaves the buffer
+  modified, now that it runs on BufWritePre.
+
+## winbar.nvim
+
+- [ ] Lines set by the API in a buffer that is not current fire no OptionSet for `modified` in 0.13, so the mark in
+  its window waits for the next event.
+
+## alex.nvim
+
+- [ ] Has no tests, so the long session loop skips it.
+
 ## Benchmarks
 
 - [ ] Alternate the two sides run by run instead of reusing cached results.

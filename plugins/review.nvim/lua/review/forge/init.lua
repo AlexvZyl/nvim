@@ -22,10 +22,9 @@ M.open_counts = {}
 M.shown = true
 -- Drafts of replies by thread id, kept when the reply closes unsent.
 M.drafts = {}
--- Threads by mark id, by buffer.
-local threads_by_mark = {}
--- Each mark's reply prompt, its row and text width, by mark id, by buffer.
-local prompts_by_mark = {}
+-- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
+-- first row and rows in the mark, and its reply prompt's row in the mark, column and text width.
+local rails_by_mark = {}
 -- The open reply: its window, the thread, its line and buffer, and the window it is over.
 local replying
 -- Moves the reply with its line, defined with the reply.
@@ -86,19 +85,19 @@ local function buffer_text(bufnr)
     return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
 end
 
--- The cells before the rail, all of the statuscolumn but its last two, like the line's: a space, its sign and the
--- diff background of its number on a changed line, else blank numbers.
+-- The cells before the rail, all of the statuscolumn but its last three: on a changed line its sign after a space,
+-- in the diff background of its number, else blank in Normal's.
 local function gutter_chunks(winid, bufnr, line_group)
     -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
     local buffer = require("review.ui.buffer").get(bufnr)
-    local width = math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 2, 0)
+    local width = math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 3, 0)
     local sign = line_group and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
     if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
-        return width > 0 and { { string.rep(" ", width), line_group and line_group .. "Nr" or "LineNr" } } or {}
+        return width > 0 and { { string.rep(" ", width), line_group and line_group .. "Nr" or "Normal" } } or {}
     end
     local number_group = line_group .. "Nr"
     local sign_group = line_group == "ReviewLocalAdd" and "ReviewSignLocalAdd" or "ReviewSignAdd"
-    local chunks = { { " ", "LineNr" }, { sign, { number_group, sign_group } } }
+    local chunks = { { " ", number_group }, { sign, { number_group, sign_group } } }
     local rest = width - 1 - vim.fn.strdisplaywidth(sign)
     if rest > 0 then
         table.insert(chunks, { string.rep(" ", rest), number_group })
@@ -126,7 +125,7 @@ end
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
 local function mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
-    threads_by_mark[bufnr], prompts_by_mark[bufnr] = {}, {}
+    rails_by_mark[bufnr] = {}
     if not M.shown then
         return
     end
@@ -135,33 +134,50 @@ local function mark(bufnr)
     local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
     local window_width = vim.api.nvim_win_get_width(winid)
     drawn_widths[bufnr] = window_width
+    -- The threads by line, with whether each is outdated.
+    local threads_by_line, lines = {}, {}
     for _, thread in ipairs(M.threads) do
         if thread.path == repo_path then
             text = text or buffer_text(bufnr)
             local line, outdated = line_in(thread, text, diffs)
             if line then
                 line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
-                -- The rest of the row keeps the line's background, added or not.
-                local line_group = require("review.ui.render").changed_lines(bufnr)[line]
-                local options = config.options.forge
-                local virt_lines, prompt = require("review.ui.thread").rail(thread, {
-                    gutter = gutter_chunks(winid, bufnr, line_group),
-                    line_group = line_group,
-                    window_width = window_width,
-                    min_width = options.min_width,
-                    max_width = options.max_width,
-                    outdated = outdated,
-                    icon = options.thread_icon,
-                    outdated_icon = options.outdated_icon,
-                    rail = options.rail,
-                    reply_prompt = options.reply_prompt,
-                    draft = M.drafts[thread.id],
-                    replying = replying ~= nil and replying.bufnr == bufnr and replying.thread == thread,
-                })
-                local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
-                threads_by_mark[bufnr][id], prompts_by_mark[bufnr][id] = thread, prompt
+                if not threads_by_line[line] then
+                    threads_by_line[line] = {}
+                    table.insert(lines, line)
+                end
+                table.insert(threads_by_line[line], { thread = thread, outdated = outdated })
             end
         end
+    end
+    for _, line in ipairs(lines) do
+        local virt_lines, rails = {}, {}
+        for _, found in ipairs(threads_by_line[line]) do
+            local thread, outdated = found.thread, found.outdated
+            -- The rest of the row keeps the line's background, added or not.
+            local line_group = require("review.ui.render").changed_lines(bufnr)[line]
+            local options = config.options.forge
+            local rail_lines, prompt = require("review.ui.thread").rail(thread, {
+                gutter = gutter_chunks(winid, bufnr, line_group),
+                line_group = line_group,
+                window_width = window_width,
+                min_width = options.min_width,
+                max_width = options.max_width,
+                outdated = outdated,
+                icon = options.thread_icon,
+                outdated_icon = options.outdated_icon,
+                rail = options.rail,
+                reply_prompt = options.reply_prompt,
+                draft = M.drafts[thread.id],
+                replying = replying ~= nil and replying.bufnr == bufnr and replying.thread.id == thread.id,
+            })
+            local first_row = #virt_lines + 1
+            vim.list_extend(virt_lines, rail_lines)
+            prompt.row = first_row + prompt.row - 1
+            table.insert(rails, { thread = thread, first_row = first_row, rows = #rail_lines, prompt = prompt })
+        end
+        local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
+        rails_by_mark[bufnr][id] = rails
     end
     if viewing and viewing.bufnr == bufnr then
         refresh_view()
@@ -294,13 +310,13 @@ function M.stop()
     cursors = {}
     generation = generation + 1
     vim.api.nvim_clear_autocmds({ group = augroup })
-    for bufnr in pairs(threads_by_mark) do
+    for bufnr in pairs(rails_by_mark) do
         if vim.api.nvim_buf_is_valid(bufnr) then
             vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
         end
     end
-    integration, M.threads, M.missing_reason, M.open_counts, threads_by_mark, texts_at = nil, {}, nil, {}, {}, {}
-    prompts_by_mark, M.drafts = {}, {}
+    integration, M.threads, M.missing_reason, M.open_counts, rails_by_mark, texts_at = nil, {}, nil, {}, {}, {}
+    M.drafts = {}
     drawn_widths = {}
 end
 
@@ -329,14 +345,21 @@ function M.active()
     return integration ~= nil
 end
 
--- The thread on the line of the buffer, and its mark id.
-function M.thread_at(bufnr, line)
+-- The rails under the line of the buffer, and their mark id.
+local function rails_on(bufnr, line)
     for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
-        local thread = (threads_by_mark[bufnr] or {})[found[1]]
-        if thread then
-            return thread, found[1]
+        local rails = (rails_by_mark[bufnr] or {})[found[1]]
+        if rails then
+            return rails, found[1]
         end
     end
+    return {}
+end
+
+-- The first thread under the line of the buffer.
+function M.thread_at(bufnr, line)
+    local rails = rails_on(bufnr, line)
+    return rails[1] and rails[1].thread
 end
 
 -- Shows the thread on the cursor line.
@@ -348,50 +371,42 @@ M.show = guarded(function()
     require("review.ui.thread").show(thread)
 end)
 
--- The mark of the thread on the line, by the thread's id as threads load again.
-local function mark_of(bufnr, line, thread)
-    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
-        local marked = (threads_by_mark[bufnr] or {})[found[1]]
-        if marked and marked.id == thread.id then
-            return found[1]
+-- The thread's rail under the line, by the thread's id as threads load again, and its mark id.
+local function rail_of(bufnr, line, thread)
+    local rails, mark_id = rails_on(bufnr, line)
+    for _, rail in ipairs(rails) do
+        if rail.thread.id == thread.id then
+            return rail, mark_id
         end
     end
 end
 
 -- The threads under the line, in the order they show.
 local function threads_on(bufnr, line)
-    local threads = {}
-    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
-        table.insert(threads, (threads_by_mark[bufnr] or {})[found[1]])
-    end
-    return threads
+    return vim.tbl_map(function(rail)
+        return rail.thread
+    end, rails_on(bufnr, line))
 end
 
--- The screen row, from 0, of a row of the mark's virtual lines, past its line's wrapped rows and the marks before it
--- on the line. Nil when the line is off screen. Floats are placed on the editor by it, as Neovim misplaces floats
--- opened on windows not at the left, by bufpos or not.
-local function screen_row(winid, bufnr, line, mark_id, mark_row)
+-- The screen row, from 0, of a row of the line's virtual lines, past its wrapped rows. Nil when the line is off
+-- screen. Floats are placed on the editor by it, as Neovim misplaces floats opened on windows not at the left, by
+-- bufpos or not.
+local function screen_row(winid, line, mark_row)
     local line_row = vim.fn.screenpos(winid, line, 1).row
     if line_row == 0 then
         return nil
     end
     -- Without virtual lines above it, like deleted lines.
     local height = vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
-    local row = line_row - 1 + height.all - height.fill - 1 + mark_row
-    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, { details = true })) do
-        if found[1] < mark_id then
-            row = row + #found[4].virt_lines
-        end
-    end
-    return row
+    return line_row - 1 + height.all - height.fill - 1 + mark_row
 end
 
 -- Where the reply goes, over its prompt after the rail, the prompt and their spaces. Hidden while its line is off
 -- screen.
 local function reply_position()
-    local mark_id = mark_of(replying.bufnr, replying.line, replying.thread)
-    local prompt = mark_id and prompts_by_mark[replying.bufnr][mark_id]
-    local row = prompt and screen_row(replying.parent, replying.bufnr, replying.line, mark_id, prompt.row)
+    local rail = rail_of(replying.bufnr, replying.line, replying.thread)
+    local prompt = rail and rail.prompt
+    local row = prompt and screen_row(replying.parent, replying.line, prompt.row)
     local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + (prompt and prompt.col or 0)
     return { relative = "editor", row = row or 0, col = col, hide = row == nil }
 end
@@ -407,13 +422,13 @@ local function open_reply(winid, bufnr, line, thread, on_close)
     close_reply()
     replying = { bufnr = bufnr, thread = thread, parent = winid, line = line }
     mark(bufnr)
-    local mark_id = mark_of(bufnr, line, thread)
+    local rail = rail_of(bufnr, line, thread)
     local input = vim.api.nvim_create_buf(false, true)
     vim.bo[input].bufhidden = "wipe"
     vim.bo[input].filetype = "markdown"
     vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(M.drafts[thread.id] or "", "\n"))
     replying.winid = vim.api.nvim_open_win(input, true, vim.tbl_extend("force", reply_position(), {
-        width = math.max(prompts_by_mark[bufnr][mark_id].width, 1),
+        width = math.max(rail.prompt.width, 1),
         height = math.max(vim.api.nvim_buf_line_count(input), 1),
         style = "minimal",
         -- Over the rail, rather than in 'winborder'.
@@ -501,15 +516,15 @@ end)
 
 local view_namespace = vim.api.nvim_create_namespace("review_thread_view")
 
--- Draws the thread's rows into the view, like its virtual lines. Nil when the thread is gone, else its rows.
+-- Draws the thread's rows into the view, like its virtual lines. Nil when the thread is gone, else its rows and rail.
 local function fill_view()
-    local mark_id = mark_of(viewing.bufnr, viewing.line, viewing.thread)
-    if not mark_id then
+    local rail, mark_id = rail_of(viewing.bufnr, viewing.line, viewing.thread)
+    if not rail then
         return nil
     end
     local virt_lines = vim.api.nvim_buf_get_extmark_by_id(viewing.bufnr, namespace, mark_id, { details = true })[3].virt_lines
     local lines, highlights = {}, {}
-    for row, chunks in ipairs(virt_lines) do
+    for row, chunks in ipairs(vim.list_slice(virt_lines, rail.first_row, rail.first_row + rail.rows - 1)) do
         local text = ""
         for _, chunk in ipairs(chunks) do
             if chunk[2] then
@@ -527,12 +542,12 @@ local function fill_view()
         local row, first, last, group = unpack(highlight)
         vim.api.nvim_buf_set_extmark(viewing.view_buf, view_namespace, row, first, { end_col = last, hl_group = group })
     end
-    return #lines, mark_id
+    return #lines, rail
 end
 
 -- Over the thread, from the window's first column. Hidden while its line is off screen.
-local function view_position(rows, mark_id)
-    local row = screen_row(viewing.parent, viewing.bufnr, viewing.line, mark_id, 1)
+local function view_position(rows, rail)
+    local row = screen_row(viewing.parent, viewing.line, rail.first_row)
     return {
         relative = "editor",
         row = row or 0,
@@ -547,11 +562,11 @@ function refresh_view()
     if not vim.api.nvim_win_is_valid(viewing.parent) then
         return close_view()
     end
-    local rows, mark_id = fill_view()
+    local rows, rail = fill_view()
     if not rows then
         return close_view()
     end
-    vim.api.nvim_win_set_config(viewing.winid, view_position(rows, mark_id))
+    vim.api.nvim_win_set_config(viewing.winid, view_position(rows, rail))
 end
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
@@ -594,12 +609,12 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     local view_buf = vim.api.nvim_create_buf(false, true)
     vim.bo[view_buf].bufhidden = "wipe"
     viewing = { parent = parent, bufnr = bufnr, line = line, thread = thread, view_buf = view_buf }
-    local rows, mark_id = fill_view()
+    local rows, rail = fill_view()
     if not rows then
         viewing = nil
         return vim.api.nvim_buf_delete(view_buf, { force = true })
     end
-    viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", view_position(rows, mark_id), {
+    viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", view_position(rows, rail), {
         style = "minimal",
         border = "none",
         zindex = 30,
@@ -611,12 +626,12 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
     -- On the text, after the gutter, the rail and its space.
-    local rail = config.options.forge.rail
-    local rail_start = vim.api.nvim_buf_get_lines(view_buf, 0, 1, false)[1]:find(rail, 1, true) or 1
-    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, rail_start - 1 + #rail + 1 })
-    local prompt = prompts_by_mark[bufnr][mark_id]
-    if draft_cursor and prompt then
-        local row = math.min(prompt.row + draft_cursor.row - 1, rows)
+    local rail_text = config.options.forge.rail
+    local rail_start = vim.api.nvim_buf_get_lines(view_buf, 0, 1, false)[1]:find(rail_text, 1, true) or 1
+    vim.api.nvim_win_set_cursor(winid, { at_prompt and rows or 1, rail_start - 1 + #rail_text + 1 })
+    local prompt = rail.prompt
+    if draft_cursor then
+        local row = math.min(prompt.row - rail.first_row + draft_cursor.row, rows)
         local col = vim.fn.virtcol2col(winid, row, prompt.col + draft_cursor.offset + 1)
         vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
     end
@@ -642,7 +657,7 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         close_view()
         go_to_line(left.parent, left.line)
     end)
-    map({ "i", "a", "I", "A", "o", "O", "<CR>" }, reply_from_view)
+    map({ "i", "a", "I", "A", "o", "O" }, reply_from_view)
     -- The thread has no lines to scroll, so these scroll the code, which it follows. Scrolled off screen, the cursor
     -- goes to the code.
     for _, key in ipairs({ "zz", "zt", "zb", "z<CR>", "z.", "z-", "<C-e>", "<C-y>" }) do

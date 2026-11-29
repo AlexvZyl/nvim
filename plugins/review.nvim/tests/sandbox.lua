@@ -3,7 +3,8 @@ local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 vim.opt.rtp:prepend(root)
 vim.opt.rtp:prepend(root .. "/../shared.nvim")
 package.path = root .. "/?.lua;" .. package.path
-local h = require("tests.helpers")
+-- Its own, as a config can have other plugins' tests.helpers first.
+local h = dofile(root .. "/tests/helpers.lua")
 local Mock = require("review.forge.integrations.mock")
 
 local app = {

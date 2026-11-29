@@ -158,9 +158,9 @@ function T.threads_show_under_their_line()
     assert(vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
--- On the statuscolumn's second last cell, with the cells before it like the line's gutter: its sign, and the diff
--- background of its number on a changed line.
-function T.the_rail_is_on_the_second_last_cell_of_the_statuscolumn_over_the_lines_gutter()
+-- On the statuscolumn's third last cell, with the cells before it in the diff background on a changed line, with its
+-- sign, else in Normal's.
+function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines_gutter()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
     vim.o.statuscolumn, vim.o.signcolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ", "yes"
@@ -172,11 +172,11 @@ function T.the_rail_is_on_the_second_last_cell_of_the_statuscolumn_over_the_line
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
     vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
-    assert(width_of(changed) == textoff - 2 and width_of(plain) == textoff - 2, vim.inspect({ changed, plain, textoff }))
+    assert(width_of(changed) == textoff - 3 and width_of(plain) == textoff - 3, vim.inspect({ changed, plain, textoff }))
     assert(vim.trim(changed[2][1]) == config.options.signs.committed, vim.inspect(changed))
-    assert(vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }) and changed[3][2] == "ReviewAddNr", vim.inspect(changed))
+    assert(changed[1][2] == "ReviewAddNr" and vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }), vim.inspect(changed))
     for _, chunk in ipairs(plain) do
-        assert(chunk[2] == "LineNr", vim.inspect(plain))
+        assert(chunk[2] == "Normal", vim.inspect(plain))
     end
 end
 
@@ -812,6 +812,35 @@ function T.scrolling_in_a_thread_scrolls_the_code()
     finish()
     assert(still_in and centered_top < 50 and view_top == thread_top, vim.inspect({ still_in, centered_top, view_top, thread_top }))
     assert(stepped_out and line > 50, vim.inspect({ stepped_out, line }))
+end
+
+-- In one mark, so the float is over the rows of the thread it shows.
+function T.threads_on_one_line_are_stepped_through_in_order()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "First", { id = 1 }), thread(3, "Second", { id = 2 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    local marks = #h.marks(buf, "review_threads", 3, 3)
+    local function view()
+        vim.cmd.redraw()
+        local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+        return vim.trim(vim.fn.strcharpart(lines[2], vim.fn.strchars(lines[2]:match("^[^" .. config.options.forge.rail .. "]*")) + 1)),
+            vim.fn.win_screenpos(0)[1] - vim.fn.screenpos(main, 3, 1).row, #lines
+    end
+    h.input("3G")
+    h.input("j")
+    local first, first_offset, first_rows = view()
+    h.input("G")
+    h.input("j")
+    local second, second_offset = view()
+    h.input("G")
+    h.input("j")
+    local out, line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
+    finish()
+    assert(marks == 1, marks)
+    assert(first == "First" and first_offset == 1, vim.inspect({ first, first_offset }))
+    assert(second == "Second" and second_offset == 1 + first_rows, vim.inspect({ second, second_offset, first_rows }))
+    assert(out and line == 4, vim.inspect({ out, line }))
 end
 
 function T.q_in_a_thread_goes_back_to_its_line()

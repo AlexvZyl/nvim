@@ -19,7 +19,7 @@ require("review").setup({
         mock_file = nil, -- The mock's file, by default in the git dir.
         min_width = 0.6, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
-        rail = "▎", -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
+        rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         thread_icon = "󰅺",
         outdated_icon = "",
         reply_prompt = ">", -- Before a reply, one cell.

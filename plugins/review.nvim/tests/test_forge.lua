@@ -74,8 +74,14 @@ local function finish()
     config.options.forge.enabled = false
 end
 
+-- In the threads' highlights, the rail's over the line's background too.
 local function is_rail(chunk)
-    return type(chunk[2]) == "string" and chunk[2]:match("^ReviewThread") ~= nil
+    for _, group in ipairs(type(chunk[2]) == "table" and chunk[2] or { chunk[2] }) do
+        if type(group) == "string" and group:match("^ReviewThread") then
+            return true
+        end
+    end
+    return false
 end
 
 -- A row's chunks before its rail: the gutter.
@@ -158,8 +164,8 @@ function T.threads_show_under_their_line()
     assert(vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
--- On the statuscolumn's third last cell, with the cells before it in the diff background on a changed line, with its
--- sign, else in Normal's.
+-- On the statuscolumn's third last cell, with the cells before it and the rail's own in the diff background on a
+-- changed line, else in Normal's, the space and sign like the line's.
 function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines_gutter()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
@@ -167,17 +173,25 @@ function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines
     local buf = review({ thread(10, "Changed"), thread(12, "Unchanged", { id = 12 }) })
     local main = vim.fn.win_findbuf(buf)[1]
     require("review.forge").redraw(buf)
-    local changed = before_rail(h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines[1])
-    local plain = before_rail(h.marks(buf, "review_threads", 12, 12)[1][4].virt_lines[1])
+    local changed_row = h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines[1]
+    local plain_row = h.marks(buf, "review_threads", 12, 12)[1][4].virt_lines[1]
+    local changed, plain = before_rail(changed_row), before_rail(plain_row)
+    local changed_rail, plain_rail = changed_row[#changed + 1], plain_row[#plain + 1]
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
     vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
     assert(width_of(changed) == textoff - 3 and width_of(plain) == textoff - 3, vim.inspect({ changed, plain, textoff }))
     assert(vim.trim(changed[2][1]) == config.options.signs.committed, vim.inspect(changed))
-    assert(changed[1][2] == "ReviewAddNr" and vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }), vim.inspect(changed))
+    assert(changed[1][2] == "LineNr" and vim.deep_equal(changed[2][2], { "ReviewAddNr", "ReviewSignAdd" }), vim.inspect(changed))
     for _, chunk in ipairs(plain) do
         assert(chunk[2] == "Normal", vim.inspect(plain))
     end
+    local rail = config.options.forge.rail
+    assert(changed_rail[1] == rail and vim.deep_equal(changed_rail[2], { "ReviewAddNr", "ReviewThreadRail" }), vim.inspect(changed_rail))
+    assert(plain_rail[1] == rail and vim.deep_equal(plain_rail[2], { "Normal", "ReviewThreadRail" }), vim.inspect(plain_rail))
+    local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadRail", link = false })
+    local thread_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
+    assert(rail_hl.fg == thread_hl.fg and rail_hl.bg == nil, vim.inspect(rail_hl))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -398,7 +412,7 @@ function T.resolved_threads_are_dimmed()
     local mark = h.marks(buf, "review_threads", 3, 3)[1]
     finish()
     local rail = mark and vim.tbl_filter(is_rail, mark[4].virt_lines[1])
-    assert(rail and #rail > 0 and rail[1][2] == "ReviewThreadResolved", vim.inspect(mark))
+    assert(rail and #rail > 1 and rail[1][2][2] == "ReviewThreadResolvedRail" and rail[2][2] == "ReviewThreadResolved", vim.inspect(mark))
 end
 
 function T.a_thread_opens_in_a_float_with_its_comments()

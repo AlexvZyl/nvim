@@ -80,6 +80,9 @@ function M.set_highlights()
     local author = vim.api.nvim_get_hl(0, { name = "ReviewThreadAuthor", link = false })
     vim.api.nvim_set_hl(0, "ReviewThreadText", { fg = normal.fg, bg = thread_bg })
     vim.api.nvim_set_hl(0, "ReviewThreadHeader", { fg = author.fg, bg = thread_bg, bold = true })
+    -- Only the rails' colour, over the line's background.
+    vim.api.nvim_set_hl(0, "ReviewThreadRail", { fg = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false }).fg })
+    vim.api.nvim_set_hl(0, "ReviewThreadResolvedRail", { fg = comment.fg })
     -- Background only, to put over syntax highlights.
     for _, group in ipairs({ "ReviewDelete", "ReviewLocalDelete" }) do
         vim.api.nvim_set_hl(0, group .. "Background", { bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg })

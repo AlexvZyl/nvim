@@ -45,8 +45,11 @@ end
 -- reply_prompt, draft and replying, which makes the thread as wide as it gets. Also returns the prompt's row, column
 -- and text width.
 function M.rail(thread, layout)
-    local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
-        or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
+    local groups = thread.resolved
+            and { rail = "ReviewThreadResolved", rail_fg = "ReviewThreadResolvedRail", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
+        or { rail = "ReviewThread", rail_fg = "ReviewThreadRail", header = "ReviewThreadHeader", text = "ReviewThreadText" }
+    -- The rail's cell has the line's background, as the rail is at its edge, then a space in the threads'.
+    local rail = { { layout.rail, { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg } }, { " ", groups.rail } }
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
@@ -88,11 +91,11 @@ function M.rail(thread, layout)
     local inner = math.min(widest, max_inner)
     local rows = {}
     local function add(text, group)
-        table.insert(rows, { { layout.rail .. " ", groups.rail }, { pad(text, inner) .. " ", group } })
+        table.insert(rows, vim.list_extend(vim.deepcopy(rail), { { pad(text, inner) .. " ", group } }))
     end
     -- Padded with the text's background, past headers wider than the rest.
     local function add_header(comment)
-        local row = vim.list_extend({ { layout.rail .. " ", groups.rail } }, vim.deepcopy(comment.header))
+        local row = vim.list_extend(vim.deepcopy(rail), vim.deepcopy(comment.header))
         table.insert(row, { string.rep(" ", math.max(inner - comment.header_width, 0) + 1), groups.text })
         table.insert(rows, row)
     end
@@ -108,7 +111,7 @@ function M.rail(thread, layout)
     add("", groups.text)
     local prompt_row = #rows + 1
     for i, line in ipairs(draft_lines) do
-        local row = { { layout.rail .. " ", groups.rail }, { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } }
+        local row = vim.list_extend(vim.deepcopy(rail), { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } })
         if (layout.draft or "") == "" then
             table.insert(row, { pad("Reply", inner - 2) .. " ", "ReviewThreadResolved" })
         else

@@ -932,11 +932,17 @@ local function fill_view()
         { details = true }
     )[3].virt_lines
     local lines, highlights = {}, {}
+    -- Where each row's rail ends, found by its highlight, as the gutter's sign can look the same.
+    viewing.rail_ends = {}
     for row, chunks in
         ipairs(vim.list_slice(virt_lines, rail.first_row, rail.first_row + rail.rows - 1))
     do
         local text = ""
         for _, chunk in ipairs(chunks) do
+            local group = type(chunk[2]) == "table" and chunk[2][2]
+            if not viewing.rail_ends[row] and type(group) == "string" and group:match("Rail$") then
+                viewing.rail_ends[row] = #text + #chunk[1]
+            end
             if chunk[2] then
                 table.insert(highlights, { row - 1, #text, #text + #chunk[1], chunk[2] })
             end
@@ -1191,26 +1197,17 @@ function mark_editable()
     vim.api.nvim_buf_clear_namespace(viewing.view_buf, editable_namespace, 0, -1)
     local nearest = nearest_editable("i")
     local first_row = rail_of(viewing.bufnr, viewing.line, viewing.thread).first_row
-    local rail_text, group =
-        config.options.forge.rail,
-        viewing.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
+    local group = viewing.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
     for mark_row = nearest.mark_row, nearest.last_row do
         local row = mark_row - first_row
-        local line = vim.api.nvim_buf_get_lines(viewing.view_buf, row, row + 1, false)[1]
-        local rail_start = line and line:find(rail_text, 1, true)
-        if rail_start then
-            vim.api.nvim_buf_set_extmark(
-                viewing.view_buf,
-                editable_namespace,
-                row,
-                rail_start - 1 + #rail_text,
-                {
-                    virt_text = {
-                        { config.options.forge.editable_mark, { group, "ReviewThreadEditable" } },
-                    },
-                    virt_text_pos = "overlay",
-                }
-            )
+        local rail_end = viewing.rail_ends[row + 1]
+        if rail_end then
+            vim.api.nvim_buf_set_extmark(viewing.view_buf, editable_namespace, row, rail_end, {
+                virt_text = {
+                    { config.options.forge.editable_mark, { group, "ReviewThreadEditable" } },
+                },
+                virt_text_pos = "overlay",
+            })
         end
     end
 end

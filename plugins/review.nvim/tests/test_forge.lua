@@ -1547,6 +1547,25 @@ function T.saving_an_emptied_comment_deletes_it()
     assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
 end
 
+-- Not on the line's sign in the gutter, when the rail looks like it.
+function T.the_editable_mark_is_after_the_rail_when_the_sign_is_the_same()
+    local statuscolumn, rail = vim.o.statuscolumn, config.options.forge.rail
+    vim.o.statuscolumn = "%#LineNr# %*%s%=%{v:lnum}%*  "
+    config.options.forge.rail = config.options.signs.committed
+    local buf, main = step_to_own_comment()
+    local columns = vim.tbl_map(function(found)
+        return found[3]
+    end, h.marks(0, "review_thread_editable", 1, vim.fn.line("$") + 1))
+    local chunks = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[4]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    vim.o.statuscolumn, config.options.forge.rail = statuscolumn, rail
+    local after_rail = #table.concat(vim.tbl_map(function(chunk)
+        return chunk[1]
+    end, before_rail(chunks))) + #config.options.signs.committed
+    assert(#columns == 2 and columns[1] == after_rail, vim.inspect({ columns, after_rail, chunks }))
+end
+
 -- The drafts of comments after it move up with them.
 function T.deleting_a_comment_keeps_the_drafts_of_those_after_it()
     local buf, main = step_to_own_comment(nil, { { author = "test", body = "Later" } })

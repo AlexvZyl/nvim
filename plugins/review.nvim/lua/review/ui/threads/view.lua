@@ -256,7 +256,7 @@ function View:undo_marked(redo)
     end)
     local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
     state.drafts:keep(thread, nearest.comment, text)
-    marks.mark(self.bufnr)
+    marks.mark_line(self.bufnr, self.line)
 end
 
 -- Writes in the editable text nearest the cursor by the key, editing our comment or replying, then comes back.

@@ -112,7 +112,7 @@ function Reply:leave()
         vim.cmd("let &undolevels = &undolevels")
     end)
     self:close()
-    marks.redraw(self.bufnr)
+    marks.mark_line(self.bufnr, self.line)
 end
 
 -- The cursor's row and display column in the text. Leaving insert mode then moves it a character left, where it
@@ -200,7 +200,7 @@ function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
         body = comment and (state.drafts:get(thread, comment) or original),
     }, Reply)
     state.open_reply = self
-    marks.mark(bufnr)
+    marks.mark_line(bufnr, line)
     local text = marks.text_of(marks.rail_of(bufnr, line, thread), comment)
     self.input = state.drafts:buffer(thread, comment, self.body or state.drafts:get(thread) or "")
     -- Set again for this float.

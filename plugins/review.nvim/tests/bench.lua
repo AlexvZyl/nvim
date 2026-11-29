@@ -381,6 +381,13 @@ bench("threads type", 20, function()
     require("review.forge.state").open_reply:changed()
 end)
 require("review.forge.state").open_reply:close()
+-- Opening a reply on a thread and leaving it, keeping its draft.
+local Reply = require("review.ui.threads.reply")
+bench("threads write", 20, function()
+    Reply.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1])
+    vim.cmd.stopinsert()
+    require("review.forge.state").open_reply:leave()
+end)
 review.stop()
 config.options.forge.enabled = false
 require("shared.bench").finish()

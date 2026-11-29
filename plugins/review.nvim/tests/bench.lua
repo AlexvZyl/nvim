@@ -363,7 +363,7 @@ bench("threads step in", 20, function()
 end)
 -- Scrolling the code from a thread, which follows it.
 View.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], false)
-local view = require("review.forge.state").open_view
+local view = assert(require("review.forge.state").open_view)
 bench("threads scroll", 20, function()
     view:scroll_key("<C-e>")
     view:scroll_key("<C-y>")

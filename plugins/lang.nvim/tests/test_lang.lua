@@ -192,6 +192,17 @@ function T.treesitter_does_not_start_for_ignored_filetypes()
     assert(not vim.treesitter.highlighter.active[vim.api.nvim_get_current_buf()], "started")
 end
 
+function T.an_empty_filetype_does_not_warn()
+    vim.cmd.enew()
+    local warned
+    with(vim, "notify", function(message)
+        warned = message
+    end, function()
+        vim.bo.filetype = ""
+    end)
+    assert(warned == nil, warned)
+end
+
 -- Commands
 
 function T.lsp_log_opens_the_log()

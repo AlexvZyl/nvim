@@ -23,7 +23,7 @@ function M.setup()
     vim.api.nvim_create_autocmd("FileType", {
         group = vim.api.nvim_create_augroup("lang_treesitter", { clear = true }),
         callback = function(args)
-            if vim.tbl_contains(ignored_filetypes, args.match) then
+            if args.match == "" or vim.tbl_contains(ignored_filetypes, args.match) then
                 return
             end
             if not pcall(vim.treesitter.start, args.buf) then

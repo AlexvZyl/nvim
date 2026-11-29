@@ -37,8 +37,113 @@ function M.refs()
     return vim.split(refs, "\n", { trimempty = true })
 end
 
--- Contents by path, then revision, nil where missing, from one git process. A revision can be a function of the
--- cwd path returning an object, like a blob hash.
+-- Reading objects
+
+-- ObjectReader is a git cat-file --batch kept running, as starting git takes longer than reading a file.
+---@class ObjectReader
+---@field cwd string The repo is found from it
+---@field process table? From vim.system, nil when git did not start
+---@field chunks string[] Output not yet parsed
+---@field received integer Bytes in chunks
+---@field exited boolean
+local ObjectReader = {}
+ObjectReader.__index = ObjectReader
+
+function ObjectReader.new(cwd)
+    local self = setmetatable({ cwd = cwd, chunks = {}, received = 0, exited = false }, ObjectReader)
+    local ok, process = pcall(vim.system, { "git", "-C", cwd, "cat-file", "--batch" }, {
+        stdin = true,
+        stdout = function(_, data)
+            if data then
+                self.chunks[#self.chunks + 1] = data
+                self.received = self.received + #data
+            end
+        end,
+    }, function()
+        self.exited = true
+    end)
+    self.process, self.exited = ok and process or nil, not ok
+    return self
+end
+
+-- Contents of each object, nil where missing. Nil when git exited or did not answer.
+function ObjectReader:read(objects)
+    if self.exited then
+        return nil
+    end
+    self.process:write(table.concat(objects))
+    -- Each answer is a header with type and size, then the contents. Missing objects have only the header.
+    -- Rest is output not yet parsed, and needed how long it must get to parse the next answer.
+    local contents, rest, answered, needed = {}, "", 0, 1
+    local function parse()
+        if #rest + self.received < needed then
+            return self.exited
+        end
+        rest = rest .. table.concat(self.chunks)
+        self.chunks, self.received = {}, 0
+        local position = 1
+        while answered < #objects do
+            local header_end = rest:find("\n", position, true)
+            if not header_end then
+                needed = #rest - position + 2
+                break
+            end
+            local object_type, size = rest:sub(position, header_end - 1):match(" (%a+) (%d+)$")
+            local answer_end = size and header_end + size + 1 or header_end
+            if answer_end > #rest then
+                needed = answer_end - position + 1
+                break
+            end
+            answered = answered + 1
+            -- Without carriage returns, like the buffer.
+            contents[answered] = object_type == "blob" and (rest:sub(header_end + 1, answer_end - 1):gsub("\r\n", "\n")) or nil
+            position = answer_end + 1
+        end
+        rest = rest:sub(position)
+        return answered == #objects or self.exited
+    end
+    if not vim.wait(10000, parse, 1) or answered < #objects then
+        self:close()
+        return nil
+    end
+    return contents
+end
+
+function ObjectReader:close()
+    if not self.exited then
+        self.exited = true
+        self.process:kill("sigterm")
+    end
+end
+
+-- The review's reader, started on first use.
+local reader
+
+function M.close_reader()
+    if reader then
+        reader:close()
+        reader = nil
+    end
+end
+
+-- Started again when git exited or the cwd changed.
+local function read_objects(objects)
+    local cwd = vim.fn.getcwd()
+    for _ = 1, 2 do
+        if not reader or reader.exited or reader.cwd ~= cwd then
+            M.close_reader()
+            reader = ObjectReader.new(cwd)
+        end
+        local contents = reader:read(objects)
+        if contents then
+            return contents
+        end
+    end
+    return {}
+end
+
+-- Contents by path, then revision, nil where missing. A revision can be a function of the cwd path returning an
+-- object, like a blob hash.
 function M.show_each(paths, revisions)
     local objects, object_index = {}, {}
     for i, path in ipairs(paths) do
@@ -53,22 +158,7 @@ function M.show_each(paths, revisions)
             end
         end
     end
-    local output = vim.system({ "git", "-C", vim.fn.getcwd(), "cat-file", "--batch" }, { stdin = table.concat(objects) }):wait().stdout or ""
-    -- A header with type and size, then the contents. Missing objects have only the header.
-    local contents, position = {}, 1
-    for i = 1, #objects do
-        local header_end = output:find("\n", position, true)
-        if not header_end then
-            break
-        end
-        local object_type, size = output:sub(position, header_end - 1):match(" (%a+) (%d+)$")
-        position = header_end + 1
-        if size then
-            -- Without carriage returns, like the buffer.
-            contents[i] = object_type == "blob" and (output:sub(position, position + size - 1):gsub("\r\n", "\n")) or nil
-            position = position + size + 1
-        end
-    end
+    local contents = #objects > 0 and read_objects(objects) or {}
     local by_path = {}
     for i = 1, #paths do
         by_path[i] = {}

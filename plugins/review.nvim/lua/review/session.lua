@@ -282,7 +282,10 @@ function M.start(base_ref)
     return true
 end
 
-M.stop = clear
+function M.stop()
+    git.close_reader()
+    clear()
+end
 
 function M.active()
     return M.base_ref ~= nil

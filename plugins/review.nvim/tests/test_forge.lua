@@ -565,17 +565,23 @@ function T.long_headers_fit_a_narrow_window()
     end
 end
 
+-- The thread icon is in the names' colour.
 function T.author_names_are_bold_in_open_and_resolved_threads()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Open"), thread(5, "Done", { id = 5, resolved = true }) })
-    local function name_group(line)
+    local function header_groups(line)
+        local name_group, icon_group
         for _, chunk in ipairs(h.marks(buf, "review_threads", line, line)[1][4].virt_lines[1]) do
             if chunk[1] == "reviewer" then
-                return chunk[2]
+                name_group = chunk[2]
+            elseif vim.startswith(chunk[1], config.options.forge.thread_icon) then
+                icon_group = chunk[2]
             end
         end
+        return name_group, icon_group
     end
-    local open_group, resolved_group = name_group(3), name_group(5)
+    local open_group, icon_group = header_groups(3)
+    local resolved_group = header_groups(5)
     finish()
     for _, group in ipairs({ open_group, resolved_group }) do
         assert(
@@ -583,22 +589,7 @@ function T.author_names_are_bold_in_open_and_resolved_threads()
             vim.inspect({ open_group, resolved_group })
         )
     end
-end
-
-function T.the_thread_icon_is_coloured_like_the_names()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    local buf = review({ thread(3, "Open") })
-    local header = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
-    finish()
-    local icon_chunk, name_chunk
-    for _, chunk in ipairs(header) do
-        if vim.startswith(chunk[1], config.options.forge.thread_icon) then
-            icon_chunk = chunk
-        elseif chunk[1] == "reviewer" then
-            name_chunk = chunk
-        end
-    end
-    assert(icon_chunk and name_chunk and icon_chunk[2] == name_chunk[2], vim.inspect(header))
+    assert(icon_group == open_group, vim.inspect({ icon_group, open_group }))
 end
 
 function T.resolved_threads_are_dimmed()

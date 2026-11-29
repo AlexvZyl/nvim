@@ -241,6 +241,17 @@ function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines
     assert(rail_hl.fg == thread_hl.fg and rail_hl.bg == nil, vim.inspect(rail_hl))
 end
 
+-- Like git's blobs, without carriage returns, as the buffer has none.
+function T.threads_on_a_file_with_carriage_returns_are_not_outdated()
+    local crlf = table.concat(h.lines(5), "\r\n") .. "\r\n"
+    h.repo(crlf, (crlf:gsub("line 3", "mod 3")))
+    local buf = review({ thread(3, "Fine") })
+    local shown, format = marked(buf), vim.bo[buf].fileformat
+    finish()
+    assert(format == "dos", format)
+    assert(vim.deep_equal(shown, { [3] = { config.options.forge.thread_icon .. " reviewer", "Fine" } }), vim.inspect(shown))
+end
+
 function T.threads_follow_their_line_past_local_changes()
     h.repo(
         h.lines(5),

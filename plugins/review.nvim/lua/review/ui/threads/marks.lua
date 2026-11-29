@@ -273,18 +273,12 @@ end
 
 local preview_namespace = vim.api.nvim_create_namespace("review_thread_preview")
 
--- Shows the file of the thread located into the buffer of the window, with the thread under its line, near the top.
+-- Shows the thread located in the buffer of the window, like under its line.
 function M.preview(bufnr, winid, found)
-    local text = locate.current_text(found.thread.path)
-    local lines = text and vim.split(text.data, "\n") or {}
-    if lines[#lines] == "" then
-        table.remove(lines)
-    end
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-    local textoff = vim.fn.getwininfo(winid)[1].textoff
     local thread = found.thread
-    local rail_lines = require("review.ui.threads.layout").rail(thread, {
-        gutter = textoff > 0 and { { string.rep(" ", textoff), "Normal" } } or {},
+    local layout = require("review.ui.threads.layout")
+    local rows = layout.rail(thread, {
+        gutter = {},
         window_width = vim.api.nvim_win_get_width(winid),
         outdated = found.outdated,
         draft = state.drafts:get(thread),
@@ -292,15 +286,7 @@ function M.preview(bufnr, winid, found)
         statuses = M.statuses_of(thread),
         synced = not M.dirty(thread),
     })
-    local line = math.max(math.min(found.line, #lines), 1)
-    vim.api.nvim_buf_clear_namespace(bufnr, preview_namespace, 0, -1)
-    vim.api.nvim_buf_set_extmark(bufnr, preview_namespace, line - 1, 0, {
-        virt_lines = rail_lines,
-        virt_lines_leftcol = true,
-    })
-    vim.api.nvim_win_call(winid, function()
-        vim.fn.winrestview({ topline = math.max(line - 3, 1), lnum = line })
-    end)
+    layout.write(bufnr, preview_namespace, rows)
 end
 
 -- Every thread of the buffer with its line, in the order they show.

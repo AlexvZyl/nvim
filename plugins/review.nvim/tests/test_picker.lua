@@ -57,9 +57,6 @@ package.preload["telescope.previewers"] = function()
         end,
     }
 end
-package.preload["telescope.previewers.utils"] = function()
-    return { highlighter = function() end }
-end
 package.preload["telescope.pickers"] = function()
     return {
         new = function(opts, spec)
@@ -210,8 +207,8 @@ function T.the_threads_picker_lists_threads_at_their_lines()
     )
 end
 
--- The file, with the thread under its line like in the code.
-function T.the_threads_picker_previews_the_thread_under_its_line()
+-- Only the thread, like under its line in the code.
+function T.the_threads_picker_previews_the_thread()
     local spec, main = pick_threads()
     local preview_buf = vim.api.nvim_create_buf(false, true)
     local preview_win = vim.api.nvim_open_win(preview_buf, false, {
@@ -225,21 +222,13 @@ function T.the_threads_picker_previews_the_thread_under_its_line()
     spec.previewer.define_preview({ state = { bufnr = preview_buf, winid = preview_win } }, shown)
     local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
     local id = vim.api.nvim_create_namespace("review_thread_preview")
-    local found = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, { details = true })
+    local highlights = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, {})
     vim.api.nvim_win_close(preview_win, true)
     vim.api.nvim_set_current_win(main)
     finish_threads()
-    assert(#lines == 5 and lines[3] == "mod 3", vim.inspect(lines))
-    assert(#found == 1 and found[1][2] == 2, vim.inspect(found))
-    local text = table.concat(
-        vim.tbl_map(function(chunks)
-            return table.concat(vim.tbl_map(function(chunk)
-                return chunk[1]
-            end, chunks))
-        end, found[1][4].virt_lines),
-        "\n"
-    )
-    assert(text:find("reviewer", 1, true) and text:find("Why?", 1, true), text)
+    local text = table.concat(lines, "\n")
+    assert(text:find("reviewer", 1, true) and text:find("Second line", 1, true), text)
+    assert(not text:find("mod 3", 1, true) and #highlights > 0, text)
 end
 
 function T.picking_a_thread_steps_into_it()

@@ -1,5 +1,6 @@
 -- View is the thread the cursor stepped into: a float over its virtual lines that the cursor moves through.
 local config = require("review.config")
+local layout = require("review.ui.threads.layout")
 local marks = require("review.ui.threads.marks")
 local Reply = require("review.ui.threads.reply")
 local screen = require("review.ui.threads.screen")
@@ -46,40 +47,9 @@ function View:fill()
         mark_id,
         { details = true }
     )[3].virt_lines
-    local lines, highlights = {}, {}
-    -- Found by its highlight, as the gutter's sign can look the same.
-    self.rail_ends = {}
-    for row, chunks in
-        ipairs(vim.list_slice(virt_lines, rail.first_row, rail.first_row + rail.rows - 1))
-    do
-        local text = ""
-        for _, chunk in ipairs(chunks) do
-            local group = type(chunk[2]) == "table" and chunk[2][2]
-            if not self.rail_ends[row] and type(group) == "string" and group:match("Rail$") then
-                self.rail_ends[row] = #text + #chunk[1]
-            end
-            if chunk[2] then
-                table.insert(highlights, { row - 1, #text, #text + #chunk[1], chunk[2] })
-            end
-            text = text .. chunk[1]
-        end
-        lines[row] = text
-    end
-    vim.bo[self.buf].modifiable = true
-    vim.api.nvim_buf_set_lines(self.buf, 0, -1, false, lines)
-    vim.bo[self.buf].modifiable = false
-    vim.api.nvim_buf_clear_namespace(self.buf, rows_namespace, 0, -1)
-    for _, highlight in ipairs(highlights) do
-        local row, first, last, group = unpack(highlight)
-        vim.api.nvim_buf_set_extmark(
-            self.buf,
-            rows_namespace,
-            row,
-            first,
-            { end_col = last, hl_group = group }
-        )
-    end
-    return #lines, rail
+    local rows = vim.list_slice(virt_lines, rail.first_row, rail.first_row + rail.rows - 1)
+    self.rail_ends = layout.write(self.buf, rows_namespace, rows)
+    return #rows, rail
 end
 
 -- Over the thread, from the window's first column, only its rows in the window. Hidden while its line is off
@@ -423,6 +393,8 @@ function View.open(parent, bufnr, line, thread, at_prompt, draft_cursor)
     end
     local buf = vim.api.nvim_create_buf(false, true)
     vim.bo[buf].bufhidden = "wipe"
+    -- Written only by fill, as changes edit through a reply.
+    vim.bo[buf].modifiable = false
     local self = setmetatable(
         { parent = parent, bufnr = bufnr, line = line, thread = thread, buf = buf },
         View

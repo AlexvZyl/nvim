@@ -227,6 +227,42 @@ function M.rail(thread, layout)
         texts
 end
 
+-- Writes the rows of chunks into the buffer as its lines, highlighted in the namespace. Returns where each row's
+-- rail ends, found by its highlight, as the gutter's sign can look the same.
+function M.write(bufnr, namespace, rows)
+    local lines, highlights, rail_ends = {}, {}, {}
+    for row, chunks in ipairs(rows) do
+        local text = ""
+        for _, chunk in ipairs(chunks) do
+            local group = type(chunk[2]) == "table" and chunk[2][2]
+            if not rail_ends[row] and type(group) == "string" and group:match("Rail$") then
+                rail_ends[row] = #text + #chunk[1]
+            end
+            if chunk[2] then
+                table.insert(highlights, { row - 1, #text, #text + #chunk[1], chunk[2] })
+            end
+            text = text .. chunk[1]
+        end
+        lines[row] = text
+    end
+    local modifiable = vim.bo[bufnr].modifiable
+    vim.bo[bufnr].modifiable = true
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    vim.bo[bufnr].modifiable = modifiable
+    vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
+    for _, highlight in ipairs(highlights) do
+        local row, first, last, group = unpack(highlight)
+        vim.api.nvim_buf_set_extmark(
+            bufnr,
+            namespace,
+            row,
+            first,
+            { end_col = last, hl_group = group }
+        )
+    end
+    return rail_ends
+end
+
 -- Float
 
 local namespace = vim.api.nvim_create_namespace("review_thread_float")

@@ -6,12 +6,16 @@ on:
       - "plugins/**"
       - "README.md"
       - "tests/**"
+      - "init.lua"
+      - "lua/**"
       - ".github/workflows/plugins.yml"
   pull_request:
     paths:
       - "plugins/**"
       - "README.md"
       - "tests/**"
+      - "init.lua"
+      - "lua/**"
       - ".github/workflows/plugins.yml"
 
 jobs:
@@ -41,3 +45,6 @@ jobs:
           exit $status
       - name: Install
         run: nvim --clean --headless -c "luafile tests/install.lua"
+      # Installs the config's plugins with lazy first.
+      - name: Config
+        run: nvim --clean --headless -c "luafile tests/config.lua"

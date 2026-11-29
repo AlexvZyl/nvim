@@ -19,10 +19,11 @@ I do not use a distro becuase:
 
 ## Plugins
 
-I keep my own plugins in [plugins](plugins), my config being one of them: [alex.nvim](plugins/alex.nvim).
+I keep my own plugins in [plugins](plugins), my config being one of them.
 
 | Plugin | Description |
 |---|---|
+| [alex.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/alex.nvim) | My config. |
 | [default.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/default.nvim) | The default Neovim theme, slightly improved. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |

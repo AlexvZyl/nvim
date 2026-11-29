@@ -1,5 +1,5 @@
 require("alex.native.treesitter")
 require("alex.native.terminal")
 require("alex.native.statuscolumn")
-require("alex.native.lang")
+require("alex.native.lsp")
 require("alex.native.godot")

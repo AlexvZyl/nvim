@@ -14,6 +14,7 @@ vim.fn.writefile({ vim.json.encode({
     spellfile = vim.o.spellfile,
     markdown_spell = vim.wo.spell,
     review_loads = pcall(require, "review"),
+    lang_set_up = vim.fn.exists(":LspLog") == 2,
     errors = vim.v.errmsg,
 }) }, %q)
 vim.cmd("qa!")
@@ -47,7 +48,7 @@ function T.added_words_go_to_the_config_spell_file()
 end
 
 function T.own_plugins_load()
-    assert(ok and config.review_loads, vim.inspect(config))
+    assert(ok and config.review_loads and config.lang_set_up, vim.inspect(config))
 end
 
 local failed = 0

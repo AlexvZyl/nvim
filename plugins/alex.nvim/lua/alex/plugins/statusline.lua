@@ -8,7 +8,7 @@ require("statusline").setup({
         },
         {
             enabled = function()
-                return require("alex.native.lang").virtual_diagnostics
+                return package.loaded.lang ~= nil and require("lang").virtual_diagnostics_enabled
             end,
             icon = " ",
         },
@@ -20,7 +20,7 @@ require("statusline").setup({
         },
         {
             enabled = function()
-                return require("alex.native.lang").format_enabled
+                return package.loaded.lang ~= nil and require("lang").format_on_save_enabled
             end,
             icon = "󰉼 ",
         },

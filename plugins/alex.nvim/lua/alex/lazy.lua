@@ -140,6 +140,15 @@ local plugins = {
         lazy = true,
     },
     {
+        dir = require("alexvzyl").path("lang"),
+        name = "lang.nvim",
+        lazy = false,
+        dependencies = { "shared.nvim" },
+        config = function()
+            require("alex.plugins.lang")
+        end,
+    },
+    {
         dir = require("alexvzyl").path("statusline"),
         name = "statusline.nvim",
         lazy = false,

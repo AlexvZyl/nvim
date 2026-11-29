@@ -6,6 +6,9 @@
 - [ ] Re-review `Buffer`.
 - [ ] Add `---@field` lists to `Buffer` and `ChangedFile`.
 - [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
+- [ ] Threads once the diff changed: outdated threads only say so and sit at what replaced their line. Decide
+  whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the
+  code they were on, and whether the panel counts them apart.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 
 ## lang.nvim

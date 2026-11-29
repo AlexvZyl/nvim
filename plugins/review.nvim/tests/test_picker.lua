@@ -47,11 +47,18 @@ package.preload["telescope.config"] = function()
         values = {
             file_sorter = function() end,
             generic_sorter = function() end,
-            grep_previewer = function()
-                return "grep previewer"
-            end,
         },
     }
+end
+package.preload["telescope.previewers"] = function()
+    return {
+        new_buffer_previewer = function(previewer)
+            return previewer
+        end,
+    }
+end
+package.preload["telescope.previewers.utils"] = function()
+    return { highlighter = function() end }
 end
 package.preload["telescope.pickers"] = function()
     return {
@@ -196,12 +203,43 @@ function T.the_threads_picker_lists_threads_at_their_lines()
     finish_threads()
     assert(shown.display == "file.txt:3 reviewer: Why?", vim.inspect(shown))
     assert(shown.filename == "file.txt" and shown.lnum == 3, vim.inspect(shown))
-    assert(spec.previewer == "grep previewer", vim.inspect(spec.previewer))
     local opts = picked.opts
     assert(
         opts.prompt_prefix == "> " and opts.previewer == true and opts.layout_strategy == "vertical",
         vim.inspect(opts)
     )
+end
+
+-- The file, with the thread under its line like in the code.
+function T.the_threads_picker_previews_the_thread_under_its_line()
+    local spec, main = pick_threads()
+    local preview_buf = vim.api.nvim_create_buf(false, true)
+    local preview_win = vim.api.nvim_open_win(preview_buf, false, {
+        relative = "editor",
+        row = 0,
+        col = 0,
+        width = 80,
+        height = 20,
+    })
+    local shown = spec.finder.entry_maker(spec.finder.results[1])
+    spec.previewer.define_preview({ state = { bufnr = preview_buf, winid = preview_win } }, shown)
+    local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
+    local id = vim.api.nvim_create_namespace("review_thread_preview")
+    local found = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, { details = true })
+    vim.api.nvim_win_close(preview_win, true)
+    vim.api.nvim_set_current_win(main)
+    finish_threads()
+    assert(#lines == 5 and lines[3] == "mod 3", vim.inspect(lines))
+    assert(#found == 1 and found[1][2] == 2, vim.inspect(found))
+    local text = table.concat(
+        vim.tbl_map(function(chunks)
+            return table.concat(vim.tbl_map(function(chunk)
+                return chunk[1]
+            end, chunks))
+        end, found[1][4].virt_lines),
+        "\n"
+    )
+    assert(text:find("reviewer", 1, true) and text:find("Why?", 1, true), text)
 end
 
 function T.picking_a_thread_steps_into_it()

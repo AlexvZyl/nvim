@@ -84,7 +84,19 @@ local function pick_threads(opts)
                 end,
             }),
             sorter = telescope_config.generic_sorter(opts),
-            previewer = telescope_config.grep_previewer(opts),
+            -- The file with the thread under its line, like in the code.
+            previewer = require("telescope.previewers").new_buffer_previewer({
+                title = "Thread",
+                define_preview = function(self, entry)
+                    local filetype = vim.filetype.match({ filename = entry.value.path }) or ""
+                    require("review.ui.threads.marks").preview(
+                        self.state.bufnr,
+                        self.state.winid,
+                        entry.value
+                    )
+                    require("telescope.previewers.utils").highlighter(self.state.bufnr, filetype)
+                end,
+            }),
             attach_mappings = function(prompt_buf)
                 local actions = require("telescope.actions")
                 actions.select_default:replace(function()

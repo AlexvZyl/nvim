@@ -17,7 +17,7 @@ require("review").setup({
         enabled = false,
         integration = "mock", -- From forge/integrations; the mock keeps pull requests in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
-        min_width = 30, -- Columns of text in a thread's box, which also fits the window.
+        min_width = 0.5, -- Columns of text in a thread's box, or below 1 a ratio of the window's.
         max_width = 80,
         thread_icon = "",
     },
@@ -43,6 +43,7 @@ require("review").setup({
 | `:ReviewThread` | `require("review").thread()` | Shows the thread on the cursor line. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
+| - | `require("review").next_thread()` / `prev_thread()` | Jumps to a thread. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |
 | - | `require("review").panel()` | Toggles the panel. |
 | - | `require("review").view([view])` | Sets or gives the view. |

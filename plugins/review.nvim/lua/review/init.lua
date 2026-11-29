@@ -80,6 +80,14 @@ M.toggle_threads = when_threads(function(forge)
     forge.toggle()
 end)
 
+M.next_thread = when_threads(function(forge)
+    forge.jump(true)
+end)
+
+M.prev_thread = when_threads(function(forge)
+    forge.jump(false)
+end)
+
 -- Whether threads are showing, without loading them.
 function M.threads_shown()
     local forge = package.loaded["review.forge"]

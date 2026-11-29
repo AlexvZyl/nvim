@@ -270,14 +270,37 @@ function T.the_row_around_the_box_keeps_the_line_background()
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
 
-function T.short_threads_are_as_wide_as_the_min_width()
+function T.short_threads_are_as_wide_as_the_min_width_in_columns_or_a_ratio()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local min_width = config.options.forge.min_width
+    config.options.forge.min_width = 30
     local buf = review({ thread(3, "Why?") })
-    local widths = box_widths(buf, 3)
+    local in_columns = box_widths(buf, 3)
+    config.options.forge.min_width = 0.5
+    require("review.forge").redraw(buf)
+    local as_ratio = box_widths(buf, 3)
+    -- Without the gutter the box was drawn with.
+    local before = before_box(h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1])
+    local text_width = vim.api.nvim_win_get_width(0) - width_of(before) + width_of({ before[#before] })
+    config.options.forge.min_width = min_width
     finish()
-    for _, width in ipairs(widths) do
-        assert(width == config.options.forge.min_width + 4, vim.inspect(widths))
+    assert(in_columns[1] == 34 and in_columns[#in_columns] == 34, vim.inspect(in_columns))
+    assert(as_ratio[1] == math.floor(text_width / 2) + 4, vim.inspect({ as_ratio, text_width }))
+end
+
+function T.jumping_goes_to_the_next_and_previous_threads()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3", [7] = "mod 7" }))
+    review({ thread(3, "First"), thread(7, "Second", { id = 7 }) })
+    local review_api = require("review")
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local lines = {}
+    for _, jump in ipairs({ "next_thread", "next_thread", "next_thread", "prev_thread", "prev_thread" }) do
+        review_api[jump]()
+        table.insert(lines, vim.fn.line("."))
     end
+    finish()
+    -- Stays at the last, like the hunk jumps.
+    assert(vim.deep_equal(lines, { 3, 7, 7, 3, 3 }), vim.inspect(lines))
 end
 
 function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()

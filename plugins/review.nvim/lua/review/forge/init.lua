@@ -81,6 +81,23 @@ local function gutter_chunks(bufnr, line_group)
     return { { string.rep(" ", buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) } }
 end
 
+-- Jumps to the next or previous thread's line, like to hunks.
+function M.jump(forward)
+    local bufnr, cursor_line = vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local target
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, 0, -1, {})) do
+        local line = found[2] + 1
+        if forward and line > cursor_line then
+            target = target or line
+        elseif not forward and line < cursor_line then
+            target = line
+        end
+    end
+    if target then
+        vim.api.nvim_win_set_cursor(0, { target, 0 })
+    end
+end
+
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
 local function mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)

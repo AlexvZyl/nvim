@@ -59,10 +59,14 @@ function M.box(thread, layout)
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
     end
-    local room = layout.window_width - gutter_width - layout.indent - 4
-    local max_inner = math.max(math.min(layout.max_width, room), 1)
+    local text_width = layout.window_width - gutter_width
+    local function columns(width)
+        return width < 1 and math.floor(text_width * width) or width
+    end
+    local room = text_width - layout.indent - 4
+    local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
     local tags = table.concat(vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {}), " · ")
-    local wrapped, widest = {}, math.min(layout.min_width, max_inner)
+    local wrapped, widest = {}, math.min(columns(layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
         wrapped[i] = wrap(comment.body, max_inner)
         for _, line in ipairs(wrapped[i]) do

@@ -18,8 +18,8 @@ local defaults = {
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,
-        -- Columns of text in a thread's box, which also fits the window.
-        min_width = 30,
+        -- Columns of text in a thread's box, or below 1 a ratio of the window's. The box also fits the window.
+        min_width = 0.5,
         max_width = 80,
         thread_icon = "",
     },

@@ -20,7 +20,8 @@ require("review").setup({
         min_width = 0.5, -- Columns of a thread's text, or below 1 a ratio of the window's.
         max_width = 80,
         rail = "▎", -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
-        thread_icon = "",
+        thread_icon = "󰅺",
+        outdated_icon = "",
     },
     keymaps = {
         open = "<CR>",
@@ -43,6 +44,7 @@ require("review").setup({
 | `:ReviewReset` | `require("review").reset()` | Forgets which files were reviewed. |
 | `:ReviewThread` | `require("review").thread()` | Shows the thread on the cursor line. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
+| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread on the cursor line, Enter in normal mode posts it, q keeps the draft. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Jumps to a thread. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |

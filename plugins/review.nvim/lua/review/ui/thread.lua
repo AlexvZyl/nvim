@@ -39,9 +39,10 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines, each its chunks: the gutter's chunks, then at the indent a rail with each comment
--- under its author, with the indent and the rest of the window in the line's highlight. Layout has gutter, indent,
--- line_group, window_width, min_width, max_width, outdated, icon and rail.
+-- The thread as virtual lines, each its chunks: the gutter's chunks, then a rail with each comment under its author,
+-- then a prompt with the draft reply, with the rest of the window in the line's highlight. Layout has gutter,
+-- line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail, draft and replying, which makes
+-- the thread as wide as it gets. Also returns the prompt's row and text width.
 function M.rail(thread, layout)
     local groups = thread.resolved and { rail = "ReviewThreadResolved", header = "ReviewThreadResolvedHeader", text = "ReviewThreadResolved" }
         or { rail = "ReviewThread", header = "ReviewThreadHeader", text = "ReviewThreadText" }
@@ -54,16 +55,16 @@ function M.rail(thread, layout)
         return width < 1 and math.floor(text_width * width) or width
     end
     -- The rail and a space before the text, and a space after it.
-    local room = text_width - layout.indent - 3
+    local room = text_width - 3
     local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
     local tags = vim.list_extend(layout.outdated and { "outdated" } or {}, thread.resolved and { "resolved" } or {})
     -- Each comment as its header, then its lines.
-    local comments, widest = {}, math.min(columns(layout.min_width), max_inner)
+    local comments, widest = {}, math.min(columns(layout.replying and max_inner or layout.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
         -- The icon like the rail, the name bold, then the labels.
         local header = { { comment.author, groups.header } }
         if i == 1 then
-            table.insert(header, 1, { layout.icon .. " ", groups.rail })
+            table.insert(header, 1, { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.rail })
             if #tags > 0 then
                 table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
             end
@@ -77,6 +78,11 @@ function M.rail(thread, layout)
         for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
+    end
+    -- The prompt's text is after "> ".
+    local draft_lines = wrap(layout.draft or "", math.max(max_inner - 2, 1))
+    for _, line in ipairs(draft_lines) do
+        widest = math.max(widest, vim.fn.strdisplaywidth(line) + 2)
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
@@ -98,12 +104,22 @@ function M.rail(thread, layout)
             add(line, groups.text)
         end
     end
+    add("", groups.text)
+    local prompt_row = #rows + 1
+    for i, line in ipairs(draft_lines) do
+        local row = { { layout.rail .. " ", groups.rail }, { i == 1 and "> " or "  ", groups.rail } }
+        if (layout.draft or "") == "" then
+            table.insert(row, { pad("Reply", inner - 2) .. " ", "ReviewThreadResolved" })
+        else
+            table.insert(row, { pad(line, inner - 2) .. " ", groups.text })
+        end
+        table.insert(rows, row)
+    end
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
-        table.insert(row, 1, { string.rep(" ", layout.indent), layout.line_group })
         table.insert(row, { string.rep(" ", right), layout.line_group })
         return vim.list_extend(vim.deepcopy(layout.gutter), row)
-    end, rows)
+    end, rows), { row = prompt_row, width = inner - 2 }
 end
 
 -- Float

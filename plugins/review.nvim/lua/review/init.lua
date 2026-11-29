@@ -80,6 +80,10 @@ M.toggle_threads = when_threads(function(forge)
     forge.toggle()
 end)
 
+M.reply = when_threads(function(forge)
+    forge.reply()
+end)
+
 M.next_thread = when_threads(function(forge)
     forge.jump(true)
 end)
@@ -243,6 +247,7 @@ function M.setup(opts)
     if config.options.forge.enabled then
         vim.api.nvim_create_user_command("ReviewThread", M.thread, {})
         vim.api.nvim_create_user_command("ReviewThreads", M.threads, {})
+        vim.api.nvim_create_user_command("ReviewReply", M.reply, {})
     end
 end
 

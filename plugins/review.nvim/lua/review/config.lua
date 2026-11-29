@@ -23,7 +23,8 @@ local defaults = {
         max_width = 80,
         -- One cell, like ▏ ▎ ▍ ▌ from thin to thick.
         rail = "▎",
-        thread_icon = "",
+        thread_icon = "󰅺",
+        outdated_icon = "",
     },
     -- False to unmap.
     keymaps = {

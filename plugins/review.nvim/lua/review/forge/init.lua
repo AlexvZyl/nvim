@@ -20,8 +20,14 @@ M.missing_reason = nil
 M.open_counts = {}
 -- Toggled off hides the marks. Kept across reviews.
 M.shown = true
+-- Drafts of replies by thread id, kept when the reply closes unsent.
+M.drafts = {}
 -- Threads by mark id, by buffer.
 local threads_by_mark = {}
+-- Each mark's reply prompt, its row and text width, by mark id, by buffer.
+local prompts_by_mark = {}
+-- The open reply: its window, and the thread and buffer it is on.
+local replying
 -- The window width each buffer's boxes fit, by buffer.
 local drawn_widths = {}
 -- Each file at a commit, by "commit:path", false when git has none. Threads of a file share commits.
@@ -101,7 +107,7 @@ end
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
 local function mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, namespace, 0, -1)
-    threads_by_mark[bufnr] = {}
+    threads_by_mark[bufnr], prompts_by_mark[bufnr] = {}, {}
     if not M.shown then
         return
     end
@@ -115,23 +121,24 @@ local function mark(bufnr)
             local line, outdated = line_in(thread, text, diffs)
             if line then
                 line = math.min(line, vim.api.nvim_buf_line_count(bufnr))
-                local line_text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1]
                 -- The rest of the row keeps the line's background, added or not.
                 local line_group = require("review.ui.render").changed_lines(bufnr)[line]
                 local options = config.options.forge
-                local virt_lines = require("review.ui.thread").rail(thread, {
+                local virt_lines, prompt = require("review.ui.thread").rail(thread, {
                     gutter = gutter_chunks(bufnr, line_group),
-                    indent = vim.fn.strdisplaywidth(line_text:match("^%s*")),
                     line_group = line_group,
                     window_width = window_width,
                     min_width = options.min_width,
                     max_width = options.max_width,
                     outdated = outdated,
                     icon = options.thread_icon,
+                    outdated_icon = options.outdated_icon,
                     rail = options.rail,
+                    draft = M.drafts[thread.id],
+                    replying = replying ~= nil and replying.bufnr == bufnr and replying.thread == thread,
                 })
                 local id = vim.api.nvim_buf_set_extmark(bufnr, namespace, line - 1, 0, { virt_lines = virt_lines, virt_lines_leftcol = true })
-                threads_by_mark[bufnr][id] = thread
+                threads_by_mark[bufnr][id], prompts_by_mark[bufnr][id] = thread, prompt
             end
         end
     end
@@ -211,7 +218,15 @@ M.start = guarded(function()
     M.load()
 end)
 
+local function close_reply()
+    if replying and vim.api.nvim_win_is_valid(replying.winid) then
+        vim.api.nvim_win_close(replying.winid, true)
+    end
+    replying = nil
+end
+
 function M.stop()
+    close_reply()
     generation = generation + 1
     vim.api.nvim_clear_autocmds({ group = augroup })
     for bufnr in pairs(threads_by_mark) do
@@ -220,6 +235,7 @@ function M.stop()
         end
     end
     integration, M.threads, M.missing_reason, M.open_counts, threads_by_mark, texts_at = nil, {}, nil, {}, {}, {}
+    prompts_by_mark, M.drafts = {}, {}
     drawn_widths = {}
 end
 
@@ -240,12 +256,12 @@ function M.active()
     return integration ~= nil
 end
 
--- The thread on the line of the buffer.
+-- The thread on the line of the buffer, and its mark id.
 function M.thread_at(bufnr, line)
     for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, {})) do
         local thread = (threads_by_mark[bufnr] or {})[found[1]]
         if thread then
-            return thread
+            return thread, found[1]
         end
     end
 end
@@ -257,6 +273,94 @@ M.show = guarded(function()
         return warn(M.missing_reason or "No thread on this line")
     end
     require("review.ui.thread").show(thread)
+end)
+
+-- Where the mark's prompt is: rows below the start of its line, past the line's wrapped rows and the marks before
+-- it on the line, and the prompt's text width.
+local function prompt_position(winid, bufnr, line, mark_id)
+    local prompt = prompts_by_mark[bufnr][mark_id]
+    -- Without virtual lines above it, like deleted lines.
+    local height = vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
+    local row = height.all - height.fill - 1 + prompt.row
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, { line - 1, 0 }, { line - 1, -1 }, { details = true })) do
+        if found[1] < mark_id then
+            row = row + #found[4].virt_lines
+        end
+    end
+    return row, prompt.width
+end
+
+-- Opens a float over the prompt of the thread on the cursor line to write a reply in. Enter in normal mode posts
+-- it, q or leaving keeps the draft.
+M.reply = guarded(function()
+    local winid, bufnr, line = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local thread = M.thread_at(bufnr, line)
+    if not thread then
+        return warn(M.missing_reason or "No thread on this line")
+    end
+    close_reply()
+    replying = { bufnr = bufnr, thread = thread }
+    mark(bufnr)
+    local _, mark_id = M.thread_at(bufnr, line)
+    local row, width = prompt_position(winid, bufnr, line, mark_id)
+    local input = vim.api.nvim_create_buf(false, true)
+    vim.bo[input].bufhidden = "wipe"
+    vim.bo[input].filetype = "markdown"
+    vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(M.drafts[thread.id] or "", "\n"))
+    -- After the rail, its space and "> ".
+    replying.winid = vim.api.nvim_open_win(input, true, {
+        relative = "win",
+        win = winid,
+        bufpos = { line - 1, 0 },
+        row = row,
+        col = 4,
+        width = math.max(width, 1),
+        height = math.max(vim.api.nvim_buf_line_count(input), 1),
+        style = "minimal",
+        zindex = 40,
+    })
+    vim.wo[replying.winid].winhighlight = "Normal:ReviewThreadText"
+    vim.wo[replying.winid].wrap = false
+    local opened = replying
+    local function close()
+        if replying == opened then
+            close_reply()
+            M.redraw(bufnr)
+        end
+    end
+    -- The prompt grows with the draft, then the float.
+    vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
+        buffer = input,
+        callback = guarded(function()
+            local lines = vim.api.nvim_buf_get_lines(input, 0, -1, false)
+            M.drafts[thread.id] = table.concat(lines, "\n")
+            if replying == opened and vim.api.nvim_win_get_height(opened.winid) ~= #lines then
+                mark(bufnr)
+                vim.api.nvim_win_set_config(opened.winid, { height = #lines })
+            end
+        end),
+    })
+    vim.api.nvim_create_autocmd("WinLeave", { buffer = input, once = true, callback = vim.schedule_wrap(close) })
+    vim.keymap.set("n", "q", close, { buffer = input })
+    vim.keymap.set("n", "<CR>", function()
+        local body = vim.trim(table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n"))
+        close()
+        if body == "" then
+            return
+        end
+        local posting = generation
+        integration:reply(thread, body, guarded(function(_, reason)
+            if posting ~= generation then
+                return
+            end
+            if reason then
+                return warn(reason)
+            end
+            M.drafts[thread.id] = nil
+            M.load()
+        end))
+    end, { buffer = input })
+    vim.cmd.startinsert({ bang = true })
 end)
 
 -- Every thread in the quickfix list, at its line now.

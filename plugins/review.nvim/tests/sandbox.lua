@@ -69,6 +69,7 @@ Mock.write(dir .. "/.git/review/mock-forge.json", {
 
 require("review").setup({ base = "dev", forge = { enabled = true } })
 vim.keymap.set("n", "<leader>t", require("review").toggle_threads)
+vim.keymap.set("n", "<leader>c", require("review").reply)
 vim.cmd.edit("lua/app.lua")
 require("review").start()
-print("Sandbox in " .. dir .. ". :ReviewThread on a marked line, :ReviewThreads for all, <leader>t toggles.")
+print("Sandbox in " .. dir .. ". :ReviewThread on a marked line, :ReviewThreads for all, <leader>t toggles, <leader>c replies.")

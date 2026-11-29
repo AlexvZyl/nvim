@@ -78,7 +78,7 @@ local function is_rail(chunk)
     return type(chunk[2]) == "string" and chunk[2]:match("^ReviewThread") ~= nil
 end
 
--- A row's chunks before its rail: the gutter and the indent.
+-- A row's chunks before its rail: the gutter.
 local function before_rail(chunks)
     local before = {}
     for _, chunk in ipairs(chunks) do
@@ -90,7 +90,7 @@ local function before_rail(chunks)
     return before
 end
 
--- A rail row's text, without the gutter, indent and the rest of the row.
+-- A rail row's text, without the gutter and the rest of the row.
 local function rail_row(chunks)
     return table.concat(vim.tbl_map(function(chunk)
         return chunk[1]
@@ -105,14 +105,21 @@ local function width_of(chunks)
     return width
 end
 
--- What the rail under each line says, by line: its headers and lines, without the rail.
+-- A rail row's text without the rail.
+local function row_text(chunks)
+    return vim.trim(vim.fn.strcharpart(rail_row(chunks), 1))
+end
+
+-- What the rail under each line says, by line: its headers and lines, without the rail and the reply prompt.
 local function marked(buf)
     local by_line = {}
     for _, mark in ipairs(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))) do
         local texts = {}
         for _, chunks in ipairs(mark[4].virt_lines) do
-            local text = vim.trim(vim.fn.strcharpart(rail_row(chunks), 1))
-            if text ~= "" then
+            local text = row_text(chunks)
+            if vim.startswith(text, ">") then
+                break
+            elseif text ~= "" then
                 table.insert(texts, text)
             end
         end
@@ -137,7 +144,7 @@ function T.threads_are_off_and_not_loaded_by_default()
     assert(not loaded and command == 0, vim.inspect({ loaded, command }))
 end
 
-function T.threads_show_under_their_line_indented_like_it()
+function T.threads_show_under_their_line_right_after_the_gutter()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "\tmod 3" }))
     local buf = review({ thread(3, "Why?\nSecond line") })
     vim.bo[buf].tabstop = 4
@@ -145,11 +152,11 @@ function T.threads_show_under_their_line_indented_like_it()
     wait_for_threads()
     vim.wait(100)
     local shown, chunks = marked(buf), h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1]
+    local gutter_width = require("review.ui.buffer").get(buf).gutter_width
     finish()
     local icon = config.options.forge.thread_icon
     assert(vim.deep_equal(shown, { [3] = { icon .. " reviewer", "Why?", "Second line" } }), vim.inspect(shown))
-    local before = before_rail(chunks)
-    assert(before[#before][1] == "    " and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
+    assert(width_of(before_rail(chunks)) == gutter_width and vim.startswith(rail_row(chunks), config.options.forge.rail), vim.inspect(chunks))
 end
 
 function T.threads_follow_their_line_past_local_changes()
@@ -181,8 +188,11 @@ function T.outdated_threads_show_where_their_line_was_and_say_so()
     end, vim.fn.getqflist())
     vim.cmd.cclose()
     finish()
-    local icon = config.options.forge.thread_icon
-    local expected = { [3] = { icon .. " reviewer · outdated", "Old" }, [5] = { icon .. " reviewer · resolved", "Current" } }
+    local options = config.options.forge
+    local expected = {
+        [3] = { options.outdated_icon .. " reviewer · outdated", "Old" },
+        [5] = { options.thread_icon .. " reviewer · resolved", "Current" },
+    }
     assert(vim.deep_equal(shown, expected), vim.inspect(shown))
     assert(vim.deep_equal(listed, { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }), vim.inspect(listed))
 end
@@ -270,7 +280,7 @@ function T.the_row_around_the_rail_keeps_the_line_background()
     assert(changed.virt_lines_leftcol and width_of(gutter) == textoff, vim.inspect(row))
     assert(gutter[1][2] == "LineNr" and gutter[2][2] == "ReviewSignAdd", vim.inspect(gutter))
     assert(vim.startswith(gutter[2][1], config.options.signs.committed), vim.inspect(gutter))
-    assert(row[3][2] == "ReviewAdd" and row[#row][2] == "ReviewAdd" and is_rail(row[4]), vim.inspect(row))
+    assert(is_rail(row[3]) and row[#row][2] == "ReviewAdd", vim.inspect(row))
     assert(plain[1][1] == string.rep(" ", textoff) and plain[1][2] == nil and plain[#plain][2] == nil, vim.inspect(plain))
     assert(width_of(row) == window_width, width_of(row) .. " " .. window_width)
 end
@@ -286,7 +296,7 @@ function T.short_threads_are_as_wide_as_the_min_width_in_columns_or_a_ratio()
     local as_ratio = rail_widths(buf, 3)
     -- Without the gutter the rail was drawn with.
     local before = before_rail(h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines[1])
-    local text_width = vim.api.nvim_win_get_width(0) - width_of(before) + width_of({ before[#before] })
+    local text_width = vim.api.nvim_win_get_width(0) - width_of(before)
     config.options.forge.min_width = min_width
     finish()
     assert(in_columns[1] == 33 and in_columns[#in_columns] == 33, vim.inspect(in_columns))
@@ -347,11 +357,10 @@ function T.threads_follow_the_gutter_when_it_widens()
     h.flush()
     h.flush()
     local before = before_rail(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))[1][4].virt_lines[1])
-    local gutter = string.rep(" ", width_of(before) - width_of({ before[#before] }))
     local textoff = vim.fn.getwininfo(vim.fn.win_getid())[1].textoff
     vim.o.number = false
     finish()
-    assert(#gutter == textoff, #gutter .. " " .. textoff)
+    assert(width_of(before) == textoff, width_of(before) .. " " .. textoff)
 end
 
 function T.author_names_are_bold_in_open_and_resolved_threads()
@@ -470,6 +479,91 @@ function T.an_error_stops_threads_but_not_the_review()
     assert(ok, err)
     assert(errored and errored:find("broken", 1, true), errored)
     assert(reviewing and not threads_on, vim.inspect({ reviewing, threads_on }))
+end
+
+-- Replies
+
+-- The rows of the rail under the line, without the rail.
+local function rows_under(buf, line)
+    return vim.tbl_map(row_text, h.marks(buf, "review_threads", line, line)[1][4].virt_lines)
+end
+
+local function stored_comments()
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    return Mock.read(git_dir .. "/review/mock-forge.json").requests[1].threads[1].comments
+end
+
+-- Opens the reply on the thread at the line and types the text into it.
+local function reply(line, text)
+    vim.api.nvim_win_set_cursor(0, { line, 0 })
+    require("review").reply()
+    vim.cmd.stopinsert()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.split(text, "\n"))
+    vim.api.nvim_exec_autocmds("TextChanged", { buffer = 0 })
+end
+
+function T.threads_end_in_a_reply_prompt()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local rows = rows_under(buf, 3)
+    finish()
+    assert(rows[#rows] == "> Reply" and rows[#rows - 1] == "", vim.inspect(rows))
+end
+
+function T.the_reply_opens_over_the_prompt()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local main = vim.api.nvim_get_current_win()
+    reply(3, "")
+    local float = vim.api.nvim_win_get_config(0)
+    local prompt_row = #rows_under(buf, 3)
+    vim.cmd.redraw()
+    local float_top, prompt_top = vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + prompt_row
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(float.relative == "win" and float.win == main, vim.inspect(float))
+    assert(float.bufpos[1] == 2 and float_top == prompt_top, vim.inspect({ float_top, prompt_top }))
+end
+
+function T.a_reply_posts_to_the_thread_and_shows_under_it()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    reply(3, "Because\nreasons")
+    h.press("<CR>")
+    vim.wait(1000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    local comments, shown, in_float = stored_comments(), marked(buf), vim.api.nvim_win_get_config(0).relative ~= ""
+    finish()
+    assert(#comments == 2 and comments[2].body == "Because\nreasons", vim.inspect(comments))
+    assert(vim.deep_equal(vim.list_slice(shown[3], 3), { comments[2].author, "Because", "reasons" }), vim.inspect(shown))
+    assert(not in_float, "the reply stayed open")
+end
+
+function T.a_closed_reply_keeps_its_draft_on_the_prompt()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    reply(3, "Half")
+    h.press("q")
+    local rows, comments = rows_under(buf, 3), stored_comments()
+    require("review").reply()
+    local reopened = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    h.press("q")
+    finish()
+    assert(rows[#rows] == "> Half" and #comments == 1, vim.inspect({ rows, comments }))
+    assert(vim.deep_equal(reopened, { "Half" }), vim.inspect(reopened))
+end
+
+function T.the_prompt_grows_with_the_draft()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local main = vim.api.nvim_get_current_win()
+    reply(3, "One\nTwo")
+    local rows, height = rows_under(buf, 3), vim.api.nvim_win_get_height(0)
+    h.press("q")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(vim.list_slice(rows, #rows - 1), { "> One", "Two" }) and height == 2, vim.inspect({ rows, height }))
 end
 
 return T

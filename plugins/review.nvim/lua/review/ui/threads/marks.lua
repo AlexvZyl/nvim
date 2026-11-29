@@ -15,6 +15,14 @@ local drawn_widths = {}
 -- Spins the status of threads sending, with its frame of the sending icons.
 local spinner = { frame = 1 }
 
+local function width_of(chunks)
+    local width = 0
+    for _, chunk in ipairs(chunks) do
+        width = width + vim.fn.strdisplaywidth(chunk[1])
+    end
+    return width
+end
+
 -- Statuses
 
 -- Whether the open reply edits the thread's comment, changed from what it was.
@@ -136,6 +144,24 @@ local function draw_line(bufnr, line, threads, id)
         end
         local rail_lines, prompt, texts =
             rail(found.thread, found.outdated, winid, bufnr, line_group, window_width)
+        -- A rule between threads in the rail's colour, as wide as the one above, so each stands apart.
+        if #virt_lines > 0 then
+            local separator = gutter_chunks(winid, bufnr, line_group)
+            local gutter_width = width_of(separator)
+            local above = virt_lines[#virt_lines]
+            local thread_width = width_of(above) - gutter_width - width_of({ above[#above] })
+            vim.list_extend(separator, {
+                {
+                    string.rep("─", thread_width),
+                    { line_group and line_group .. "Nr" or "Normal", "ReviewThreadRail" },
+                },
+                {
+                    string.rep(" ", math.max(window_width - gutter_width - thread_width, 0)),
+                    line_group,
+                },
+            })
+            table.insert(virt_lines, separator)
+        end
         local first_row = #virt_lines + 1
         vim.list_extend(virt_lines, rail_lines)
         for _, text in ipairs(vim.list_extend({ prompt }, texts)) do

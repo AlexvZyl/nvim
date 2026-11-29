@@ -1474,6 +1474,30 @@ function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
     assert(back, back_row)
 end
 
+-- A rule in the rail's colour between them, as wide as the threads.
+function T.threads_on_one_line_have_a_rule_between_them()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "First", { id = 1 }), thread(3, "Second", { id = 2 }) })
+    local rows = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    finish()
+    local texts = vim.tbl_map(rail_row, rows)
+    local blank = 0
+    for i, text in ipairs(texts) do
+        if text ~= "" and text:gsub("─", "") == "" then
+            blank = i
+        end
+    end
+    -- After the first thread's prompt, then the second's header.
+    assert(blank > 0, vim.inspect(texts))
+    assert(texts[blank - 1]:find(config.options.forge.reply_prompt, 1, true), vim.inspect(texts))
+    assert(texts[blank + 1]:find("reviewer", 1, true), vim.inspect(texts))
+    assert(width_of(rows[blank]) == width_of(rows[1]), vim.inspect(rows[blank]))
+    assert(
+        vim.fn.strdisplaywidth(texts[blank]) == vim.fn.strdisplaywidth(texts[1]),
+        vim.inspect({ texts[blank], texts[1] })
+    )
+end
+
 -- In one mark, so the float is over the rows of the thread it shows.
 function T.threads_on_one_line_are_stepped_through_in_order()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
@@ -1506,7 +1530,8 @@ function T.threads_on_one_line_are_stepped_through_in_order()
     assert(marks == 1, marks)
     assert(first == "First" and first_offset == 1, vim.inspect({ first, first_offset }))
     assert(
-        second == "Second" and second_offset == 1 + first_rows,
+        -- Past the first's rows and the rule between them.
+        second == "Second" and second_offset == 2 + first_rows,
         vim.inspect({ second, second_offset, first_rows })
     )
     assert(out and line == 4, vim.inspect({ out, line }))

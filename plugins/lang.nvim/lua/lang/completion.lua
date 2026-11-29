@@ -1,8 +1,9 @@
 -- Completion from the language servers, in a popup with the kind of each item.
 local M = {}
 
-local ABBR_MIN_WIDTH = 50
-local ABBR_MAX_WIDTH = 25
+-- Labels are cut to the first and padded to the second, so the popup keeps its width.
+local LABEL_MAX_WIDTH = 25
+local LABEL_COLUMN_WIDTH = 50
 local MENU_MAX_WIDTH = 50
 
 local kind_names = vim.lsp.protocol.CompletionItemKind
@@ -39,7 +40,7 @@ M.kind_icons = {
     None = "  ",
 }
 local unknown_icon = M.kind_icons.Unknown
-local pad = string.rep(" ", ABBR_MIN_WIDTH)
+local pad = string.rep(" ", LABEL_COLUMN_WIDTH)
 
 local kind_hl = {
     Text = "@string",
@@ -81,8 +82,8 @@ end
 
 function M.format_item(item)
     local abbr = item.label:gsub("%b()", ""):gsub("%b{}", "")
-    abbr = cut(abbr:match("[%w_.]+.*") or abbr, ABBR_MAX_WIDTH)
-    abbr = abbr .. pad:sub(1, ABBR_MIN_WIDTH - width(abbr))
+    abbr = cut(abbr:match("[%w_.]+.*") or abbr, LABEL_MAX_WIDTH)
+    abbr = abbr .. pad:sub(1, LABEL_COLUMN_WIDTH - width(abbr))
     local menu = cut(item.detail or "", MENU_MAX_WIDTH)
 
     local kind_name = kind_names[item.kind] or "Unknown"
@@ -104,14 +105,12 @@ function M.setup()
     vim.opt.complete = "o"
 
     if pcall(vim.api.nvim_get_option_info2, "previewpopup", {}) then
-        vim.opt.previewpopup = {
-            border = "rounded",
-            height = nil,
-            width = nil,
-        }
+        vim.opt.previewpopup = { border = "rounded" }
     end
 
+    local group = vim.api.nvim_create_augroup("lang_completion", { clear = true })
     vim.api.nvim_create_autocmd("LspAttach", {
+        group = group,
         callback = function(ev)
             local client = vim.lsp.get_client_by_id(ev.data.client_id)
             if client == nil then
@@ -126,7 +125,6 @@ function M.setup()
                 return vim.fn.pumvisible() == 1 and "<C-y>" or "<CR>"
             end, { buffer = ev.buf, expr = true })
 
-            assert(client)
             if client:supports_method("textDocument/completion") then
                 vim.lsp.completion.enable(true, client.id, ev.buf, {
                     autotrigger = false,
@@ -158,6 +156,7 @@ function M.setup()
         end
     end
     vim.api.nvim_create_autocmd("CompleteChanged", {
+        group = group,
         callback = function()
             vim.schedule(function()
                 border_info_win(vim.fn.complete_info({ "selected" }).preview_winid)

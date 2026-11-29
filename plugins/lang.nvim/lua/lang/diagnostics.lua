@@ -1,15 +1,8 @@
 -- Diagnostics as signs and underlines, or virtual lines, and jumps that open their float.
 local M = {}
 
-local sign = "●"
-local signs = {
-    text = {
-        [vim.diagnostic.severity.ERROR] = sign,
-        [vim.diagnostic.severity.WARN] = sign,
-        [vim.diagnostic.severity.INFO] = sign,
-        [vim.diagnostic.severity.HINT] = sign,
-    },
-}
+-- The same sign for every severity, which are 1 to 4.
+local signs = { text = { "●", "●", "●", "●" } }
 
 local float_options = { border = "rounded", prefix = "  ", header = "", severity_sort = true }
 

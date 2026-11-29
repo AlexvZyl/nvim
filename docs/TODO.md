@@ -16,6 +16,7 @@
   - [ ] Long draft lines wrap in the thread but not in the reply or edit float.
   - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
   - [ ] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
+  - [ ] Comments on a whole file have no line, which would stop the threads. The integrations should skip or place them.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 - [ ] Look into reorganizing the layout: maybe everything into `ui` and `data`, instead of splitting on feature
   like `forge`.

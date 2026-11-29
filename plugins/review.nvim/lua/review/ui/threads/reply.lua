@@ -143,7 +143,7 @@ function Reply:changed()
     local grew = vim.api.nvim_win_get_height(self.winid) ~= rows
     -- Or a status changed, the thread's or the comments'.
     if grew or not vim.deep_equal(was, { marks.dirty(thread), marks.statuses_of(thread) }) then
-        marks.mark(self.bufnr)
+        marks.mark_line(self.bufnr, self.line)
     end
     if grew then
         vim.api.nvim_win_set_config(self.winid, { height = rows })

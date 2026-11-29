@@ -120,6 +120,42 @@ local function rail(thread, outdated, winid, bufnr, line_group, window_width)
     })
 end
 
+-- Draws the threads, each with whether it is outdated, under the line in one mark, or again in the mark of the id.
+local function draw_line(bufnr, line, threads, id)
+    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+    local window_width = vim.api.nvim_win_get_width(winid)
+    drawn_widths[bufnr] = window_width
+    -- The rest of each row keeps the line's background, added or not.
+    local line_group = require("review.ui.render").changed_lines(bufnr)[line]
+    local virt_lines, rails = {}, {}
+    for _, found in ipairs(threads) do
+        local rail_lines, prompt, texts =
+            rail(found.thread, found.outdated, winid, bufnr, line_group, window_width)
+        local first_row = #virt_lines + 1
+        vim.list_extend(virt_lines, rail_lines)
+        for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
+            text.row = first_row + text.row - 1
+            text.header_row = text.header_row and first_row + text.header_row - 1
+        end
+        table.insert(rails, {
+            thread = found.thread,
+            outdated = found.outdated,
+            first_row = first_row,
+            rows = #rail_lines,
+            prompt = prompt,
+            texts = texts,
+        })
+    end
+    id = vim.api.nvim_buf_set_extmark(
+        bufnr,
+        M.namespace,
+        line - 1,
+        0,
+        { id = id, virt_lines = virt_lines, virt_lines_leftcol = true }
+    )
+    rails_by_mark[bufnr][id] = rails
+end
+
 -- Marks each thread of the buffer's file at its line. Marks then move with edits.
 function M.mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, M.namespace, 0, -1)
@@ -127,40 +163,22 @@ function M.mark(bufnr)
     if not state.shown then
         return
     end
-    local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
-    local window_width = vim.api.nvim_win_get_width(winid)
-    drawn_widths[bufnr] = window_width
     local by_line, lines = threads_by_line(bufnr)
-    -- The rest of each row keeps the line's background, added or not.
-    local changed_lines = #lines > 0 and require("review.ui.render").changed_lines(bufnr) or {}
     for _, line in ipairs(lines) do
-        local virt_lines, rails = {}, {}
-        for _, found in ipairs(by_line[line]) do
-            local rail_lines, prompt, texts =
-                rail(found.thread, found.outdated, winid, bufnr, changed_lines[line], window_width)
-            local first_row = #virt_lines + 1
-            vim.list_extend(virt_lines, rail_lines)
-            for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
-                text.row = first_row + text.row - 1
-                text.header_row = text.header_row and first_row + text.header_row - 1
-            end
-            table.insert(rails, {
-                thread = found.thread,
-                first_row = first_row,
-                rows = #rail_lines,
-                prompt = prompt,
-                texts = texts,
-            })
-        end
-        local id = vim.api.nvim_buf_set_extmark(
-            bufnr,
-            M.namespace,
-            line - 1,
-            0,
-            { virt_lines = virt_lines, virt_lines_leftcol = true }
-        )
-        rails_by_mark[bufnr][id] = rails
+        draw_line(bufnr, line, by_line[line])
     end
+    if state.open_view and state.open_view.bufnr == bufnr then
+        state.open_view:refresh()
+    end
+end
+
+-- Draws again only the threads under the line, like while writing in one.
+function M.mark_line(bufnr, line)
+    local rails, id = M.rails_on(bufnr, line)
+    if not id then
+        return M.mark(bufnr)
+    end
+    draw_line(bufnr, line, rails, id)
     if state.open_view and state.open_view.bufnr == bufnr then
         state.open_view:refresh()
     end

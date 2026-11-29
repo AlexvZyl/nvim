@@ -26,6 +26,9 @@ M.drafts = {}
 M.edit_drafts = {}
 -- Replies, edits and deletes sent and not done, by thread id.
 local sending = {}
+-- The buffers comments and replies are written in, kept hidden for their undo, by "thread id:comment index" or
+-- "thread id:reply".
+local text_buffers = {}
 -- Spins the status of threads sending, with its frame of the sending icons.
 local spinner = { frame = 1 }
 -- The threads under each line, in one mark so they show in order, by mark id, by buffer. Each is its thread, its
@@ -347,6 +350,12 @@ function M.stop()
     end
     integration, M.threads, M.missing_reason, M.open_counts, rails_by_mark, texts_at = nil, {}, nil, {}, {}, {}
     M.drafts, M.edit_drafts, sending = {}, {}, {}
+    for _, buf in pairs(text_buffers) do
+        if vim.api.nvim_buf_is_valid(buf) then
+            vim.api.nvim_buf_delete(buf, { force = true })
+        end
+    end
+    text_buffers = {}
     if spinner.timer then
         spinner.timer:close()
         spinner.timer = nil
@@ -512,6 +521,56 @@ end
 -- comment's index, over the comment's text to edit it. Enter posts it. q, Esc or leaving keeps a reply's draft and
 -- drops an edit. On q, Esc or Enter, then calls back, with the comment's index and where the cursor was in the text
 -- on q or Esc. With a cursor, starts there by the key, like A, else at the end.
+local function text_key(thread, comment)
+    return thread.id .. ":" .. (comment or "reply")
+end
+
+-- The buffer to write the thread's comment of the index in, or its reply, with the text. Its first text is not a
+-- change to undo, and later texts are.
+local function text_buffer(thread, comment, text)
+    local key, lines = text_key(thread, comment), vim.split(text, "\n")
+    local buf = text_buffers[key]
+    if buf and vim.api.nvim_buf_is_valid(buf) then
+        if not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines) then
+            vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+        end
+        return buf
+    end
+    buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[buf].bufhidden = "hide"
+    vim.bo[buf].filetype = "markdown"
+    local undolevels = vim.bo[buf].undolevels
+    vim.bo[buf].undolevels = -1
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].undolevels = undolevels
+    text_buffers[key] = buf
+    return buf
+end
+
+-- Drops the buffers of the thread's texts, or of the one by its key, with their undo.
+local function drop_text_buffers(thread, key)
+    for found, buf in pairs(text_buffers) do
+        if (key and found == key) or (not key and vim.startswith(found, thread.id .. ":")) then
+            text_buffers[found] = nil
+            if vim.api.nvim_buf_is_valid(buf) then
+                vim.api.nvim_buf_delete(buf, { force = true })
+            end
+        end
+    end
+end
+
+-- Keeps the text written as the draft of the thread's comment of the index, or its reply. An edit's is not kept
+-- unchanged or emptied.
+local function keep_draft(thread, comment, text)
+    if not comment then
+        M.drafts[thread.id] = text
+        return
+    end
+    local edit_drafts = M.edit_drafts[thread.id] or {}
+    edit_drafts[comment] = text ~= thread.comments[comment].body and vim.trim(text) ~= "" and text or nil
+    M.edit_drafts[thread.id] = edit_drafts
+end
+
 local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     close_reply()
     -- As last loaded, like after an edit was saved.
@@ -522,10 +581,9 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     replying.body = comment and (edit_drafts[comment] or original)
     mark(bufnr)
     local text = text_of(rail_of(bufnr, line, thread), comment)
-    local input = vim.api.nvim_create_buf(false, true)
-    vim.bo[input].bufhidden = "wipe"
-    vim.bo[input].filetype = "markdown"
-    vim.api.nvim_buf_set_lines(input, 0, -1, false, vim.split(replying.body or M.drafts[thread.id] or "", "\n"))
+    local input = text_buffer(thread, comment, replying.body or M.drafts[thread.id] or "")
+    -- Set again for this float.
+    vim.api.nvim_clear_autocmds({ buffer = input })
     replying.winid = vim.api.nvim_open_win(input, true, vim.tbl_extend("force", reply_position(), {
         width = math.max(text.width, 1),
         height = math.max(vim.api.nvim_buf_line_count(input), 1),
@@ -540,14 +598,11 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
     local function close()
         if replying == opened then
             -- Kept, as TextChangedI waits for typed keys to run out.
-            local text = table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n")
-            if not comment then
-                M.drafts[thread.id] = text
-            else
-                -- Not kept unchanged or emptied.
-                edit_drafts[comment] = text ~= original and vim.trim(text) ~= "" and text or nil
-                M.edit_drafts[thread.id] = edit_drafts
-            end
+            keep_draft(thread, comment, table.concat(vim.api.nvim_buf_get_lines(input, 0, -1, false), "\n"))
+            -- Its own undo step, as the float closes before insert mode ends.
+            vim.api.nvim_buf_call(input, function()
+                vim.cmd("let &undolevels = &undolevels")
+            end)
             close_reply()
             M.redraw(bufnr)
         end
@@ -621,9 +676,15 @@ local function open_reply(winid, bufnr, line, thread, on_close, comment, start)
                 return warn(reason)
             end
             if comment then
-                edit_drafts[comment] = nil
+                (M.edit_drafts[thread.id] or {})[comment] = nil
+                -- Its comments after it moved up.
+                if body == "" then
+                    drop_text_buffers(thread)
+                end
             else
                 M.drafts[thread.id] = nil
+                -- Posted, so no longer undone into a draft.
+                drop_text_buffers(thread, text_key(thread))
             end
             M.load()
         end
@@ -860,6 +921,25 @@ local function nearest_editable(key)
     return nearest
 end
 
+-- Undoes, or redoes, the changes of what i goes to by the count, keeping the text as its draft.
+local function undo_marked(redo)
+    local nearest, thread = nearest_editable("i"), viewing.thread
+    local buf = text_buffers[text_key(thread, nearest.comment)]
+    local tree = buf and vim.api.nvim_buf_is_valid(buf) and vim.fn.undotree(buf)
+    if not tree or (redo and tree.seq_cur >= tree.seq_last) or (not redo and tree.seq_cur == 0) then
+        return warn(redo and "Nothing to redo" or "Nothing to undo")
+    end
+    local count = vim.v.count1
+    -- Not :undo N, which goes to change N.
+    vim.api.nvim_buf_call(buf, function()
+        for _ = 1, count do
+            vim.cmd(redo and "silent redo" or "silent undo")
+        end
+    end)
+    keep_draft(thread, nearest.comment, table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n"))
+    mark(viewing.bufnr)
+end
+
 local editable_namespace = vim.api.nvim_create_namespace("review_thread_editable")
 
 -- Marks what i goes to, its header too, in the cell against the rail.
@@ -978,6 +1058,12 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             write_from_view(key)
         end)
     end
+    map({ "u" }, function()
+        undo_marked(false)
+    end)
+    map({ "<C-r>" }, function()
+        undo_marked(true)
+    end)
     -- Changes in normal mode, like dw or dd, edit ours, the rest of the keys typed in the edit.
     for _, key in ipairs({ "d", "c", "x", "X", "s", "S", "r", "R", "D", "C", "p", "P", "J", "~", "<", ">" }) do
         map({ key }, function()

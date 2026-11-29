@@ -1246,6 +1246,77 @@ function T.changing_someone_elses_comment_warns()
     assert(vim.deep_equal(messages, { { message = "Only your comments can be changed", level = vim.log.levels.WARN } }), vim.inspect(messages))
 end
 
+-- Undo
+
+-- In the thread, u and Ctrl-r go through the changes of what is marked, as drafts.
+function T.u_in_a_thread_undoes_the_marked_comments_changes()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<Esc>")
+    h.input("A")
+    h.input(" again<Esc>")
+    local function shown()
+        return rows_under(buf, 3)[5], status_chunk(buf, 3)[1]
+    end
+    h.input("u")
+    local once, once_status = shown()
+    h.input("u")
+    local twice, twice_status = shown()
+    h.input("<C-r>")
+    local redone, redone_status = shown()
+    local stored, in_view = stored_comments()[2].body, vim.api.nvim_get_current_win() ~= main
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local options = config.options.forge
+    assert(once == "Because more" and once_status == options.dirty_icon, vim.inspect({ once, once_status }))
+    assert(twice == "Because" and twice_status == options.synced_icon, vim.inspect({ twice, twice_status }))
+    assert(redone == "Because more" and redone_status == options.dirty_icon, vim.inspect({ redone, redone_status }))
+    assert(stored == "Because" and in_view, vim.inspect({ stored, in_view }))
+end
+
+-- The saved text comes back as a draft, to save again, the forge unchanged.
+function T.u_after_saving_an_edit_brings_back_the_text_before_as_a_draft()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" more<CR>")
+    vim.wait(1000, function()
+        return stored_comments()[2].body == "Because more" and rows_under(buf, 3)[5] == "Because more"
+    end)
+    h.input("u")
+    local row, status, stored = rows_under(buf, 3)[5], status_chunk(buf, 3)[1], stored_comments()[2].body
+    h.input("A")
+    local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(row == "Because" and status == config.options.forge.dirty_icon, vim.inspect({ row, status }))
+    assert(stored == "Because more" and vim.deep_equal(editing, { "Because" }), vim.inspect({ stored, editing }))
+end
+
+function T.u_on_the_prompt_undoes_the_reply_draft()
+    local buf, main = step_to_own_comment()
+    h.input("2j")
+    h.input("A")
+    h.input("Half<Esc>")
+    h.input("u")
+    local rows = rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(rows[#rows] == "> Reply", vim.inspect(rows))
+end
+
+function T.u_with_nothing_to_undo_warns()
+    local _, main = step_to_own_comment()
+    local messages = notified(function()
+        h.input("u")
+        h.input("<C-r>")
+    end)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local warn = vim.log.levels.WARN
+    assert(vim.deep_equal(messages, { { message = "Nothing to undo", level = warn }, { message = "Nothing to redo", level = warn } }), vim.inspect(messages))
+end
+
 function T.i_goes_to_the_nearest_editable_text()
     local _, main = step_to_own_comment(nil, { { author = "reviewer", body = "No" } })
     h.input("3k")

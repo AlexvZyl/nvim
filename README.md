@@ -37,6 +37,7 @@ To load them with lazy:
     priority = 1000,
     dependencies = { "nvim-tree/nvim-web-devicons", "nvim-telescope/telescope.nvim" },
     init = function(plugin)
+        vim.opt.rtp:prepend(plugin.dir .. "/plugins/shared.nvim")
         vim.opt.rtp:prepend(plugin.dir .. "/plugins/default.nvim")
         vim.opt.rtp:prepend(plugin.dir .. "/plugins/review.nvim")
         vim.opt.rtp:prepend(plugin.dir .. "/plugins/statusline.nvim")

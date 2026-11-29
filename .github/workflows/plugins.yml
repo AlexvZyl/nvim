@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - "plugins/**"
+      - "README.md"
+      - "tests/**"
       - ".github/workflows/plugins.yml"
   pull_request:
     paths:
       - "plugins/**"
+      - "README.md"
+      - "tests/**"
       - ".github/workflows/plugins.yml"
 
 jobs:
@@ -35,3 +39,5 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Install snippet
+        run: nvim --clean --headless -c "luafile tests/install.lua"

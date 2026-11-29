@@ -103,27 +103,18 @@ end
 
 -- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
 local function rail(thread, outdated, winid, bufnr, line_group, window_width)
-    local options, reply = config.options.forge, state.open_reply
+    local reply = state.open_reply
     -- The reply or edit open on this thread.
     local ours = reply and reply.bufnr == bufnr and reply.thread.id == thread.id and reply or nil
     return require("review.ui.threads.layout").rail(thread, {
         gutter = gutter_chunks(winid, bufnr, line_group),
         line_group = line_group,
         window_width = window_width,
-        min_width = options.min_width,
-        max_width = options.max_width,
         outdated = outdated,
-        icon = options.thread_icon,
-        outdated_icon = options.outdated_icon,
-        rail = options.rail,
-        reply_prompt = options.reply_prompt,
         draft = state.drafts:get(thread),
         edit_drafts = state.drafts.edits[thread.id],
-        editable_mark = options.editable_mark,
         statuses = M.statuses_of(thread),
         synced = not M.dirty(thread),
-        synced_icon = options.synced_icon,
-        unsynced_icon = options.unsynced_icon,
         replying = ours ~= nil and not ours.comment,
         editing = ours and ours.comment and { index = ours.comment, body = ours.body } or nil,
     })

@@ -41,13 +41,13 @@ end
 
 -- The thread as virtual lines from the window's first column, each its chunks: the gutter's chunks, then a rail with
 -- each comment under its author, then a prompt with the draft reply, with the rest of the window in the line's
--- highlight. Layout has gutter, line_group, window_width, min_width, max_width, outdated, icon, outdated_icon, rail,
--- reply_prompt, draft, replying and editing, the index and body of the comment being edited, both making the thread
--- as wide as it gets, with editable_mark against the rail on what is written in, and edit_drafts by comment index.
--- statuses has a status chunk by comment index and for the reply, shown at its top right, and synced, synced_icon and
--- unsynced_icon say at the thread's top right whether all of it is. Also returns the prompt's row,
--- column and text width, and each comment's, for its text.
+-- highlight, drawn by the forge options. Layout has gutter, line_group, window_width, outdated, draft, edit_drafts by
+-- comment index, replying, and editing, the index and body of the comment being edited, both making the thread as
+-- wide as it gets. statuses has a status chunk by comment index and for the reply, shown at its top right, and
+-- synced says at the thread's top right whether all of it is. Also returns the prompt's row, column and text width,
+-- and each comment's, for its text.
 function M.rail(thread, layout)
+    local options = require("review.config").options.forge
     local groups = thread.resolved
             and {
                 rail = "ReviewThreadResolved",
@@ -65,24 +65,24 @@ function M.rail(thread, layout)
     -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
     local rail = {
         {
-            layout.rail,
+            options.rail,
             { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg },
         },
         { "  ", groups.rail },
     }
     local written_rail = {
         rail[1],
-        { layout.editable_mark, { groups.rail, "ReviewThreadEditable" } },
+        { options.editable_mark, { groups.rail, "ReviewThreadEditable" } },
         { " ", groups.rail },
     }
-    local thread_status = layout.synced and { layout.synced_icon, "ReviewThreadSynced" }
-        or { layout.unsynced_icon, "ReviewThreadUnsynced" }
+    local thread_status = layout.synced and { options.synced_icon, "ReviewThreadSynced" }
+        or { options.unsynced_icon, "ReviewThreadUnsynced" }
     local statuses = layout.statuses or {}
     -- At the right of headers and the prompt: a comment's status, and on the first row then a space and the thread's.
     local function status_cells(i)
         return i == 1 and 3 or 1
     end
-    local text_col = vim.fn.strdisplaywidth(layout.rail .. "  ")
+    local text_col = vim.fn.strdisplaywidth(options.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
@@ -93,7 +93,7 @@ function M.rail(thread, layout)
     end
     -- The rail and its spaces before the text, and a space after it.
     local room = text_width - text_col - 1
-    local max_inner = math.max(math.min(columns(layout.max_width), room), 1)
+    local max_inner = math.max(math.min(columns(options.max_width), room), 1)
     local tags = vim.list_extend(
         layout.outdated and { "outdated" } or {},
         thread.resolved and { "resolved" } or {}
@@ -102,16 +102,15 @@ function M.rail(thread, layout)
     local editing = layout.editing or {}
     local full = layout.replying or layout.editing ~= nil
     local comments, widest =
-        {}, math.min(columns(full and max_inner or layout.min_width), max_inner)
+        {}, math.min(columns(full and max_inner or options.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do
         -- The icon and name bold in the name's colour, then the labels.
         local header = { { comment.author, groups.header } }
         if i == 1 then
-            table.insert(
-                header,
-                1,
-                { (layout.outdated and layout.outdated_icon or layout.icon) .. " ", groups.header }
-            )
+            table.insert(header, 1, {
+                (layout.outdated and options.outdated_icon or options.thread_icon) .. " ",
+                groups.header,
+            })
             if #tags > 0 then
                 table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
             end
@@ -196,7 +195,7 @@ function M.rail(thread, layout)
     for i, line in ipairs(draft_lines) do
         local row = vim.list_extend(
             vim.deepcopy(layout.replying and written_rail or rail),
-            { { i == 1 and layout.reply_prompt .. " " or "  ", groups.rail } }
+            { { i == 1 and options.reply_prompt .. " " or "  ", groups.rail } }
         )
         local empty = (layout.draft or "") == ""
         table.insert(row, {
@@ -216,7 +215,7 @@ function M.rail(thread, layout)
             -- The blank row above it is part of it, like a comment's header.
             header_row = prompt_row - 1,
             -- After the rail, the prompt and their spaces.
-            col = gutter_width + text_col + vim.fn.strdisplaywidth(layout.reply_prompt .. " "),
+            col = gutter_width + text_col + vim.fn.strdisplaywidth(options.reply_prompt .. " "),
             width = inner - prompt_room,
         },
         texts

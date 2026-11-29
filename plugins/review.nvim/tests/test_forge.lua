@@ -187,10 +187,10 @@ end
 function T.threads_have_the_virtual_lines_background_resolved_ones_too()
     vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
     config.set_highlights()
-    local thread = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
-    local resolved = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
+    local open_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
+    local resolved_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
     vim.cmd("hi clear DiagnosticVirtualLinesInfo")
-    assert(thread.bg == 0x111111 and resolved.bg == 0x111111, vim.inspect({ thread, resolved }))
+    assert(open_hl.bg == 0x111111 and resolved_hl.bg == 0x111111, vim.inspect({ open_hl, resolved_hl }))
 end
 
 -- Like deleted lines: no line number, and the background across the window.

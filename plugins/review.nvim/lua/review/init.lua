@@ -41,7 +41,9 @@ function M.view(view)
     if not view then
         return config.options.view
     end
-    assert(other_view[view], "unknown view " .. view)
+    if not other_view[view] then
+        return vim.notify("Unknown view: " .. view, vim.log.levels.ERROR)
+    end
     config.options.view = view
     if session.active() then
         require("review.ui.render").attach_all()

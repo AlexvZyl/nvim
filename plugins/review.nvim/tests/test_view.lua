@@ -109,4 +109,16 @@ function T.the_panel_counts_files_not_reviewed_in_full()
     assert(since == "+2 -2", since)
 end
 
+function T.an_unknown_view_is_reported_and_kept()
+    local notify, reported = vim.notify, nil
+    vim.notify = function(message, level)
+        reported = { message, level }
+    end
+    local ok = pcall(require("review").view, "bogus")
+    vim.notify = notify
+    local view = require("review").view()
+    assert(ok and reported and reported[2] == vim.log.levels.ERROR, vim.inspect(reported))
+    assert(view ~= "bogus", view)
+end
+
 return T

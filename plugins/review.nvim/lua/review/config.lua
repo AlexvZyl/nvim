@@ -31,7 +31,7 @@ local defaults = {
         synced_icon = "󰄴",
         unsynced_icon = "󰝦",
         -- At a comment's or the reply's top right: changed and not sent, then while sending.
-        dirty_icon = "●",
+        dirty_icon = "󰝦",
         -- Spun through while sending, like the panel's progress.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" },
         outdated_icon = "",

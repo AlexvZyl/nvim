@@ -525,13 +525,25 @@ function View.jump(forward)
         end
     end
     if target then
-        -- The code scrolled to the thread's line first, for the thread to show.
         if open then
             open:close()
         end
-        go_to_line(winid, target.line)
-        View.open(winid, bufnr, target.line, target.thread, false)
+        View.step_to(winid, target.thread, target.line)
     end
+end
+
+-- Steps into the thread in the window, on its first row, else goes to the line, like when threads are hidden.
+function View.step_to(winid, thread, line)
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    for _, found in ipairs(marks.threads_in(bufnr)) do
+        if found.thread.id == thread.id then
+            line, thread = found.line, found.thread
+            -- The code scrolled to the thread's line first, for the thread to show.
+            go_to_line(winid, line)
+            return View.open(winid, bufnr, line, thread, false)
+        end
+    end
+    go_to_line(winid, line)
 end
 
 return View

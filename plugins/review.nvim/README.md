@@ -60,4 +60,5 @@ require("review").setup({
 | - | `require("review").view([view])` | Sets or gives the view. |
 | - | `require("review").toggle_view()` | Toggles the view. |
 | `:Telescope review` | `require("review").files(opts)` | Picks a changed file. |
+| `:Telescope review threads` | `require("review").pick_threads(opts)` | Picks a thread to step into, its options under `threads` in the extension's. |
 | - | `require("review").active()` | Whether a review is running. |

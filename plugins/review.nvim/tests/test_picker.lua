@@ -46,6 +46,10 @@ package.preload["telescope.config"] = function()
     return {
         values = {
             file_sorter = function() end,
+            generic_sorter = function() end,
+            grep_previewer = function()
+                return "grep previewer"
+            end,
         },
     }
 end
@@ -66,6 +70,9 @@ package.preload["telescope.actions"] = function()
         select_default = {
             replace_if = function(_, condition, action)
                 replacement = { condition = condition, action = action }
+            end,
+            replace = function(_, action)
+                replacement = { action = action }
             end,
         },
         close = function() end,
@@ -134,6 +141,80 @@ function T.picking_a_deleted_file_opens_it_as_deleted()
     require("review").stop()
     assert(replaced and not other_replaced, vim.inspect({ replaced, other_replaced }))
     assert(name == "review://file.txt", name)
+end
+
+-- Threads
+
+-- A thread on line 3 of file.txt, with the threads picker opened by the options and telescope's config.
+local function pick_threads(opts, config)
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local head = vim.trim(h.git("rev-parse", "HEAD"))
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    require("review.forge.integrations.mock").write(git_dir .. "/review/mock-forge.json", {
+        requests = {
+            {
+                id = 1,
+                branch = "branch",
+                threads = {
+                    {
+                        id = 1,
+                        path = "file.txt",
+                        line = 3,
+                        commit = head,
+                        resolved = false,
+                        comments = { { author = "reviewer", body = "Why?\nSecond line" } },
+                    },
+                },
+            },
+        },
+    })
+    local options = require("review.config").options.forge
+    options.enabled, options.mock_delay = true, 0
+    local main = h.review("file.txt")
+    vim.wait(1000, function()
+        return #require("review.forge").threads > 0
+    end)
+    vim.api.nvim_set_current_win(main)
+    telescope.config.review = config
+    telescope.extensions = {}
+    require("review").pick_threads(opts)
+    return picked.spec, main
+end
+
+local function finish_threads()
+    require("review").stop()
+    require("review.config").options.forge.enabled = false
+end
+
+-- With the threads' own options over the extension's.
+function T.the_threads_picker_lists_threads_at_their_lines()
+    local spec = pick_threads(
+        { layout_strategy = "vertical" },
+        { prompt_prefix = "> ", previewer = false, threads = { previewer = true } }
+    )
+    local shown = spec.finder.entry_maker(spec.finder.results[1])
+    finish_threads()
+    assert(shown.display == "file.txt:3 reviewer: Why?", vim.inspect(shown))
+    assert(shown.filename == "file.txt" and shown.lnum == 3, vim.inspect(shown))
+    assert(spec.previewer == "grep previewer", vim.inspect(spec.previewer))
+    local opts = picked.opts
+    assert(
+        opts.prompt_prefix == "> " and opts.previewer == true and opts.layout_strategy == "vertical",
+        vim.inspect(opts)
+    )
+end
+
+function T.picking_a_thread_steps_into_it()
+    local spec, main = pick_threads()
+    vim.cmd.enew()
+    telescope.selected = spec.finder.entry_maker(spec.finder.results[1])
+    replacement.action()
+    local view = require("review.forge.state").open_view
+    local parent, row = view and view.parent, vim.fn.line(".")
+    local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
+    finish_threads()
+    assert(view and parent == main and row == 1, vim.inspect({ parent, main, row }))
+    assert(vim.endswith(name, "file.txt"), name)
 end
 
 return T

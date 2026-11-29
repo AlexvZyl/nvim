@@ -180,13 +180,10 @@ M.reply = guarded(function()
     end
 end)
 
--- Every thread in the quickfix list, at its line now.
-M.list = guarded(function()
-    if #state.threads == 0 then
-        return warn(state.missing_reason or "No threads")
-    end
+-- Every thread with its file from the cwd, its line now, whether it is outdated, and its label.
+function M.located()
     -- Each file read and diffed once, for all its threads.
-    local items, texts, diffs_by_path = {}, {}, {}
+    local located, texts, diffs_by_path = {}, {}, {}
     for _, thread in ipairs(state.threads) do
         if texts[thread.path] == nil then
             texts[thread.path] = locate.current_text(thread.path) or false
@@ -199,14 +196,33 @@ M.list = guarded(function()
         end
         local tags = (outdated and "[outdated] " or "") .. (thread.resolved and "[resolved] " or "")
         local first = thread.comments[1]
-        table.insert(items, {
-            filename = locate.cwd_path_of(thread.path),
-            lnum = line or thread.line,
-            text = tags .. first.author .. ": " .. first.body:match("^[^\n]*"),
+        table.insert(located, {
+            thread = thread,
+            path = locate.cwd_path_of(thread.path),
+            line = line or thread.line,
+            outdated = outdated,
+            label = tags .. first.author .. ": " .. first.body:match("^[^\n]*"),
         })
     end
+    return located
+end
+
+-- Every thread in the quickfix list, at its line now.
+M.list = guarded(function()
+    if #state.threads == 0 then
+        return warn(state.missing_reason or "No threads")
+    end
+    local items = vim.tbl_map(function(found)
+        return { filename = found.path, lnum = found.line, text = found.label }
+    end, M.located())
     vim.fn.setqflist({}, " ", { title = "Review threads", items = items })
     vim.cmd.copen()
+end)
+
+-- Opens the thread's file in the window and steps into the thread, or goes to its line when threads are hidden.
+M.open = guarded(function(found)
+    vim.cmd.edit(vim.fn.fnameescape(found.path))
+    View.step_to(vim.api.nvim_get_current_win(), found.thread, found.line)
 end)
 
 return M

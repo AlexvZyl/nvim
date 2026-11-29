@@ -1,8 +1,9 @@
--- `:Telescope review` picks a changed file. Configured with `extensions.review` in telescope's setup.
+-- `:Telescope review` picks a changed file, `:Telescope review threads` a thread. Configured with
+-- `extensions.review` in telescope's setup, and the threads picker with its `threads` too.
 local session = require("review.session")
 
 -- Set by telescope's setup.
-local defaults = {}
+local defaults, thread_defaults = {}, {}
 
 -- Strikes through deleted files' paths.
 local function struck_through(opts)
@@ -57,15 +58,61 @@ local function pick(opts)
         :find()
 end
 
+-- Steps into the thread picked, with its line in the preview.
+local function pick_threads(opts)
+    opts = vim.tbl_deep_extend("force", thread_defaults, opts or {})
+    local forge = require("review.forge")
+    local located = forge.located()
+    if #located == 0 then
+        return vim.notify(forge.missing_reason or "No threads", vim.log.levels.WARN)
+    end
+    local telescope_config = require("telescope.config").values
+    require("telescope.pickers")
+        .new(opts, {
+            prompt_title = "Review threads",
+            finder = require("telescope.finders").new_table({
+                results = located,
+                entry_maker = function(found)
+                    local text = ("%s:%d %s"):format(found.path, found.line, found.label)
+                    return {
+                        value = found,
+                        display = text,
+                        ordinal = text,
+                        filename = found.path,
+                        lnum = found.line,
+                    }
+                end,
+            }),
+            sorter = telescope_config.generic_sorter(opts),
+            previewer = telescope_config.grep_previewer(opts),
+            attach_mappings = function(prompt_buf)
+                local actions = require("telescope.actions")
+                actions.select_default:replace(function()
+                    local found = require("telescope.actions.state").get_selected_entry().value
+                    actions.close(prompt_buf)
+                    forge.open(found)
+                end)
+                return true
+            end,
+        })
+        :find()
+end
+
 return require("telescope").register_extension({
     setup = function(opts)
-        defaults = opts or {}
+        defaults = vim.deepcopy(opts or {})
+        defaults.threads = nil
+        thread_defaults = vim.tbl_deep_extend("force", defaults, (opts or {}).threads or {})
     end,
     exports = {
         -- Warns when no review is running.
         review = function(opts)
             require("review").files(opts)
         end,
+        threads = function(opts)
+            require("review").pick_threads(opts)
+        end,
         pick = pick,
+        pick_threads = pick_threads,
     },
 })

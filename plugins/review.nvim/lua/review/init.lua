@@ -60,14 +60,14 @@ end)
 
 -- Threads need the flag, and are only loaded with it.
 local function when_threads(fn)
-    return when_active(function()
+    return when_active(function(...)
         if not config.options.forge.enabled then
             return vim.notify(
                 "Threads are off, set forge.enabled to show them",
                 vim.log.levels.WARN
             )
         end
-        fn(require("review.forge"))
+        fn(require("review.forge"), ...)
     end)
 end
 
@@ -77,6 +77,10 @@ end)
 
 M.threads = when_threads(function(forge)
     forge.list()
+end)
+
+M.pick_threads = when_threads(function(_, opts)
+    require("telescope").load_extension("review").pick_threads(opts)
 end)
 
 M.toggle_threads = when_threads(function(forge)

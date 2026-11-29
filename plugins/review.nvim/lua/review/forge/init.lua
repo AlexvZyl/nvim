@@ -129,6 +129,15 @@ local function repo_path_of(bufnr)
     return session.cwd_prefix .. vim.fn.fnamemodify(name, ":.")
 end
 
+-- The loaded buffer of the file, by its repo path.
+local function loaded_buffer(repo_path)
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(bufnr) and repo_path_of(bufnr) == repo_path then
+            return bufnr
+        end
+    end
+end
+
 local function cwd_path_of(repo_path)
     return vim.startswith(repo_path, session.cwd_prefix) and repo_path:sub(#session.cwd_prefix + 1) or repo_path
 end
@@ -1249,9 +1258,9 @@ M.list = guarded(function()
     local items, diffs_by_path = {}, {}
     for _, thread in ipairs(M.threads) do
         local path = cwd_path_of(thread.path)
-        local bufnr = vim.fn.bufnr(path)
+        local bufnr = loaded_buffer(thread.path)
         local text
-        if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then
+        if bufnr then
             text = buffer_text(bufnr)
         else
             local data = vim.uv.fs_stat(path) and table.concat(vim.fn.readfile(path, "b"), "\n")

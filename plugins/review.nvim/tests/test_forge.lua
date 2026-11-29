@@ -241,6 +241,21 @@ function T.outdated_threads_show_where_their_line_was_and_say_so()
     assert(vim.deep_equal(listed, { { 3, "[outdated] reviewer: Old" }, { 5, "[resolved] reviewer: Current" } }), vim.inspect(listed))
 end
 
+-- Not by a pattern, which "e.txt" is of the loaded "file.txt".
+function T.listing_reads_a_file_not_loaded_from_disk_not_a_buffer_its_name_matches()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["e.txt"] = { "a", "b", "c", "d" } })
+    local buf = review({ thread(3, "In e", { path = "e.txt" }) })
+    assert(vim.api.nvim_buf_get_name(buf):match("file.txt$"))
+    require("review").threads()
+    local listed = vim.tbl_map(function(item)
+        return { item.lnum, item.text }
+    end, vim.fn.getqflist())
+    vim.cmd.cclose()
+    finish()
+    assert(vim.deep_equal(listed, { { 3, "reviewer: In e" } }), vim.inspect(listed))
+end
+
 function T.toggling_hides_the_threads_and_shows_them_again()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })

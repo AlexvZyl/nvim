@@ -4,18 +4,15 @@
 
 <img width="2559" height="1439" alt="image" src="https://github.com/user-attachments/assets/9df1727d-fbc1-4987-93db-0f0e8f55c228" />
 
-Configuration files and custom modules for Neovim.
+---
 
-I do not use a distro becuase:
-1. They are fragile.
-2. I like doing things myself.
+This repository started as my personal neovim config.  I ended up hand-rolling some stuff and this is now essentially a collection of plugins, one of which is my personal config.  Install what you wish.
 
 ## Some notes
 
-- I am on an endeavour to reduce the surface of `plugins/alex.nvim/lua/alex/plugins` as much as possible, and replace it with custom stuff in `plugins/alex.nvim/lua/alex/native` (within reason, of course).
 - I am not setting up my packages in the way that is described by `lazy.nvim`.  I am trying to keep my configs "package manager agnostic" as far as possible.
 - I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
-- You can add more LSPs to the end of [this file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/native/lsp.lua).
+- Refer to [this file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/native/lsp.lua) for setting up LSPs.
 
 ## Plugins
 
@@ -23,7 +20,7 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 
 | Plugin | Description |
 |---|---|
-| [alex.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/alex.nvim) | My config. |
+| [alex.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/alex.nvim) | My personal config. |
 | [default.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/default.nvim) | The default Neovim theme, slightly improved. |
 | [lang.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/lang.nvim) | Diagnostics, formatting, completion and treesitter for the built-in LSP client. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |

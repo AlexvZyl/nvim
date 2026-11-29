@@ -180,7 +180,7 @@ M.reply = guarded(function()
     end
 end)
 
--- Every thread with its file from the cwd, its line now, whether it is outdated, and its label.
+-- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.
 function M.located()
     -- Each file read and diffed once, for all its threads.
     local located, texts, diffs_by_path = {}, {}, {}
@@ -200,6 +200,7 @@ function M.located()
             thread = thread,
             path = locate.cwd_path_of(thread.path),
             line = line or thread.line,
+            code = text and line and text:line(line) or "",
             outdated = outdated,
             label = tags .. first.author .. ": " .. first.body:match("^[^\n]*"),
         })

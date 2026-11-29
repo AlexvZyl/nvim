@@ -73,11 +73,12 @@ local function pick_threads(opts)
             finder = require("telescope.finders").new_table({
                 results = located,
                 entry_maker = function(found)
-                    local text = ("%s:%d %s"):format(found.path, found.line, found.label)
+                    -- The code shown, and the comments searched too.
+                    local text = ("%s:%d %s"):format(found.path, found.line, vim.trim(found.code))
                     return {
                         value = found,
                         display = text,
-                        ordinal = text,
+                        ordinal = text .. " " .. found.label,
                         filename = found.path,
                         lnum = found.line,
                     }

@@ -198,7 +198,8 @@ function T.the_threads_picker_lists_threads_at_their_lines()
     )
     local shown = spec.finder.entry_maker(spec.finder.results[1])
     finish_threads()
-    assert(shown.display == "file.txt:3 reviewer: Why?", vim.inspect(shown))
+    assert(shown.display == "file.txt:3 mod 3", vim.inspect(shown))
+    assert(shown.ordinal:find("reviewer: Why?", 1, true), vim.inspect(shown))
     assert(shown.filename == "file.txt" and shown.lnum == 3, vim.inspect(shown))
     local opts = picked.opts
     assert(

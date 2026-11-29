@@ -222,6 +222,7 @@ function T.the_threads_picker_previews_the_thread()
     local shown = spec.finder.entry_maker(spec.finder.results[1])
     spec.previewer.define_preview({ state = { bufnr = preview_buf, winid = preview_win } }, shown)
     local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
+    local winhighlight = vim.wo[preview_win].winhighlight
     local id = vim.api.nvim_create_namespace("review_thread_preview")
     local highlights = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, {})
     vim.api.nvim_win_close(preview_win, true)
@@ -230,6 +231,11 @@ function T.the_threads_picker_previews_the_thread()
     local text = table.concat(lines, "\n")
     assert(text:find("reviewer", 1, true) and text:find("Second line", 1, true), text)
     assert(not text:find("mod 3", 1, true) and #highlights > 0, text)
+    -- Across the preview, on the code's background.
+    for _, line in ipairs(lines) do
+        assert(vim.fn.strdisplaywidth(line) == 80, vim.inspect(lines))
+    end
+    assert(winhighlight:find("Normal:Normal", 1, true), winhighlight)
 end
 
 function T.picking_a_thread_steps_into_it()

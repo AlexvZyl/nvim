@@ -281,6 +281,7 @@ function M.preview(bufnr, winid, found)
     local rows = layout.rail(thread, {
         gutter = {},
         window_width = vim.api.nvim_win_get_width(winid),
+        full_width = true,
         outdated = found.outdated,
         draft = state.drafts:get(thread),
         edit_drafts = state.drafts.edits[thread.id],

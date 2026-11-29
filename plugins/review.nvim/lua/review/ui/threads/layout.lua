@@ -97,14 +97,16 @@ function M.rail(thread, layout)
     end
     -- The rail and its spaces before the text, and a space after it.
     local room = text_width - text_col - 1
-    local max_inner = math.max(math.min(columns(options.max_width), room), 1)
+    -- As wide as the window with full_width, like in a preview.
+    local max_inner =
+        math.max(math.min(layout.full_width and room or columns(options.max_width), room), 1)
     local tags = vim.list_extend(
         layout.outdated and { "outdated" } or {},
         thread.resolved and { "resolved" } or {}
     )
     -- Each comment as its header, then its lines.
     local editing = layout.editing or {}
-    local full = layout.replying or layout.editing ~= nil
+    local full = layout.full_width or layout.replying or layout.editing ~= nil
     local comments, widest =
         {}, math.min(columns(full and max_inner or options.min_width), max_inner)
     for i, comment in ipairs(thread.comments) do

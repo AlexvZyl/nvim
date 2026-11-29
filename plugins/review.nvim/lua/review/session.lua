@@ -136,7 +136,7 @@ local ChangedFile = {}
 ChangedFile.__index = ChangedFile
 
 -- Counts are nil for binary files.
-function ChangedFile.new(path, lines_added, lines_removed)
+function ChangedFile.new(path, lines_added, lines_removed, untracked)
     return setmetatable({
         -- From the cwd.
         path = path,
@@ -147,6 +147,8 @@ function ChangedFile.new(path, lines_added, lines_removed)
         -- Its share of the progress %: changed lines, at least 1.
         progress_weight = math.max((lines_added or 0) + (lines_removed or 0), 1),
         is_deleted = (lines_added or 0) == 0 and vim.uv.fs_stat(path) == nil,
+        -- New and not added to git, so in neither HEAD nor the base.
+        is_untracked = untracked or false,
         -- { hash, lines_added, lines_removed }, set by count_lines_since_review.
         since_review = nil,
     }, ChangedFile)
@@ -246,7 +248,7 @@ clear()
 local function set_files(entries)
     M.files, M.by_repo_path, M.total_progress_weight = {}, {}, 0
     for i, entry in ipairs(entries) do
-        local file = ChangedFile.new(entry.path, entry.lines_added, entry.lines_removed)
+        local file = ChangedFile.new(entry.path, entry.lines_added, entry.lines_removed, entry.untracked)
         M.files[i], M.by_repo_path[file.repo_path] = file, file
         M.total_progress_weight = M.total_progress_weight + file.progress_weight
     end

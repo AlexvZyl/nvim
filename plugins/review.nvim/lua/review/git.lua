@@ -182,9 +182,38 @@ local function numstat(output)
     return files
 end
 
--- Changed since the merge base, committed or not, under the cwd.
+-- Every line added, like git counts a new file. Counts are nil for binary files.
+local function untracked_file(path)
+    local handle = io.open(path, "rb")
+    local data = handle and handle:read("*a") or ""
+    if handle then
+        handle:close()
+    end
+    if data:find("\0", 1, true) then
+        return { path = path, untracked = true }
+    end
+    local _, newlines = data:gsub("\n", "")
+    local unterminated = data ~= "" and data:sub(-1) ~= "\n"
+    return { path = path, lines_added = newlines + (unterminated and 1 or 0), lines_removed = 0, untracked = true }
+end
+
+-- Changed since the merge base, committed or not, and untracked files that are not ignored, under the cwd.
 function M.changed_files(ref)
-    return spawn({ "diff", "--merge-base", ref, "--numstat", "--relative", "-z", "--no-renames" }, numstat)
+    local wait_for_diff = spawn({ "diff", "--merge-base", ref, "--numstat", "--relative", "-z", "--no-renames" }, numstat)
+    local wait_for_untracked = spawn({ "ls-files", "--others", "--exclude-standard", "-z" }, function(output)
+        return vim.split(output, "\0", { trimempty = true })
+    end)
+    return function()
+        local files, reason = wait_for_diff()
+        local untracked = wait_for_untracked()
+        if not files then
+            return nil, reason
+        end
+        for _, path in ipairs(untracked or {}) do
+            table.insert(files, untracked_file(path))
+        end
+        return files
+    end
 end
 
 -- Waits for the HEAD blob hash of each file, by repo path, then caches them.

@@ -255,6 +255,23 @@ function T.files_show_the_lines_they_added_and_removed()
     assert(binary == nil, vim.inspect(binary))
 end
 
+function T.untracked_files_show_as_added_but_ignored_ones_do_not()
+    h.repo(h.lines(5), h.lines(6))
+    h.commit({ [".gitignore"] = { "ignored.txt" } })
+    h.write("untracked.txt", { "a", "b" })
+    h.write("ignored.txt", { "a" })
+    local _, _, panel_buf = h.review()
+    local listed = table.concat(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false), "\n")
+    local row = vim.fn.search("untracked.txt$")
+    local counts = row > 0 and h.marks(panel_buf, "review_panel", row, row) or {}
+    counts = vim.tbl_filter(function(mark)
+        return mark[4].virt_text_pos == "right_align"
+    end, counts)
+    teardown()
+    assert(row > 0 and not listed:find("ignored.txt", 1, true), listed)
+    assert(vim.deep_equal(counts[1][4].virt_text, { { "+2 ", "ReviewPanelAdded" } }), vim.inspect(counts))
+end
+
 -- Progress counts changed lines, committed or not, so a small file left is a little of the review.
 function T.progress_counts_the_lines_reviewed()
     h.repo(h.lines(5), h.lines(6))

@@ -635,19 +635,28 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     end
 end
 
-function T.untracked_and_binary_files_are_not_rendered()
+function T.binary_files_are_not_rendered()
     h.repo(h.lines(3), h.lines(4))
     h.commit({ ["binary.bin"] = "a\0b" })
     h.write("binary.bin", "c\0d")
-    h.write("untracked.txt", { "new" })
     h.open()
-    for _, name in ipairs({ "binary.bin", "untracked.txt" }) do
-        vim.cmd.edit(name)
-        local buf = vim.api.nvim_get_current_buf()
-        require("review.ui.render").attach(buf)
-        assert(not require("review.ui.render").first_hunk(buf), name .. " attached")
-        assert(#h.marks(buf, "review", 1, 2) == 0, name .. " has marks")
-    end
+    vim.cmd.edit("binary.bin")
+    local buf = vim.api.nvim_get_current_buf()
+    require("review.ui.render").attach(buf)
+    assert(not require("review.ui.render").first_hunk(buf), "attached")
+    assert(#h.marks(buf, "review", 1, 2) == 0, "has marks")
+end
+
+function T.untracked_files_show_every_line_as_added_locally()
+    h.repo(h.lines(3), h.lines(4))
+    h.write("untracked.txt", { "new", "lines" })
+    h.open()
+    vim.cmd.edit("untracked.txt")
+    local buf = vim.api.nvim_get_current_buf()
+    require("review.ui.render").attach(buf)
+    local marks = h.marks(buf, "review", 1, 2)
+    assert(#marks == 1 and marks[1][2] == 0 and marks[1][4].end_row == 1, vim.inspect(marks))
+    assert(marks[1][4].line_hl_group == "ReviewLocalAdd", vim.inspect(marks))
 end
 
 -- Read with dos line endings, so the buffer has none of the carriage returns git has.

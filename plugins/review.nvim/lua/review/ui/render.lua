@@ -102,10 +102,12 @@ function M.attach(bufnr, files)
     files = files or File.read_each({ vim.api.nvim_buf_get_name(bufnr) }, revisions())[1]
     -- The reviewed version replaces the merge base, when git still has it.
     local head, base = files[1], files[3] and files[3].text and files[3] or files[2]
-    -- Untracked or binary.
     local exists = head and head.text or base and base.text
     local binary = head and head:is_binary() or base and base:is_binary()
-    if not exists or binary then
+    -- Untracked files are all added, unless binary, which have no counts.
+    local changed_file = session.by_repo_path[session.cwd_prefix .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")]
+    local untracked = changed_file and changed_file.is_untracked and changed_file.lines_added_since_merge_base
+    if not (exists or untracked) or binary then
         return M.detach(bufnr)
     end
     local buffer = Buffer.get(bufnr) or Buffer.new(bufnr)

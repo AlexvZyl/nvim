@@ -16,11 +16,13 @@ function M.load(opts)
     vim.o.termguicolors = true
 
     local groups = require("default.groups")
-    for group, config in pairs(M.opts.overrides) do
-        groups[group] = vim.tbl_extend("force", groups[group] or {}, config)
-    end
-
     require("default.utils").set_highlights_table(groups)
+    -- Over the group, or instead of its link, which nvim_set_hl would keep over the attributes.
+    for group, config in pairs(M.opts.overrides) do
+        local base = groups[group]
+        local merged = base and not base.link and vim.tbl_extend("force", base, config) or config
+        vim.api.nvim_set_hl(0, group, merged)
+    end
 end
 
 vim.api.nvim_create_user_command("Default", function(opts)

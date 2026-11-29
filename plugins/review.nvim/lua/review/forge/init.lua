@@ -42,6 +42,8 @@ local viewing
 local refresh_view
 -- Marks what i goes to in the view, defined with it.
 local mark_editable
+-- Scrolling the code with the view, defined with it.
+local cursor_screen_row, scroll_row_to, keep_cursor_shown
 -- Where the cursor was by window, to step into the threads it moves past a line at a time.
 local cursors = {}
 -- The window width each buffer's boxes fit, by buffer.
@@ -412,17 +414,31 @@ local function threads_on(bufnr, line)
     end, rails_on(bufnr, line))
 end
 
--- The screen row, from 0, of a row of the line's virtual lines, past its wrapped rows. Nil when the line is off
--- screen. Floats are placed on the editor by it, as Neovim misplaces floats opened on windows not at the left, by
--- bufpos or not.
+-- The first and last screen rows, from 0, of the window's text.
+local function text_rows(winid)
+    local info = vim.fn.getwininfo(winid)[1]
+    local first = info.winrow - 1 + info.winbar
+    return first, first + info.height - 1
+end
+
+-- The screen row, from 0, of a row of the line's virtual lines, past its wrapped rows. Past the window's text rows
+-- when the row is scrolled off them, nil when the line is further off above. Floats are placed on the editor by it,
+-- as Neovim misplaces floats opened on windows not at the left, by bufpos or not. From the window's view rather than
+-- screenpos, which waits for a redraw after scrolling.
 local function screen_row(winid, line, mark_row)
-    local line_row = vim.fn.screenpos(winid, line, 1).row
-    if line_row == 0 then
+    local view = vim.api.nvim_win_call(winid, vim.fn.winsaveview)
+    local function fill_above(lnum)
+        return vim.api.nvim_win_text_height(winid, { start_row = lnum - 1, end_row = lnum - 1 }).fill
+    end
+    -- Scrolled off the top into the line's virtual lines, which are the first above the next line.
+    if line == view.topline - 1 then
+        return text_rows(winid) + mark_row - 1 - (fill_above(line + 1) - view.topfill)
+    elseif line < view.topline then
         return nil
     end
-    -- Without virtual lines above it, like deleted lines.
-    local height = vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
-    return line_row - 1 + height.all - height.fill - 1 + mark_row
+    -- From the top line's rows shown, to the line's last, without its virtual lines below.
+    local rows = vim.api.nvim_win_text_height(winid, { start_row = view.topline - 1, end_row = line - 1 }).all
+    return text_rows(winid) + rows - (fill_above(view.topline) - view.topfill) - 1 + mark_row
 end
 
 -- Where the text written in the rail is: the comment's of the index, else the prompt's.
@@ -435,8 +451,9 @@ end
 local function reply_position()
     local text = text_of(rail_of(replying.bufnr, replying.line, replying.thread), replying.comment)
     local row = text and screen_row(replying.parent, replying.line, text.row)
+    local top, bottom = text_rows(replying.parent)
     local col = vim.fn.win_screenpos(replying.parent)[2] - 1 + (text and text.col or 0)
-    return { relative = "editor", row = row or 0, col = col, hide = row == nil }
+    return { relative = "editor", row = row or 0, col = col, hide = row == nil or row < top or row > bottom }
 end
 
 function place_reply()
@@ -626,16 +643,36 @@ local function fill_view()
 end
 
 -- Over the thread, from the window's first column. Hidden while its line is off screen.
+-- Only its rows in the window, also returning how many are scrolled off above it.
 local function view_position(rows, rail)
-    local row = screen_row(viewing.parent, viewing.line, rail.first_row)
+    local first = screen_row(viewing.parent, viewing.line, rail.first_row)
+    local top, bottom = text_rows(viewing.parent)
+    local skipped = first and math.max(top - first, 0) or 0
+    local shown = first and math.min(rows, bottom - first + 1) - skipped or 0
     return {
         relative = "editor",
-        row = row or 0,
+        row = shown > 0 and first + skipped or 0,
         col = vim.fn.win_screenpos(viewing.parent)[2] - 1,
         width = vim.api.nvim_win_get_width(viewing.parent),
-        height = rows,
-        hide = row == nil,
-    }
+        height = math.max(shown, 1),
+        hide = shown < 1,
+    },
+        skipped
+end
+
+-- Shows the view's rows from the first in the window, the cursor kept on them.
+local function scroll_view(position, skipped)
+    if position.hide then
+        return
+    end
+    local row = vim.api.nvim_win_get_cursor(viewing.winid)[1]
+    local shown_row = math.min(math.max(row, skipped + 1), skipped + position.height)
+    if shown_row ~= row then
+        vim.api.nvim_win_set_cursor(viewing.winid, { shown_row, vim.api.nvim_win_get_cursor(viewing.winid)[2] })
+    end
+    vim.api.nvim_win_call(viewing.winid, function()
+        vim.fn.winrestview({ topline = skipped + 1 })
+    end)
 end
 
 function refresh_view()
@@ -646,8 +683,71 @@ function refresh_view()
     if not rows then
         return close_view()
     end
-    vim.api.nvim_win_set_config(viewing.winid, view_position(rows, rail))
+    local position, skipped = view_position(rows, rail)
+    vim.api.nvim_win_set_config(viewing.winid, position)
+    scroll_view(position, skipped)
     mark_editable()
+end
+
+-- The screen row of the view's cursor, past the window when scrolled off it.
+function cursor_screen_row()
+    local rail = rail_of(viewing.bufnr, viewing.line, viewing.thread)
+    return rail and screen_row(viewing.parent, viewing.line, rail.first_row + vim.api.nvim_win_get_cursor(viewing.winid)[1] - 1)
+end
+
+-- Scrolls the code's window to put the row of the thread's rows, from 1, at the window's row, from 0, as near as it
+-- goes. Set as a view, as Ctrl-y jumps past virtual lines above the top line once they fill the window.
+function scroll_row_to(view_row, window_row)
+    local winid, line = viewing.parent, viewing.line
+    local rail = rail_of(viewing.bufnr, line, viewing.thread)
+    -- The thread's rows are the first of the virtual lines above the next line.
+    local mark_row = rail.first_row + view_row - 1
+    local line_rows = vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
+    local fill = vim.api.nvim_win_text_height(winid, { start_row = line, end_row = line }).fill
+    local line_top = window_row - mark_row - (line_rows.all - line_rows.fill) + 1
+    local topfill = window_row - mark_row + 1 + fill
+    local height = vim.api.nvim_win_get_height(winid)
+    local most = math.min(fill, height - 1)
+    -- Past the most, the row is either higher with the most, or lower with the line at the top: the nearer in the
+    -- window.
+    if topfill > most and line_top < 0 then
+        local higher = window_row - (topfill - most)
+        local lower = mark_row + line_rows.all - line_rows.fill - 1
+        if higher >= 0 and (lower > height - 1 or window_row - higher <= lower - window_row) then
+            topfill = most
+        else
+            line_top = 0
+        end
+    end
+    vim.api.nvim_win_call(winid, function()
+        if line_top >= 0 or line == vim.api.nvim_buf_line_count(viewing.bufnr) then
+            line_top = math.max(line_top, 0)
+            -- The line shows, the rows above it scrolled in.
+            vim.fn.winrestview({ topline = line, topfill = 0, lnum = line })
+            if line_top > 0 then
+                vim.cmd("normal! " .. line_top .. vim.keycode("<C-y>"))
+            end
+            return
+        end
+        vim.fn.winrestview({ topline = line + 1, topfill = math.max(topfill, 0), lnum = line + 1 })
+        if topfill < 0 then
+            vim.cmd("normal! " .. -topfill .. vim.keycode("<C-e>"))
+        end
+    end)
+end
+
+-- Scrolls the code's window to show the view's cursor, like the cursor moving past the window's edge.
+function keep_cursor_shown()
+    local row = cursor_screen_row()
+    if row then
+        local top, bottom = text_rows(viewing.parent)
+        local view_row = vim.api.nvim_win_get_cursor(viewing.winid)[1]
+        if row < top then
+            scroll_row_to(view_row, 0)
+        elseif row > bottom then
+            scroll_row_to(view_row, bottom - top)
+        end
+    end
 end
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
@@ -760,15 +860,21 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         viewing = nil
         return vim.api.nvim_buf_delete(view_buf, { force = true })
     end
-    viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", view_position(rows, rail), {
+    local position, skipped = view_position(rows, rail)
+    viewing.winid = vim.api.nvim_open_win(view_buf, true, vim.tbl_extend("force", position, {
         style = "minimal",
         border = "none",
         zindex = 30,
     }))
     local winid = viewing.winid
+    -- Scrolled by the code's window.
+    vim.wo[winid].scrolloff = 0
     -- The code's cursor on the thread's line, for its cursorline.
     cursors[parent] = { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
-    vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
+    -- Unless scrolled off, as the code would scroll back to it.
+    if vim.fn.screenpos(parent, line, 1).row ~= 0 then
+        vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
+    end
     vim.wo[winid].winhighlight = "NormalFloat:Normal"
     vim.wo[winid].wrap = false
     -- On the text, after the gutter, the rail and its space.
@@ -781,6 +887,11 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         local col = vim.fn.virtcol2col(winid, row, text.col + draft_cursor.offset + 1)
         vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
     end
+    keep_cursor_shown()
+    refresh_view()
+    if not viewing then
+        return
+    end
     local function map(keys, fn)
         for _, key in ipairs(keys) do
             vim.keymap.set("n", key, guarded(fn), { buffer = view_buf, nowait = true })
@@ -791,12 +902,16 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             return step_out(true)
         end
         vim.cmd("normal! " .. vim.v.count1 .. "j")
+        keep_cursor_shown()
+        refresh_view()
     end)
     map({ "k", "<Up>" }, function()
         if vim.fn.line(".") - vim.v.count1 < 1 then
             return step_out(false)
         end
         vim.cmd("normal! " .. vim.v.count1 .. "k")
+        keep_cursor_shown()
+        refresh_view()
     end)
     -- Esc stays, like after leaving a reply with it.
     map({ "q" }, function()
@@ -815,14 +930,27 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
             write_from_view((vim.v.count > 0 and vim.v.count or "") .. key, true)
         end)
     end
-    -- The thread has no lines to scroll, so these scroll the code, which it follows. Scrolled off screen, the cursor
-    -- goes to the code.
+    -- The thread has no lines to scroll, so these scroll the code, which it follows. These put the cursor's row
+    -- where they would a line's, from any row of the thread. With a count, they are for a line of the code.
+    local where = { zz = "middle", ["z."] = "middle", zt = "top", ["z<CR>"] = "top", zb = "bottom", ["z-"] = "bottom" }
+    -- Scrolled off screen, the cursor goes to the code.
     for _, key in ipairs({ "zz", "zt", "zb", "z<CR>", "z.", "z-", "<C-e>", "<C-y>" }) do
         map({ key }, function()
             local left, count = viewing, vim.v.count > 0 and vim.v.count or ""
-            vim.api.nvim_win_call(left.parent, function()
-                vim.cmd("normal! " .. count .. vim.keycode(key))
-            end)
+            local row, view_row = cursor_screen_row(), vim.api.nvim_win_get_cursor(left.winid)[1]
+            local top, bottom = text_rows(left.parent)
+            local steps = ({ ["<C-e>"] = -1, ["<C-y>"] = 1 })[key]
+            if where[key] and count == "" and row then
+                local height = bottom - top
+                scroll_row_to(view_row, ({ top = 0, middle = math.floor(height / 2), bottom = height })[where[key]])
+            elseif steps and row then
+                -- The cursor then kept in the window, like in code.
+                scroll_row_to(view_row, row - top + steps * (count == "" and 1 or count))
+            else
+                vim.api.nvim_win_call(left.parent, function()
+                    vim.cmd("normal! " .. count .. vim.keycode(key))
+                end)
+            end
             refresh_view()
             if viewing and vim.api.nvim_win_get_config(viewing.winid).hide then
                 close_view()

@@ -883,6 +883,106 @@ function T.scrolling_in_a_thread_scrolls_the_code()
     assert(stepped_out and line > 50, vim.inspect({ stepped_out, line }))
 end
 
+-- From any row of a thread, even with its line scrolled off, the thread showing only in the window.
+function T.zz_zt_and_zb_in_a_thread_move_its_cursor_row_like_in_code()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local body = table.concat(vim.tbl_map(function(i)
+        return "Line " .. i
+    end, vim.fn.range(1, 30)), "\n")
+    local buf = review({ thread(50, body) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    h.input("25j")
+    local top, height = vim.fn.win_screenpos(main)[1], vim.api.nvim_win_get_height(main)
+    local results = {}
+    for _, key in ipairs({ "zz", "zt", "zb" }) do
+        h.input(key)
+        vim.cmd.redraw()
+        local view = vim.api.nvim_get_current_win()
+        local view_top = vim.fn.win_screenpos(view)[1]
+        results[key] = {
+            in_view = view ~= main,
+            row = vim.fn.line("."),
+            screen_row = vim.fn.screenpos(view, vim.fn.line("."), 1).row,
+            inside = view_top >= top and view_top + vim.api.nvim_win_get_height(view) - 1 <= top + height - 1,
+        }
+    end
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local targets = { zz = top + math.floor((height - 1) / 2), zt = top, zb = top + height - 1 }
+    for key, result in pairs(results) do
+        assert(result.in_view and result.row == 26 and result.inside, vim.inspect({ key, result }))
+        assert(result.screen_row == targets[key], vim.inspect({ key, result, targets[key] }))
+    end
+end
+
+-- A thread on line 50 of 100, by default with 30 lines of text, taller than half the window.
+local function review_tall_thread(body_lines)
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local body = table.concat(vim.tbl_map(function(i)
+        return "Line " .. i
+    end, vim.fn.range(1, body_lines or 30)), "\n")
+    local buf = review({ thread(50, body) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    return buf, main
+end
+
+-- Whether the cursor shows in the window, with the view in it too.
+local function cursor_in_window(main)
+    vim.cmd.redraw()
+    local top, height = vim.fn.win_screenpos(main)[1], vim.api.nvim_win_get_height(main)
+    local row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
+    local view_top = vim.fn.win_screenpos(0)[1]
+    local view_inside = view_top >= top and view_top + vim.api.nvim_win_get_height(0) - 1 <= top + height - 1
+    return row >= top and row <= top + height - 1 and view_inside, row
+end
+
+-- Like the cursor moving past the window's edge in code. Its 48 rows are taller than the window.
+function T.moving_in_a_thread_past_the_window_scrolls_the_code()
+    local _, main = review_tall_thread(45)
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    local entered, entered_row = cursor_in_window(main)
+    local under_line = vim.fn.win_screenpos(0)[1] == vim.fn.screenpos(main, 50, 1).row + 1
+    h.input("47j")
+    local below, below_row = cursor_in_window(main)
+    local at_prompt = vim.fn.line(".") == vim.fn.line("$")
+    -- At the window's bottom but for the next line, as Neovim shows the top line under virtual lines above it.
+    local prompt_row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
+    local at_bottom = prompt_row == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 2
+        and vim.fn.screenpos(main, 51, 1).row == prompt_row + 1
+    h.input("47k")
+    local above, above_row = cursor_in_window(main)
+    local in_view = vim.api.nvim_get_current_win() ~= main
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(entered and under_line and below and above and at_prompt and at_bottom and in_view, vim.inspect({ entered_row, under_line, below_row, above_row, at_prompt, at_bottom, in_view }))
+end
+
+-- Its line scrolled off the top, the reply is still over its prompt.
+function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
+    local _, main = review_tall_thread()
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    h.input("32j")
+    h.input("zt")
+    vim.cmd.redraw()
+    local prompt_top = vim.fn.screenpos(0, vim.fn.line("$"), 1).row
+    local window_top = vim.fn.win_screenpos(main)[1]
+    h.input("A")
+    vim.cmd.redraw()
+    local reply_top, mode = vim.fn.win_screenpos(0)[1], vim.api.nvim_get_mode().mode
+    h.input("<Esc>")
+    local back, back_row = cursor_in_window(main)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(mode == "i" and reply_top == prompt_top and prompt_top == window_top, vim.inspect({ mode, reply_top, prompt_top, window_top }))
+    assert(back, back_row)
+end
+
 -- In one mark, so the float is over the rows of the thread it shows.
 function T.threads_on_one_line_are_stepped_through_in_order()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

@@ -1152,6 +1152,20 @@ function T.a_thread_is_dirty_while_writing_a_change()
     assert(edited == options.dirty_icon and replying == options.dirty_icon, vim.inspect({ edited, replying }))
 end
 
+-- Like Esc after leaving a reply, which stays in the thread.
+function T.esc_in_a_thread_stays_there()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    local view = vim.api.nvim_get_current_win()
+    h.input("G")
+    h.input("<Esc>")
+    local stayed, row, last_row = vim.api.nvim_get_current_win() == view, vim.fn.line("."), vim.fn.line("$")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(stayed and row == last_row, vim.inspect({ stayed, row, last_row }))
+end
+
 function T.q_in_a_thread_goes_back_to_its_line()
     local _, main = review_to_step()
     h.input("3G")

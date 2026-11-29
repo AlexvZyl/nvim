@@ -798,7 +798,8 @@ function open_view(parent, bufnr, line, thread, at_prompt, draft_cursor)
         end
         vim.cmd("normal! " .. vim.v.count1 .. "k")
     end)
-    map({ "q", "<Esc>" }, function()
+    -- Esc stays, like after leaving a reply with it.
+    map({ "q" }, function()
         local left = viewing
         close_view()
         go_to_line(left.parent, left.line)

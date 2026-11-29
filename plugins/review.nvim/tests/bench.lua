@@ -271,6 +271,12 @@ end
 h.commit(changed)
 bench("refresh since review", 10, require("review").refresh)
 review.view("all")
+-- Parsed to the end first, as until a background parse finishes the highlighter draws no syntax, and whether it
+-- has finished by now depends on earlier benchmarks.
+for bufnr in pairs(vim.treesitter.highlighter.active) do
+    vim.treesitter.get_parser(bufnr):parse(true)
+end
+h.flush()
 bench("panel redraw", 50, function()
     vim.api.nvim_buf_call(panel_buf, function()
         vim.cmd("redraw!")

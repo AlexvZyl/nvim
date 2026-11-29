@@ -6,7 +6,8 @@ local LABEL_MAX_WIDTH = 25
 local LABEL_COLUMN_WIDTH = 50
 local MENU_MAX_WIDTH = 50
 
-local kind_names = vim.lsp.protocol.CompletionItemKind
+-- Loaded with the first item, as vim.lsp takes a while to load at startup.
+local kind_names
 M.kind_icons = {
     Text = " ",
     Method = " ",
@@ -75,17 +76,25 @@ local function width(text)
     return text:find("[\128-\255]") and vim.fn.strdisplaywidth(text) or #text
 end
 
--- By characters, so none is cut in half.
+-- By characters, so none is cut in half, with the width it takes.
 local function cut(text, max)
-    return width(text) > max and vim.fn.strcharpart(text, 0, max - 1) .. "…" or text
+    local text_width = width(text)
+    if text_width <= max then
+        return text, text_width
+    end
+    local kept = text_width == #text and text:sub(1, max - 1)
+        or vim.fn.strcharpart(text, 0, max - 1)
+    return kept .. "…", max
 end
 
 function M.format_item(item)
     local abbr = item.label:gsub("%b()", ""):gsub("%b{}", "")
-    abbr = cut(abbr:match("[%w_.]+.*") or abbr, LABEL_MAX_WIDTH)
-    abbr = abbr .. pad:sub(1, LABEL_COLUMN_WIDTH - width(abbr))
+    local abbr_width
+    abbr, abbr_width = cut(abbr:match("[%w_.]+.*") or abbr, LABEL_MAX_WIDTH)
+    abbr = abbr .. pad:sub(1, LABEL_COLUMN_WIDTH - abbr_width)
     local menu = cut(item.detail or "", MENU_MAX_WIDTH)
 
+    kind_names = kind_names or require("vim.lsp.protocol").CompletionItemKind
     local kind_name = kind_names[item.kind] or "Unknown"
     local kind = M.kind_icons[kind_name] or unknown_icon
 

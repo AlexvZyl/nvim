@@ -33,9 +33,9 @@ function M.setup(opts)
     require("lang.treesitter").setup()
     -- Below treesitter, whose highlights are better.
     vim.hl.priorities.semantic_tokens = 99
-    vim.lsp.log.set_level("error")
+    require("vim.lsp.log").set_level("error")
     vim.api.nvim_create_user_command("LspLog", function()
-        vim.cmd.edit(vim.lsp.log.get_filename())
+        vim.cmd.edit(require("vim.lsp.log").get_filename())
     end, {})
     -- Before writing, so the formatted buffer is what gets written.
     vim.api.nvim_create_autocmd("BufWritePre", {

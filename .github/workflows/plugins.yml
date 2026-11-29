@@ -39,5 +39,5 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
-      - name: Install snippet
+      - name: Install
         run: nvim --clean --headless -c "luafile tests/install.lua"

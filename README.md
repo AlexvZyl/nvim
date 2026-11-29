@@ -12,14 +12,14 @@ I do not use a distro becuase:
 
 ## Some notes
 
-- I am on an endeavour to reduce the surface of `lua/alex/plugins` as much as possible, and replace it with custom stuff in `lua/alex/native` (within reason, of course).
+- I am on an endeavour to reduce the surface of `plugins/alex.nvim/lua/alex/plugins` as much as possible, and replace it with custom stuff in `plugins/alex.nvim/lua/alex/native` (within reason, of course).
 - I am not setting up my packages in the way that is described by `lazy.nvim`.  I am trying to keep my configs "package manager agnostic" as far as possible.
-- I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
-- You can add more LSPs to the end of [this file](https://github.com/AlexvZyl/nvim/blob/main/lua/alex/native/lang/lsp-configs.lua).
+- I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
+- You can add more LSPs to the end of [this file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/native/lang/lsp-configs.lua).
 
 ## Plugins
 
-I keep my own plugins in [plugins](plugins).
+I keep my own plugins in [plugins](plugins), my config being one of them: [alex.nvim](plugins/alex.nvim).
 
 | Plugin | Description |
 |---|---|
@@ -28,20 +28,23 @@ I keep my own plugins in [plugins](plugins).
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A winbar with the file's icon and name. |
 
-To load them with lazy:
+## Installing
+
+My config:
+
+```sh
+git clone https://github.com/AlexvZyl/nvim ~/.config/nvim
+```
+
+Only the plugins, with lazy:
 
 ```lua
 {
     "AlexvZyl/nvim",
-    lazy = true, -- Prevent my entire config from loading.
     priority = 1000,
     dependencies = { "nvim-tree/nvim-web-devicons", "nvim-telescope/telescope.nvim" },
-    init = function(plugin)
-        vim.opt.rtp:prepend(plugin.dir .. "/plugins/shared.nvim")
-        vim.opt.rtp:prepend(plugin.dir .. "/plugins/default.nvim")
-        vim.opt.rtp:prepend(plugin.dir .. "/plugins/review.nvim")
-        vim.opt.rtp:prepend(plugin.dir .. "/plugins/statusline.nvim")
-        vim.opt.rtp:prepend(plugin.dir .. "/plugins/winbar.nvim")
+    config = function()
+        require("alexvzyl").load({ "default", "review", "statusline", "winbar" })
         require("default").load()
         require("review").setup()
         require("statusline").setup()

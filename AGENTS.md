@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Neovim config. Own plugins live in `plugins/`, each with its own tests. Open work is in `docs/TODO.md`.
+Neovim config and plugins. Each plugin lives in `plugins/`, the config itself in `plugins/alex.nvim`, and `lua/alexvzyl.lua` loads them. Open work is in `docs/TODO.md`.
 
 ## Tests
 

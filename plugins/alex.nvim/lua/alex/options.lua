@@ -5,6 +5,9 @@ vim.g.mapleader = " "
 
 vim.opt.winborder = "rounded"
 
+-- Not the first writable runtimepath directory, which is the root of the config.
+vim.opt.spellfile = require("alexvzyl").path("alex") .. "/spell/en.utf-8.add"
+
 vim.opt.showmode = false
 vim.opt.mouse = ""
 vim.opt.hlsearch = true

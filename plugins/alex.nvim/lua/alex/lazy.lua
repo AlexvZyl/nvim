@@ -129,12 +129,18 @@ local plugins = {
 
     -- Own plugins.
     {
-        dir = vim.fn.stdpath("config") .. "/plugins/shared.nvim",
+        -- This config, kept on the runtimepath for its after/ and spell/.
+        dir = require("alexvzyl").path("alex"),
+        name = "alex.nvim",
+        lazy = false,
+    },
+    {
+        dir = require("alexvzyl").path("shared"),
         name = "shared.nvim",
         lazy = true,
     },
     {
-        dir = vim.fn.stdpath("config") .. "/plugins/statusline.nvim",
+        dir = require("alexvzyl").path("statusline"),
         name = "statusline.nvim",
         lazy = false,
         dependencies = { "shared.nvim" },
@@ -143,7 +149,7 @@ local plugins = {
         end,
     },
     {
-        dir = vim.fn.stdpath("config") .. "/plugins/winbar.nvim",
+        dir = require("alexvzyl").path("winbar"),
         name = "winbar.nvim",
         lazy = false,
         dependencies = { "shared.nvim", "nvim-tree/nvim-web-devicons" },
@@ -152,7 +158,7 @@ local plugins = {
         end,
     },
     {
-        dir = vim.fn.stdpath("config") .. "/plugins/review.nvim",
+        dir = require("alexvzyl").path("review"),
         name = "review.nvim",
         cmd = { "Review", "ReviewStop", "ReviewReset" },
         keys = {
@@ -172,7 +178,7 @@ local plugins = {
 
     -- Themes.
     {
-        dir = vim.fn.stdpath("config") .. "/plugins/default.nvim",
+        dir = require("alexvzyl").path("default"),
         name = "default.nvim",
         lazy = false,
         priority = 1000,

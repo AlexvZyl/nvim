@@ -134,9 +134,7 @@ function M.setup()
         end,
     })
 
-    -- AI SLOP.  But it works.
-    -- Remove when support is in natively.
-
+    -- Replace with `completepopup = "border:rounded"` once neovim/neovim#40943 is in.
     -- The completion docs popup is a native info window not covered by 'previewpopup'.
     -- Docs usually arrive async via completionItem/resolve, which creates the window
     -- through nvim__complete_set; border it there so even the first window gets one.

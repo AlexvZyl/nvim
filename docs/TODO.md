@@ -7,6 +7,14 @@
 - [ ] Add `---@field` lists to `Buffer` and `ChangedFile`.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 
+## lang.nvim
+
+- [ ] Use `'completepopup'` for the docs border once neovim/neovim#40943 is in.
+  The completion docs window is a native float that `'pumborder'`, `'previewpopup'` and `'winborder'` don't reach,
+  so `completion.lua` borders it by wrapping `nvim__complete_set` and on `CompleteChanged`. The PR ports Vim's
+  option (height, width, border, align, and highlight from #42686), fixing neovim/neovim#38248. Then replace the
+  hack with `vim.opt.completepopup = "border:rounded"`.
+
 ## Benchmarks
 
 - [ ] Alternate the two sides run by run instead of reusing cached results.

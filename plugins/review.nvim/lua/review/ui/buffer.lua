@@ -26,7 +26,8 @@ local function sign_text(uncommitted)
     return config.options.signs[uncommitted and "uncommitted" or "committed"]
 end
 
--- Whether a statuscolumn draws the signs through statuscolumn(), so marks leave them out.
+-- Whether a statuscolumn draws the signs through statuscolumn(), so marks leave them blank, in the line number's
+-- background for the sign column.
 Buffer.in_statuscolumn = false
 
 -- Kind is Add or Delete.
@@ -36,14 +37,14 @@ function Buffer.sign(bufnr, first_line, last_line, uncommitted, kind)
         end_row = last_line - 1,
         line_hl_group = group,
         number_hl_group = group .. "Nr",
-        sign_text = not Buffer.in_statuscolumn and sign_text(uncommitted) or nil,
-        sign_hl_group = "ReviewSign" .. group:sub(7),
+        sign_text = Buffer.in_statuscolumn and "  " or sign_text(uncommitted),
+        sign_hl_group = Buffer.in_statuscolumn and group .. "Nr" or "ReviewSign" .. group:sub(7),
         priority = config.options.sign_priority,
     })
 end
 
--- Sets the marks again without their signs.
-local function drop_signs()
+-- Sets the marks again with blank signs.
+local function blank_signs()
     for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
         for _, mark in
             ipairs(
@@ -57,6 +58,8 @@ local function drop_signs()
                 line_hl_group = details.line_hl_group,
                 number_hl_group = details.number_hl_group,
                 priority = details.priority,
+                sign_text = "  ",
+                sign_hl_group = details.number_hl_group,
             })
         end
     end
@@ -67,7 +70,7 @@ function Buffer.statuscolumn()
     if not Buffer.in_statuscolumn then
         Buffer.in_statuscolumn = true
         -- Not while drawing.
-        vim.schedule(drop_signs)
+        vim.schedule(blank_signs)
     end
     local row = vim.v.lnum - 1
     local mark = vim.v.virtnum >= 0

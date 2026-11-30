@@ -33,7 +33,7 @@ function T.committed_lines_have_a_solid_sign_and_background()
     assert(deleted[1].group == "ReviewSignDelete")
 end
 
--- Drawn by a statuscolumn, the sign also shows on wrapped rows, and only there.
+-- Drawn by a statuscolumn, the sign also shows on wrapped rows.
 function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     h.repo(h.lines(3), h.edit(h.lines(3), { [2] = ("long "):rep(60) }))
     local buf = h.open()
@@ -48,7 +48,11 @@ function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     vim.wo.statuscolumn = ""
     require("review").stop()
     assert(vim.deep_equal(signs, { " ", "│", "│" }), vim.inspect(signs))
-    assert(mark[4].sign_text == nil, "also in the sign column")
+    -- Blank, so the sign column keeps the line's background.
+    assert(
+        mark[4].sign_text == "  " and mark[4].sign_hl_group == "ReviewAddNr",
+        vim.inspect(mark[4])
+    )
 end
 
 function T.uncommitted_lines_have_a_dashed_sign()

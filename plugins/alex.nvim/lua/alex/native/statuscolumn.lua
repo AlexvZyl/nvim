@@ -1,17 +1,33 @@
 local M = {}
 
--- Review's sign on every row, wrapped ones too. Wrapped rows draw %s as SignColumn, so they get spaces in the
--- line number's highlight instead, like a diff's.
-local SIGNS = "%{%v:lua.require'review'.statuscolumn()%}%{%v:virtnum?'  ':'%s'%}"
+local relative = true
+-- Loaded on first draw, as it may not be on the runtimepath yet.
+local review
+
+-- The whole column in one call, which is cheaper than an item for each part. Review's sign goes on every row, wrapped
+-- ones too, which draw %s as SignColumn, so they get spaces in the line number's highlight instead, like a diff's.
+function M.draw()
+    review = review or require("review")
+    local v = vim.v
+    local number = relative and v.relnum or 0
+    return "%#LineNr# %*"
+        .. review.statuscolumn()
+        .. (v.virtnum ~= 0 and "  " or "%s")
+        .. "%="
+        .. (number ~= 0 and number or v.lnum)
+        .. "%*  "
+end
+
+local STATUSCOLUMN = "%{%v:lua.require'alex.native.statuscolumn'.draw()%}"
 
 function M.relative()
-    vim.o.relativenumber = true
-    vim.opt.statuscolumn = "%#LineNr# %*" .. SIGNS .. "%=%{v:relnum?v:relnum:v:lnum}%*  "
+    relative, vim.o.relativenumber = true, true
+    vim.opt.statuscolumn = STATUSCOLUMN
 end
 
 function M.absolute()
-    vim.o.relativenumber = false
-    vim.opt.statuscolumn = "%#LineNr# %*" .. SIGNS .. "%=%{v:lnum}%*  "
+    relative, vim.o.relativenumber = false, false
+    vim.opt.statuscolumn = STATUSCOLUMN
 end
 
 function M.terminal()

@@ -85,6 +85,29 @@ function T.the_panel_follows_to_a_deleted_file()
     require("review").stop()
 end
 
+-- Named by repo path, so changing the cwd keeps them.
+function T.deleted_files_stay_open_when_the_cwd_changes()
+    local root = h.repo(h.lines(5), h.lines(5))
+    h.commit({ ["sub/gone.txt"] = { "a", "b" } })
+    require("review").stop()
+    h.git("checkout", "-q", "dev")
+    h.git("merge", "-q", "branch")
+    h.git("checkout", "-q", "branch")
+    h.git("rm", "-q", "sub/gone.txt")
+    h.git("commit", "-qm", "delete")
+    local main, panel = h.review()
+    vim.api.nvim_set_current_win(panel)
+    h.pick("gone.txt")
+    local buf = vim.api.nvim_win_get_buf(main)
+    vim.fn.mkdir("sub")
+    vim.cmd.cd("sub")
+    local shown = vim.api.nvim_win_get_buf(main)
+    local lines = vim.api.nvim_buf_get_lines(shown, 0, -1, false)
+    require("review").stop()
+    vim.cmd.cd(root)
+    assert(shown == buf and vim.deep_equal(lines, { "a", "b" }), vim.inspect(lines))
+end
+
 -- Without going through the panel, the file is empty with what was in it as deleted lines above.
 function T.editing_a_deleted_file_shows_it_as_deleted_lines()
     local main = setup(true)

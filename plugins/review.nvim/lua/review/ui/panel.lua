@@ -352,7 +352,7 @@ local function open_selected_row()
         session.mark_opened(file.repo_path)
     end
     local target = target_window()
-    if deleted.path(vim.api.nvim_win_get_buf(target)) == vim.fn.fnamemodify(file.path, ":.") then
+    if deleted.repo_path(vim.api.nvim_win_get_buf(target)) == file.repo_path then
         return has_dot and draw(line)
     end
     selected_repo_path = file.repo_path
@@ -429,7 +429,7 @@ function M.toggle(just_loaded)
     end
     session.load_progress()
     -- Selects the current file.
-    local repo_path = session.cwd_prefix .. deleted.path(vim.api.nvim_get_current_buf())
+    local repo_path = deleted.repo_path(vim.api.nvim_get_current_buf())
     if session.by_repo_path[repo_path] then
         selected_repo_path = repo_path
     end
@@ -479,7 +479,7 @@ function M.guard()
 end
 
 function M.follow(entered_buf)
-    local repo_path = session.cwd_prefix .. deleted.path(entered_buf)
+    local repo_path = deleted.repo_path(entered_buf)
     if repo_path ~= selected_repo_path and session.by_repo_path[repo_path] then
         selected_repo_path = repo_path
         if M.is_open() then

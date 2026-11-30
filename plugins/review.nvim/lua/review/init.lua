@@ -151,6 +151,18 @@ function M.refresh()
     end
 end
 
+-- Paths are from the cwd, so they are listed again from the new one. Another repo has its own progress and HEAD to
+-- watch, so its review starts over.
+local function dir_changed()
+    local git_dir = select(4, git.repo_info()())
+    if git_dir == session.git_dir then
+        return M.refresh()
+    end
+    local base_ref = session.base_ref
+    M.stop()
+    M.start(base_ref)
+end
+
 local function autocmd(event, callback)
     vim.api.nvim_create_autocmd(event, { group = augroup, callback = safely(callback) })
 end
@@ -180,8 +192,9 @@ local function create_autocmds()
     autocmd("OptionSet", render.option_set)
     -- BufNewFile for deleted files.
     autocmd({ "BufReadPost", "BufNewFile", "BufWritePost" }, with_buf(render.attach))
-    -- Saves and outside tools change the diff without moving HEAD.
-    autocmd({ "BufWritePost", "FocusGained" }, git.schedule_change)
+    -- Saves, shell commands and outside tools change the diff without moving HEAD.
+    autocmd({ "BufWritePost", "ShellCmdPost", "FocusGained" }, git.schedule_change)
+    autocmd("DirChanged", dir_changed)
     -- Unloaded buffers have no lines to draw on.
     autocmd("BufUnload", with_buf(render.detach))
     -- TextChangedP while the completion menu is open.

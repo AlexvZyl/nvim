@@ -7,26 +7,38 @@ local M = {}
 
 local PREFIX = "review://"
 
--- Nil for other buffers.
-local function deleted_path(bufnr)
+-- By repo path, so they outlast a change of cwd. Nil for other buffers.
+local function deleted_repo_path(bufnr)
     local name = vim.api.nvim_buf_get_name(bufnr)
     return vim.startswith(name, PREFIX) and name:sub(#PREFIX + 1) or nil
 end
 
--- By path.
+-- By repo path.
 local function deleted_buffers()
-    local by_path = {}
+    local by_repo_path = {}
     for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
-        local path = deleted_path(bufnr)
-        if path then
-            by_path[path] = bufnr
+        local repo_path = deleted_repo_path(bufnr)
+        if repo_path then
+            by_repo_path[repo_path] = bufnr
         end
     end
-    return by_path
+    return by_repo_path
 end
 
-local function load_lines(bufnr, path)
-    local head_content, base_content = git.show(path, "HEAD", session.merge_base)
+-- Nil when outside the cwd.
+local function cwd_path(repo_path)
+    return vim.startswith(repo_path, session.cwd_prefix) and repo_path:sub(#session.cwd_prefix + 1)
+        or nil
+end
+
+local function load_lines(bufnr, repo_path)
+    -- By repo path, as the file can be outside the cwd.
+    local function at(revision)
+        return function()
+            return revision .. ":" .. repo_path
+        end
+    end
+    local head_content, base_content = git.show(repo_path, at("HEAD"), at(session.merge_base))
     local lines = vim.split(base_content or "", "\n", { plain = true })
     if lines[#lines] == "" and #lines > 1 then
         table.remove(lines)
@@ -40,23 +52,25 @@ local function load_lines(bufnr, path)
 end
 
 function M.open(path)
-    local bufnr = deleted_buffers()[path]
+    local repo_path = session.cwd_prefix .. path
+    local bufnr = deleted_buffers()[repo_path]
     if bufnr then
         return bufnr
     end
     -- Not bufadd, whose options reset when first shown.
     bufnr = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_buf_set_name(bufnr, PREFIX .. path)
-    load_lines(bufnr, path)
+    vim.api.nvim_buf_set_name(bufnr, PREFIX .. repo_path)
+    load_lines(bufnr, repo_path)
     vim.bo[bufnr].filetype = vim.filetype.match({ filename = path, buf = bufnr }) or ""
     return bufnr
 end
 
 -- After a reload: replaces files no longer deleted, and reloads the rest when HEAD moved.
 function M.refresh(moved)
-    for path, bufnr in pairs(deleted_buffers()) do
-        local file = session.by_repo_path[session.cwd_prefix .. path]
-        if not (file and file.is_deleted) then
+    for repo_path, bufnr in pairs(deleted_buffers()) do
+        local file, path = session.by_repo_path[repo_path], cwd_path(repo_path)
+        -- Files outside the cwd are not listed, so they stay.
+        if path and not (file and file.is_deleted) then
             for _, winid in ipairs(vim.fn.win_findbuf(bufnr)) do
                 vim.api.nvim_win_call(winid, function()
                     vim.cmd.edit(vim.fn.fnameescape(path))
@@ -64,7 +78,7 @@ function M.refresh(moved)
             end
             vim.api.nvim_buf_delete(bufnr, { force = true })
         elseif moved then
-            load_lines(bufnr, path)
+            load_lines(bufnr, repo_path)
         end
     end
 end
@@ -75,9 +89,10 @@ function M.wipe()
     end
 end
 
--- A buffer's path from the cwd, also for deleted files.
-function M.path(bufnr)
-    return deleted_path(bufnr) or vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")
+-- A buffer's path from the repo root, also for deleted files.
+function M.repo_path(bufnr)
+    return deleted_repo_path(bufnr)
+        or session.cwd_prefix .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")
 end
 
 return M

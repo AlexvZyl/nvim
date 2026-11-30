@@ -253,6 +253,36 @@ function T.reviewing_from_a_directory_lists_the_files_under_it()
     )
 end
 
+-- Paths are from the cwd, so they follow it.
+function T.changing_directory_keeps_opening_the_right_file()
+    local root = h.repo(h.lines(5), h.lines(6))
+    h.commit({ ["sub/inner.txt"] = { "a" } })
+    local main, panel, panel_buf = h.review()
+    vim.cmd.cd("sub")
+    vim.api.nvim_set_current_win(panel)
+    h.pick("inner.txt")
+    local opened = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
+    local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    teardown()
+    vim.cmd.cd(root)
+    assert(opened == vim.fs.normalize(root .. "/sub/inner.txt"), opened)
+    assert(#listed == 1 and listed[1]:match("inner.txt$"), vim.inspect(listed))
+end
+
+-- Its progress and HEAD are its own.
+function T.changing_to_another_repo_reviews_it()
+    local other = h.repo(h.lines(5), h.lines(5))
+    h.commit({ ["other.txt"] = { "a" } })
+    h.repo(h.lines(5), h.lines(6))
+    local _, _, panel_buf = h.review()
+    vim.cmd.cd(other)
+    local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    local git_dir = require("review.session").git_dir
+    teardown()
+    assert(git_dir == vim.fs.normalize(other .. "/.git"), git_dir)
+    assert(#listed == 1 and listed[1]:match("other.txt$"), vim.inspect(listed))
+end
+
 -- Grouped by their first two directories, with any characters in their names.
 function T.files_are_grouped_by_directory_whatever_their_names()
     h.repo(h.lines(5), h.lines(5))

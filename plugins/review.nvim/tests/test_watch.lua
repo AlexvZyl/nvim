@@ -93,6 +93,19 @@ function T.committing_restyles_local_changes()
     require("review").stop()
 end
 
+-- A shell command can change the files without moving HEAD.
+function T.a_shell_command_reloads_the_files()
+    h.repo(h.lines(5), h.lines(5))
+    h.write("local.txt", { "a" })
+    h.review()
+    assert(panel_lines():match("local.txt"), panel_lines())
+    vim.cmd("silent !rm local.txt")
+    wait(function()
+        return not panel_lines():match("local.txt")
+    end, "not reloaded: " .. panel_lines())
+    require("review").stop()
+end
+
 function T.a_deleted_file_restored_by_switching_branch_goes()
     h.repo(h.lines(5), h.lines(5))
     h.git("checkout", "-qb", "other", "dev")

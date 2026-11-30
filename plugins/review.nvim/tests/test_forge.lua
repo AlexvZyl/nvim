@@ -299,6 +299,33 @@ function T.threads_on_a_file_with_carriage_returns_are_not_outdated()
     )
 end
 
+-- Read from disk when not loaded, also without them.
+function T.listing_threads_of_a_file_not_loaded_with_carriage_returns_are_not_outdated()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["crlf.txt"] = table.concat(h.lines(5), "\r\n") .. "\r\n" })
+    review({ thread(3, "Fine", { path = "crlf.txt", commit = head() }) })
+    require("review").threads()
+    local listed = vim.tbl_map(function(item)
+        return item.text
+    end, vim.fn.getqflist())
+    vim.cmd.cclose()
+    finish()
+    assert(vim.deep_equal(listed, { "reviewer: Fine" }), vim.inspect(listed))
+end
+
+-- Read without its byte order mark, which git keeps.
+function T.threads_on_the_first_line_of_a_file_with_a_byte_order_mark_are_not_outdated()
+    local bom = "\239\187\191"
+    h.repo(bom .. "a\nb\nc\n", bom .. "a\nchanged\nc\n")
+    local buf = review({ thread(1, "Fine") })
+    local shown = marked(buf)
+    finish()
+    assert(
+        vim.deep_equal(shown, { [1] = { config.options.forge.thread_icon .. " reviewer", "Fine" } }),
+        vim.inspect(shown)
+    )
+end
+
 function T.threads_follow_their_line_past_local_changes()
     h.repo(
         h.lines(5),

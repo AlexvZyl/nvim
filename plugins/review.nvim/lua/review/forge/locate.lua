@@ -37,8 +37,7 @@ function M.cwd_path_of(repo_path)
 end
 
 function M.buffer_text(bufnr)
-    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-    return Text.new(table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or ""))
+    return Text.new(Text.written(bufnr, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)))
 end
 
 -- The file now, by its repo path: its loaded buffer's text, else what is on disk. Nil when neither has it.
@@ -50,7 +49,8 @@ function M.current_text(repo_path)
     end
     local path = M.cwd_path_of(repo_path)
     local data = vim.uv.fs_stat(path) and table.concat(vim.fn.readfile(path, "b"), "\n")
-    return data and Text.new(data) or nil
+    -- Without carriage returns, like git's texts and the buffer.
+    return data and Text.new((data:gsub("\r\n", "\n"))) or nil
 end
 
 -- The line the thread is at in the text, and whether it is outdated: its line changed since the thread's commit,

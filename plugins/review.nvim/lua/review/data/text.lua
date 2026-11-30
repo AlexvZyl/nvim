@@ -11,6 +11,21 @@ function Text.new(data)
     return setmetatable({ data = data }, Text)
 end
 
+-- The buffer's lines as written to disk, like git has them but for carriage returns.
+function Text.written(bufnr, lines)
+    -- An empty buffer still has one empty line.
+    if
+        #lines == 1
+        and lines[1] == ""
+        and vim.api.nvim_buf_call(bufnr, vim.fn.wordcount).bytes == 0
+    then
+        return ""
+    end
+    return (vim.bo[bufnr].bomb and "\239\187\191" or "")
+        .. table.concat(lines, "\n")
+        .. (vim.bo[bufnr].eol and "\n" or "")
+end
+
 -- Finds where lines start, split at "\n" like vim.split: a trailing newline gives a last, empty line. Only Texts
 -- whose lines are read need it, so a buffer's Text, which is only diffed, is never indexed.
 function Text:index_lines()

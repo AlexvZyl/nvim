@@ -299,11 +299,7 @@ function Buffer:update()
     end
     self.files_changed = false
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-    -- As written to disk. An empty buffer still has one empty line.
-    local empty = #lines == 1
-        and lines[1] == ""
-        and vim.api.nvim_buf_call(bufnr, vim.fn.wordcount).bytes == 0
-    local data = empty and "" or table.concat(lines, "\n") .. (vim.bo[bufnr].eol and "\n" or "")
+    local data = Text.written(bufnr, lines)
     local base_text, head_text = text_of(self.base), text_of(self.head)
     if data == head_text.data then
         self.current = head_text

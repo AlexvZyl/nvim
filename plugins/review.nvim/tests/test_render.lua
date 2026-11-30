@@ -817,6 +817,18 @@ function T.crlf_files_only_show_the_changed_line()
     assert(vim.deep_equal(signed, { { 1, 1 } }), vim.inspect(signed))
 end
 
+-- Read without its byte order mark, which git keeps.
+function T.a_byte_order_mark_does_not_change_the_first_line()
+    local bom = "\239\187\191"
+    h.repo(bom .. "a\nb\nc\n", bom .. "a\nchanged\nc\n")
+    local buf = h.open()
+    assert(vim.bo[buf].bomb, "no bomb")
+    local signed = vim.tbl_map(function(mark)
+        return { mark[2], mark[4].end_row }
+    end, h.marks(buf, "review", 1, 3))
+    assert(vim.deep_equal(signed, { { 1, 1 } }), vim.inspect(signed))
+end
+
 function T.hunk_jumps_stop_at_the_first_and_last_hunk()
     h.repo(h.lines(30), h.edit(h.lines(30), { [5] = "mod 5", [15] = "mod 15", [25] = "mod 25" }))
     h.open()

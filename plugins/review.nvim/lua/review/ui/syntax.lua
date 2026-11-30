@@ -61,7 +61,8 @@ end
 local function capture(text, highlights, parsed, tree, runs)
     local lang = tree:lang()
     local query = vim.treesitter.query.get(lang, "highlights")
-    for _, root in ipairs(query and tree:trees() or {}) do
+    -- By region, with gaps for regions outside the parsed range.
+    for _, root in pairs(query and tree:trees() or {}) do
         for _, run in ipairs(runs) do
             local from_row, to_row = run[1] - parsed.first_line, run[2] - parsed.first_line
             for id, node in query:iter_captures(root:root(), parsed.source, from_row, to_row + 1) do

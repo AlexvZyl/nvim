@@ -502,6 +502,24 @@ function T.deleted_lines_are_highlighted_in_the_language_they_are_in()
     )
 end
 
+-- Inline markup is an injected language of its own on each line.
+function T.deleted_markdown_lines_keep_their_inline_markup()
+    local lines = { "# t", "", "some *italic* text", "", "end" }
+    h.repo(lines, h.edit(lines, { [3] = false }))
+    local buf = h.open()
+    vim.bo[buf].filetype = "markdown"
+    vim.cmd.redraw()
+    require("review.ui.render").settled()
+    local chunks = h.marks(buf, "review_deleted", 1, #lines)[1][4].virt_lines[1]
+    vim.bo[buf].filetype = ""
+    assert(
+        vim.iter(chunks):any(function(chunk)
+            return chunk[1] == "italic" and chunk[2][2] == "@markup.italic.markdown_inline"
+        end),
+        vim.inspect(chunks)
+    )
+end
+
 -- The highlight of the chunk of a deleted line showing text.
 local function deleted_highlight(buf, text, line_count)
     local chunks = h.marks(buf, "review_deleted", 1, line_count)[1][4].virt_lines[1]

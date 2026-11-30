@@ -1,13 +1,16 @@
 local M = {}
 
+-- Wrapped rows draw %s as SignColumn, so they get spaces in the line number's highlight instead, like a diff's.
+local SIGNS = "%{%v:virtnum?'  ':'%s'%}"
+
 function M.relative()
     vim.o.relativenumber = true
-    vim.opt.statuscolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  "
+    vim.opt.statuscolumn = "%#LineNr# %*" .. SIGNS .. "%=%{v:relnum?v:relnum:v:lnum}%*  "
 end
 
 function M.absolute()
     vim.o.relativenumber = false
-    vim.opt.statuscolumn = "%#LineNr# %*%s%=%{v:lnum}%*  "
+    vim.opt.statuscolumn = "%#LineNr# %*" .. SIGNS .. "%=%{v:lnum}%*  "
 end
 
 function M.terminal()

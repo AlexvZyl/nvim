@@ -27,7 +27,7 @@ function Text.written(bufnr, lines)
 end
 
 -- Finds where lines start, split at "\n" like vim.split: a trailing newline gives a last, empty line. Only Texts
--- whose lines are read need it, so a buffer's Text, which is only diffed, is never indexed.
+-- whose lines are read need it.
 function Text:index_lines()
     if self.line_starts then
         return self

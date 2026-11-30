@@ -292,7 +292,6 @@ function Buffer:update()
     if not self.files_changed and self.rendered_tick == vim.b[bufnr].changedtick then
         return self:restyle()
     end
-    self.files_changed = false
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     local data = Text.written(bufnr, lines)
     local base_text, head_text = text_of(self.base), text_of(self.head)
@@ -300,12 +299,21 @@ function Buffer:update()
         self.current = head_text
         self.from_base, self.from_head = self.committed, self.unchanged
     else
-        self.current = Text.new(data)
-        self.from_base = Diff.new(base_text, self.current)
+        local previous, current = self.current, Text.new(data)
+        local first, last, new_last = self:edited_lines(lines, current)
+        local function diff(rendered, old)
+            if first and rendered.old_text == old and rendered.new_text == previous then
+                return rendered:edited(current, first, last, new_last)
+            end
+            return Diff.new(old, current)
+        end
+        self.current = current
+        self.from_base = diff(self.from_base, base_text)
         -- Without commits to the file everything is uncommitted.
         local no_commits = head_text.data == base_text.data
-        self.from_head = no_commits and self.from_base or Diff.new(head_text, self.current)
+        self.from_head = no_commits and self.from_base or diff(self.from_head, head_text)
     end
+    self.files_changed = false
     -- Now, as TextChanged comes before the redraw.
     self:render()
     if self.rendered_lines then
@@ -313,6 +321,28 @@ function Buffer:update()
     end
     self.rendered_lines, self.rendered_diff, self.rendered_tick =
         lines, self.from_base, vim.b[bufnr].changedtick
+end
+
+-- The lines changed since the render, as lines first to last of the rendered ones replaced by first to new_last.
+-- Nil when the rest of the text changed too, like a byte order mark or a newline at the end.
+function Buffer:edited_lines(lines, current)
+    local rendered, previous = self.rendered_lines, self.current
+    if not rendered or self.files_changed then
+        return nil
+    end
+    local first, last, new_last = 1, #rendered, #lines
+    while first <= last and first <= new_last and rendered[first] == lines[first] do
+        first = first + 1
+    end
+    while last >= first and new_last >= first and rendered[last] == lines[new_last] do
+        last, new_last = last - 1, new_last - 1
+    end
+    local same_start = previous:index_lines().line_starts[first]
+        == current:index_lines().line_starts[first]
+    local same_end = previous:line_count() - #rendered == current:line_count() - #lines
+    if same_start and same_end then
+        return first, last, new_last
+    end
 end
 
 function Buffer:render()

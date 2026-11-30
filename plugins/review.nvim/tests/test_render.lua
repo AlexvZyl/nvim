@@ -917,4 +917,63 @@ function T.a_ref_without_shared_history_says_so()
     assert(message == "HEAD shares no history with dev", message)
 end
 
+-- Edits diff only the lines around them, which must give the hunks a full diff gives, or with repeated lines, where
+-- hunks can shift, ones that still turn the old text into the new.
+function T.diffing_only_the_edited_lines_matches_a_full_diff()
+    local Diff = require("review.data.diff")
+    local render = require("review.ui.render")
+    math.randomseed(1)
+    for _, repeated in ipairs({ false, true }) do
+        local function line(i)
+            return repeated and ({ "", "end", "}", "a" })[math.random(4)]
+                or "line " .. i .. " " .. math.random()
+        end
+        local base = {}
+        for i = 1, 150 do
+            base[i] = line(i)
+        end
+        h.repo(base, h.edit(base, { [10] = "committed", [80] = false, [120] = { "x", "y" } }))
+        local buf = h.open()
+        local buffer = require("review.ui.buffer").get(buf)
+        for step = 1, 200 do
+            local count = vim.api.nvim_buf_line_count(buf)
+            local first = math.random(0, count)
+            local last = math.min(first + math.random(0, 3), count)
+            local added = {}
+            for i = 1, math.random(0, 3) do
+                added[i] = line(step * 10 + i)
+            end
+            vim.api.nvim_buf_set_lines(buf, first, last, false, added)
+            render.update(buf)
+            local full = Diff.new(buffer.from_base.old_text, buffer.current)
+            if not repeated then
+                assert(vim.deep_equal(buffer.from_base.hunks, full.hunks), "step " .. step)
+            end
+            -- The old lines outside the hunks, which must be the new ones outside them.
+            local old, new = buffer.from_base.old_text, buffer.current
+            local old_line, new_line = 1, 1
+            for _, hunk in
+                ipairs(vim.list_extend(vim.deepcopy(buffer.from_base.hunks), {
+                    {
+                        old_start = old:line_count(),
+                        old_count = 0,
+                        new_start = new:line_count(),
+                        new_count = 0,
+                    },
+                }))
+            do
+                local old_first = hunk.old_count > 0 and hunk.old_start or hunk.old_start + 1
+                while old_line < old_first do
+                    assert(
+                        old:line(old_line) == new:line(new_line),
+                        "step " .. step .. " line " .. new_line
+                    )
+                    old_line, new_line = old_line + 1, new_line + 1
+                end
+                old_line, new_line = old_line + hunk.old_count, new_line + hunk.new_count
+            end
+        end
+    end
+end
+
 return T

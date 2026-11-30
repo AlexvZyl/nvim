@@ -19,6 +19,10 @@
   - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
   - [x] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
   - [ ] Comments on a whole file have no line, which would stop the threads. The integrations should skip or place them.
+- [ ] Draw and highlight only the deleted lines near the view. Every one is drawn up front, which on a 6000-line file
+  with 900 deleted lines takes 235ms to attach, 175ms after a substitute over the file and 33ms per sideways scroll.
+  Most of it is treesitter and setting the marks; joining spaces into chunks cut them 30% but saved only 2ms.
+  Off-screen marks need their height so scrolling stays right.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 - [ ] Look into reorganizing the layout: maybe everything into `ui` and `data`, instead of splitting on feature
   like `forge`.

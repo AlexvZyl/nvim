@@ -216,6 +216,31 @@ function T.threads_show_under_their_line()
     )
 end
 
+-- With review's statuscolumn, the sign runs from the wrapped line's rows on down its thread's.
+function T.the_sign_runs_down_a_wrapped_line_and_its_thread()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = ("long "):rep(60) }))
+    local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
+    vim.o.statuscolumn = "%#LineNr# %*%{%v:lua.require'review'.statuscolumn()%}%s%=%{v:lnum}%*  "
+    vim.o.signcolumn = "yes"
+    local buf = review({ thread(10, "Changed") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    require("review.forge").redraw(buf)
+    h.flush()
+    local sign_col = vim.fn.getwininfo(main)[1].wincol + 1
+    local first, after = vim.fn.screenpos(main, 10, 1).row, vim.fn.screenpos(main, 11, 1).row
+    local signs = {}
+    for row = first, after do
+        table.insert(signs, vim.fn.screenstring(row, sign_col))
+    end
+    finish()
+    vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
+    -- The line's rows, the thread's, then the next line's without.
+    assert(#signs > 4 and signs[#signs] == " ", vim.inspect(signs))
+    for i = 1, #signs - 1 do
+        assert(signs[i] == config.options.signs.committed, vim.inspect(signs))
+    end
+end
+
 -- On the statuscolumn's third last cell, with the cells before it and the rail's own in the diff background on a
 -- changed line, else in Normal's, the space and sign like the line's.
 function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_over_the_lines_gutter()

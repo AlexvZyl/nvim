@@ -19,7 +19,7 @@ while i <= #arg do
         options[arg[i]:sub(3)] = arg[i + 1]
         i = i + 1
     else
-        table.insert(options.plugins, (arg[i]:gsub("/$", "")))
+        table.insert(options.plugins, vim.fs.basename((arg[i]:gsub("/$", ""))))
     end
     i = i + 1
 end

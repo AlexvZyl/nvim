@@ -153,6 +153,37 @@ function T.deletion_at_the_end_goes_below_the_last_line()
     assert(mark and mark[2] == 3 and not mark[4].virt_lines_above, vim.inspect(mark))
 end
 
+-- In a window that wraps, a deleted line longer than it wraps too, each row with the sign.
+function T.long_deleted_lines_wrap_with_the_window()
+    local long = ("word "):rep(100)
+    h.repo({ long, "keep" }, { "keep" })
+    local buf = h.open()
+    local rows = h.virt_lines(h.marks(buf, "review_deleted", 1, 1)[1])
+    local text = table.concat(vim.tbl_map(function(row)
+        assert(row.sign == "│", vim.inspect(row))
+        return row.text
+    end, rows))
+    -- What is left of the window after the rows' own gutter, a space and the sign.
+    local width = vim.api.nvim_win_get_width(0) - 2
+    assert(#rows == math.ceil(#long / width), ("%d rows over %d cells"):format(#rows, width))
+    assert(text:gsub(" ", "") == long:gsub(" ", ""), text)
+end
+
+function T.deleted_lines_follow_wrap_being_turned_off()
+    h.repo({ ("word "):rep(100), "keep" }, { "keep" })
+    h.review("file.txt")
+    local buf = vim.api.nvim_get_current_buf()
+    h.flush()
+    vim.wo.wrap = false
+    -- The main loop fires it, which tests do not reach.
+    vim.api.nvim_exec_autocmds("OptionSet", { pattern = "wrap" })
+    h.flush()
+    local rows = h.virt_lines(h.marks(buf, "review_deleted", 1, 1)[1])
+    vim.wo.wrap = true
+    require("review").stop()
+    assert(#rows == 1, #rows)
+end
+
 -- Tabs go to the next tabstop and the text scrolls with the window, a cell at a time.
 function T.deleted_lines_expand_tabs_and_scroll()
     h.repo({ "\tcafé x\t日y", "keep" }, { "keep" })

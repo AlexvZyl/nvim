@@ -177,6 +177,7 @@ local function create_autocmds()
     autocmd("WinResized", panel.resized)
     autocmd("VimResized", panel.fit)
     autocmd("OptionSet", panel.option_set)
+    autocmd("OptionSet", render.option_set)
     -- BufNewFile for deleted files.
     autocmd({ "BufReadPost", "BufNewFile", "BufWritePost" }, with_buf(render.attach))
     -- Saves and outside tools change the diff without moving HEAD.

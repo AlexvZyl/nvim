@@ -120,11 +120,14 @@ local function gutter_chunks(gutter_width, uncommitted, kind)
     }
 end
 
--- A deleted line as chunks: highlighted by byte, scrolled by leftcol and padded to the window's edge.
-local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabstop)
+-- A deleted line as rows of chunks: highlighted by byte, scrolled by leftcol, wrapped every row_width cells when
+-- given, and each padded to the window's edge.
+local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabstop, row_width)
     local group = uncommitted and "ReviewLocalDelete" or "ReviewDelete"
     local line_id, background_id = hl_ids[group], hl_ids[group .. "Background"]
-    local chunks, width, last_group = {}, 0, nil
+    local rows, chunks, width, last_group = {}, {}, 0, nil
+    -- Cells before the row's first shown one.
+    local row_start = leftcol
     -- Merges neighbours with the same highlight.
     local function add(part, part_group)
         if chunks[1] and part_group == last_group then
@@ -136,6 +139,14 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
             )
         end
         last_group = part_group
+    end
+    local function end_row()
+        table.insert(
+            chunks,
+            { string.rep(" ", math.max(vim.o.columns - width + row_start, 0)), line_id }
+        )
+        table.insert(rows, chunks)
+        chunks, last_group, row_start = {}, nil, width
     end
     -- Start of the current run of visible bytes. A byte loop, as the JIT does not compile gmatch.
     local run_start, byte = nil, 1
@@ -149,6 +160,14 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
         local cells = code == 9 and tabstop - width % tabstop
             or code < 128 and 1
             or vim.api.nvim_strwidth(text:sub(byte, next_char - 1))
+        -- Goes on the next row when it does not fit, like a wide character at the window's edge.
+        if row_width and width + cells > row_start + row_width and width > row_start then
+            if run_start then
+                add(text:sub(run_start, byte - 1), highlights[run_start])
+                run_start = nil
+            end
+            end_row()
+        end
         width = width + cells
         local visible_cells = math.min(cells, width - leftcol)
         -- Tabs, and wide characters cut by the window edge (as <), are drawn as blanks.
@@ -171,8 +190,8 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
     if run_start then
         add(text:sub(run_start), highlights[run_start])
     end
-    table.insert(chunks, { string.rep(" ", math.max(vim.o.columns - width + leftcol, 0)), line_id })
-    return chunks
+    end_row()
+    return rows
 end
 
 -- Buffers
@@ -421,15 +440,25 @@ end
 
 -- How deleted lines are drawn. The key changes whenever any of it does.
 function Buffer:deleted_style()
-    local bufnr = self.bufnr
+    local bufnr, winid = self.bufnr, self:display_window()
     local style = {
-        leftcol = vim.fn.getwininfo(self:display_window())[1].leftcol,
+        leftcol = vim.fn.getwininfo(winid)[1].leftcol,
         tabstop = vim.bo[bufnr].tabstop,
         lang = vim.treesitter.language.get_lang(vim.bo[bufnr].filetype),
     }
+    -- What the window has after the rows' gutter, at least a space and the sign.
+    style.row_width = vim.wo[winid].wrap
+        and vim.api.nvim_win_get_width(winid)
+            - math.max(self.gutter_width, 1 + vim.fn.strdisplaywidth(sign_text(false)))
     style.blocks = injected_blocks(bufnr, style.lang)
-    local parts =
-        { style.leftcol, style.tabstop, style.lang or "", self.gutter_width, vim.o.columns }
+    local parts = {
+        style.leftcol,
+        style.tabstop,
+        style.lang or "",
+        self.gutter_width,
+        vim.o.columns,
+        tostring(style.row_width),
+    }
     for _, block in ipairs(style.blocks) do
         table.insert(parts, table.concat(block, ","))
     end
@@ -510,7 +539,7 @@ local function mark_content(deleted, above, lang)
     return table.concat(content_parts, "", 1, count)
 end
 
-function Buffer:deleted_line_chunks(deleted, style, lang, lines_above, lines_below)
+function Buffer:deleted_line_rows(deleted, style, lang, lines_above, lines_below)
     local state = self:syntax_state(deleted.text)
     local highlights = lang
             and syntax.highlight(
@@ -522,14 +551,18 @@ function Buffer:deleted_line_chunks(deleted, style, lang, lines_above, lines_bel
                 lines_below
             )
         or {}
-    local chunks = deleted_text_chunks(
+    local rows = deleted_text_chunks(
         deleted.line,
         highlights,
         deleted.uncommitted,
         style.leftcol,
-        style.tabstop
+        style.tabstop,
+        style.row_width
     )
-    return vim.list_extend(self:gutter(deleted.uncommitted, "Delete"), chunks)
+    for i, row in ipairs(rows) do
+        rows[i] = vim.list_extend(self:gutter(deleted.uncommitted, "Delete"), row)
+    end
+    return rows
 end
 
 -- Keeps marks already showing the right lines in the right place.
@@ -558,10 +591,15 @@ function Buffer:draw_deleted_lines()
         local content = mark_content(deleted, above, lang)
         local id = existing[row .. content]
         if not id or drawn[id] then
+            local virt_lines = {}
+            for _, line in ipairs(deleted) do
+                vim.list_extend(
+                    virt_lines,
+                    self:deleted_line_rows(line, style, lang, lines_above, lines_below)
+                )
+            end
             id = vim.api.nvim_buf_set_extmark(bufnr, deleted_namespace, row, 0, {
-                virt_lines = vim.tbl_map(function(line)
-                    return self:deleted_line_chunks(line, style, lang, lines_above, lines_below)
-                end, deleted),
+                virt_lines = virt_lines,
                 virt_lines_above = above,
                 virt_lines_leftcol = true,
                 -- Keeps lines inserted at the mark, like an undone delete, below the deleted lines.

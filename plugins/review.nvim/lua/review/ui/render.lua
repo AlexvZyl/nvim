@@ -263,6 +263,15 @@ function M.scrolled()
     end
 end
 
+-- Deleted lines wrap with the window, so they are drawn again when it stops or starts.
+function M.option_set()
+    local buffer = vim.fn.expand("<amatch>") == "wrap"
+        and Buffer.get(vim.api.nvim_get_current_buf())
+    if buffer then
+        buffer:refresh()
+    end
+end
+
 function M.reveal(bufnr)
     if Buffer.get(bufnr) then
         scroll.reveal(bufnr)

@@ -65,6 +65,15 @@ local function blank_signs()
     end
 end
 
+-- By line group, as drawn on each row. Cleared with the review, as the signs can change.
+local statuscolumn_signs = {}
+-- Reused on every row.
+local row_start, statuscolumn_opts = { 0, 0 }, { details = true, overlap = true, limit = 1 }
+
+function Buffer.stop_statuscolumn()
+    Buffer.in_statuscolumn, statuscolumn_signs = false, {}
+end
+
 -- The sign of the line drawn, also on wrapped rows, which the sign column leaves empty.
 function Buffer.statuscolumn()
     if not Buffer.in_statuscolumn then
@@ -72,26 +81,33 @@ function Buffer.statuscolumn()
         -- Not while drawing.
         vim.schedule(blank_signs)
     end
-    local row = vim.v.lnum - 1
-    local mark = vim.v.virtnum >= 0
-        and vim.api.nvim_buf_get_extmarks(
-            0,
-            Buffer.namespace,
-            { row, 0 },
-            { row, 0 },
-            { details = true, overlap = true }
-        )[1]
+    if vim.v.virtnum < 0 then
+        return "  "
+    end
+    row_start[1] = vim.v.lnum - 1
+    local mark = vim.api.nvim_buf_get_extmarks(
+        0,
+        Buffer.namespace,
+        row_start,
+        row_start,
+        statuscolumn_opts
+    )[1]
     if not mark then
         return "  "
     end
     local group = mark[4].line_hl_group
-    local text = sign_text(group:find("Local") ~= nil)
-    return "%#ReviewSign"
-        .. group:sub(7)
-        .. "#"
-        .. text
-        .. string.rep(" ", 2 - vim.fn.strdisplaywidth(text))
-        .. "%*"
+    local sign = statuscolumn_signs[group]
+    if not sign then
+        local text = sign_text(group:find("Local") ~= nil)
+        sign = "%#ReviewSign"
+            .. group:sub(7)
+            .. "#"
+            .. text
+            .. string.rep(" ", 2 - vim.fn.strdisplaywidth(text))
+            .. "%*"
+        statuscolumn_signs[group] = sign
+    end
+    return sign
 end
 
 -- The number and sign columns as chunks, for virtual lines.

@@ -30,7 +30,8 @@ end
 -- Empty without a review, to take no room.
 function M.statuscolumn()
     local Buffer = package.loaded["review.ui.buffer"]
-    return Buffer and session.active() and Buffer.statuscolumn() or ""
+    -- Not through the lazy session, which requires it on every row.
+    return Buffer and package.loaded["review.session"].active() and Buffer.statuscolumn() or ""
 end
 
 function M.active()
@@ -189,7 +190,7 @@ end
 
 local function teardown()
     git.unwatch()
-    require("review.ui.buffer").in_statuscolumn = false
+    require("review.ui.buffer").stop_statuscolumn()
     require("review.ui.panel").close()
     vim.api.nvim_clear_autocmds({ group = augroup })
     vim.on_key(nil, key_namespace)

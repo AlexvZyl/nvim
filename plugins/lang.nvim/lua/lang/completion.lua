@@ -82,9 +82,15 @@ local function cut(text, max)
     if text_width <= max then
         return text, text_width
     end
-    local kept = text_width == #text and text:sub(1, max - 1)
-        or vim.fn.strcharpart(text, 0, max - 1)
-    return kept .. "…", max
+    if text_width == #text then
+        return text:sub(1, max - 1) .. "…", max
+    end
+    -- Wide characters take two cells, so fewer of them fit.
+    local kept = vim.fn.strcharpart(text, 0, max - 1)
+    while vim.fn.strdisplaywidth(kept) > max - 1 do
+        kept = vim.fn.strcharpart(kept, 0, vim.fn.strchars(kept) - 1)
+    end
+    return kept .. "…", vim.fn.strdisplaywidth(kept) + 1
 end
 
 function M.format_item(item)
@@ -92,7 +98,8 @@ function M.format_item(item)
     local abbr_width
     abbr, abbr_width = cut(abbr:match("[%w_.]+.*") or abbr, LABEL_MAX_WIDTH)
     abbr = abbr .. pad:sub(1, LABEL_COLUMN_WIDTH - abbr_width)
-    local menu = cut(item.detail or "", MENU_MAX_WIDTH)
+    -- Its first line, as a row shows a line break as ^@.
+    local menu = cut((item.detail or ""):match("^[^\n]*"), MENU_MAX_WIDTH)
 
     kind_names = kind_names or require("vim.lsp.protocol").CompletionItemKind
     local kind_name = kind_names[item.kind] or "Unknown"

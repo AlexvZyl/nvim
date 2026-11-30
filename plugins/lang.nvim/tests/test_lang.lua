@@ -178,6 +178,24 @@ function T.long_completion_labels_are_cut_by_width()
     assert(item.kind == completion.kind_icons.Unknown, vim.inspect(item))
 end
 
+-- Two cells each, so fewer of them fit.
+function T.wide_completion_labels_are_cut_to_the_same_width()
+    local item = require("lang.completion").format_item({
+        label = ("字"):rep(30),
+        detail = ("字"):rep(60),
+    })
+    local abbr, menu = vim.fn.strdisplaywidth(item.abbr), vim.fn.strdisplaywidth(item.menu)
+    assert(abbr == 50 and item.abbr:find("字…", 1, true), item.abbr)
+    assert(menu <= 50 and item.menu:find("字…", 1, true), item.menu)
+end
+
+-- A popup row shows a line break as ^@.
+function T.multiline_completion_details_show_their_first_line()
+    local item =
+        require("lang.completion").format_item({ label = "name", detail = "first\nsecond" })
+    assert(item.menu == "first", item.menu)
+end
+
 -- Treesitter
 
 function T.treesitter_starts_for_a_filetype_with_a_parser()

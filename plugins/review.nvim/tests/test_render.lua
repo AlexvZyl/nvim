@@ -741,6 +741,25 @@ function T.diagnostic_signs_on_changed_lines_get_the_review_background()
     )
 end
 
+-- A colorscheme clears every group, the combined ones too.
+function T.diagnostic_signs_on_changed_lines_keep_the_background_after_a_colorscheme()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
+    h.review("file.txt")
+    local buf = vim.api.nvim_get_current_buf()
+    local ns = vim.api.nvim_create_namespace("test_diagnostics")
+    vim.diagnostic.config({ signs = true }, ns)
+    vim.diagnostic.set(ns, buf, { { lnum = 9, col = 0, message = "changed" } })
+    vim.cmd.colorscheme("default")
+    local sign_ns = vim.diagnostic.get_namespace(ns).user_data.sign_ns
+    local mark = vim.api.nvim_buf_get_extmarks(buf, sign_ns, 0, -1, { details = true })[1]
+    local hl = vim.api.nvim_get_hl(0, { name = mark[4].sign_hl_group, link = false })
+    local fg = vim.api.nvim_get_hl(0, { name = "DiagnosticSignError", link = false }).fg
+    local bg = vim.api.nvim_get_hl(0, { name = "ReviewSignAdd", link = false }).bg
+    vim.diagnostic.reset(ns)
+    require("review").stop()
+    assert(fg and hl.fg == fg and hl.bg == bg, vim.inspect({ mark[4].sign_hl_group, hl }))
+end
+
 function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     h.review("file.txt")

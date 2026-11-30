@@ -69,6 +69,16 @@ function T.toggling_virtual_diagnostics_swaps_underlines_for_virtual_lines()
     )
 end
 
+-- A colorscheme sets them again, underlined.
+function T.underlines_stay_off_after_a_colorscheme()
+    lang.toggle_virtual_diagnostics()
+    vim.cmd.colorscheme("default")
+    local hint = vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineHint" })
+    local error = vim.api.nvim_get_hl(0, { name = "DiagnosticUnderlineError" })
+    lang.toggle_virtual_diagnostics()
+    assert(not hint.underline and not error.underline, vim.inspect({ hint, error }))
+end
+
 function T.the_next_diagnostic_is_jumped_to_with_its_float()
     diagnosed()
     -- Typed, like a keymap, as moving the cursor otherwise closes the float once it opened.

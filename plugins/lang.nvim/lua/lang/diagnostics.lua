@@ -17,8 +17,24 @@ local function merge_highlights(groups)
     end
 end
 
+-- Whether virtual lines show.
+local virtual_lines = false
+
 -- Underlines errors and warnings only without virtual lines, which already point at them.
+local function set_underlines()
+    local underline = { underline = not virtual_lines, undercurl = false }
+    local none = { underline = false, undercurl = false }
+    merge_highlights({
+        DiagnosticUnderlineError = underline,
+        DiagnosticUnderlineWarn = underline,
+        DiagnosticUnderlineHint = none,
+        DiagnosticUnderlineOk = none,
+        DiagnosticUnderlineInfo = none,
+    })
+end
+
 function M.show_virtual_lines(enabled)
+    virtual_lines = enabled
     vim.diagnostic.config({
         signs = signs,
         virtual_lines = enabled,
@@ -26,18 +42,15 @@ function M.show_virtual_lines(enabled)
         update_in_insert = true,
         severity_sort = true,
     })
-    merge_highlights({
-        DiagnosticUnderlineError = { underline = not enabled, undercurl = false },
-        DiagnosticUnderlineWarn = { underline = not enabled, undercurl = false },
-    })
+    set_underlines()
 end
 
 function M.setup()
     M.show_virtual_lines(false)
-    merge_highlights({
-        DiagnosticUnderlineHint = { underline = false, undercurl = false },
-        DiagnosticUnderlineOk = { underline = false, undercurl = false },
-        DiagnosticUnderlineInfo = { underline = false, undercurl = false },
+    -- Again after a colorscheme, which sets them underlined.
+    vim.api.nvim_create_autocmd("ColorScheme", {
+        group = vim.api.nvim_create_augroup("lang_diagnostics", { clear = true }),
+        callback = set_underlines,
     })
     -- Still needed by telescope.
     for _, name in ipairs({ "Error", "Warn", "Info", "Hint" }) do

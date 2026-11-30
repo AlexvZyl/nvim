@@ -106,8 +106,12 @@ function M.apply(bufnr)
     end
 end
 
+-- Defines the combined groups again, which the colorscheme cleared.
 function M.recolor()
     combined_groups = {}
+    for bufnr in require("review.ui.buffer").each() do
+        M.apply(bufnr)
+    end
 end
 
 -- Wraps the handlers, as diagnostics redraw by themselves.

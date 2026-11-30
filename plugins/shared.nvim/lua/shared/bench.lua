@@ -85,11 +85,13 @@ function M.cold(name, count, fn, prepare, unit)
     -- The first fills the cache of the modules.
     for i = 0, count do
         local result = vim.system(
-            { vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script },
+            -- Exits on an error, which would otherwise leave it open.
+            { vim.v.progpath, "--clean", "--headless", "-c", "luafile " .. script, "-c", "cq" },
             {
                 cwd = vim.uv.cwd(),
                 env = { BENCH_COLD = name, BENCH_COLD_OUT = path },
                 text = true,
+                timeout = 60 * 1000,
             }
         )
             :wait()

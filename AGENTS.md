@@ -25,7 +25,8 @@ change:
 4. Add benchmarks for what has none.
 5. Optimise against them, reporting each as % diff against main.
 
-Commit each step on its own. Add to `docs/TODO.md` what you find and leave for later.
+Commit each step on its own, with related changes together, like the fixes to one area in a pass. Fix what you
+find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decision or a larger change.
 
 ## Style
 

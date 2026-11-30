@@ -12,7 +12,7 @@ Install what you wish.
 
 ## Some notes
 
-- I am not setting up my packages in the way that is described by `lazy.nvim`.  I am trying to keep my configs "package manager agnostic" as far as possible.
+- I am not setting up my packages in the way that is described by `lazy.nvim` or any other package manager. I am trying to keep my configs "package manager agnostic" as far as possible, so that they load the same way whichever one you use, or with none at all.
 - I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
 
 ## Plugins

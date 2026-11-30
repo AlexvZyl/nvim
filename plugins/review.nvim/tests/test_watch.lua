@@ -52,7 +52,7 @@ function T.switching_branch_loads_its_own_review()
     h.press("dd")
     assert(not panel_lines():match("file.txt"), panel_lines())
     local notify = vim.notify
-    vim.notify = function() end
+    vim.notify = function(...) end
     h.git("checkout", "-qb", "other")
     wait(function()
         return panel_lines():match("file.txt") ~= nil

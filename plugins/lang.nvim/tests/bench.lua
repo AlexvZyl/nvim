@@ -11,7 +11,7 @@ end)
 
 vim.o.report = 10000
 -- No clients to format with.
-vim.notify = function() end
+vim.notify = function(...) end
 require("lang").setup()
 local completion = require("lang.completion")
 local bench = require("shared.bench")

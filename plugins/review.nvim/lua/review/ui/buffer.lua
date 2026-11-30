@@ -5,6 +5,25 @@ local Text = require("review.data.text")
 local Diff = require("review.data.diff")
 local syntax = require("review.ui.syntax")
 
+---@class Buffer
+---@field bufnr integer
+---@field base File? At the merge base, or the reviewed version in the since_review view
+---@field head File?
+---@field committed Diff Base to HEAD
+---@field committed_positions table<integer, number> Where its deleted lines sit between HEAD's lines
+---@field unchanged Diff HEAD to itself, for when the buffer is as in HEAD
+---@field files_changed boolean Set when new Files arrive, so the next update renders
+---@field from_base Diff Base to the buffer
+---@field from_head Diff HEAD to the buffer, the uncommitted changes
+---@field current Text The buffer's text, as last diffed
+---@field changed_lines table<integer, string> Highlight group by changed line
+---@field syntax_states table<Text, table> Syntax state of each Text deleted lines come from
+---@field deleted_marks table<integer, table> Content of each deleted-lines mark by id
+---@field style_key string? The style deleted lines were drawn with
+---@field gutter_width integer? Width of the number and sign columns
+---@field rendered_lines string[]? What was last rendered
+---@field rendered_diff Diff?
+---@field rendered_tick integer?
 local Buffer = {}
 Buffer.__index = Buffer
 
@@ -217,34 +236,10 @@ end
 function Buffer.new(bufnr)
     local self = setmetatable({
         bufnr = bufnr,
-        -- Files at the base (merge base or reviewed version) and at HEAD.
-        base = nil,
-        head = nil,
-        -- Base to HEAD, and where its deleted lines sit between HEAD's lines.
-        committed = nil,
-        committed_positions = nil,
-        -- HEAD to itself, for when the buffer is as in HEAD.
-        unchanged = nil,
-        -- Set when new Files arrive, so the next update renders.
         files_changed = false,
-        -- Base to the buffer, and HEAD to the buffer (uncommitted).
-        from_base = nil,
-        from_head = nil,
-        -- The buffer's text, as last diffed.
-        current = nil,
-        -- Highlight group by changed line.
         changed_lines = {},
-        -- Syntax state of each Text deleted lines come from.
         syntax_states = setmetatable({}, { __mode = "k" }),
-        -- Content of each deleted-lines mark by id, and the style they were drawn with.
         deleted_marks = {},
-        style_key = nil,
-        -- Width of the number and sign columns.
-        gutter_width = nil,
-        -- What was last rendered.
-        rendered_lines = nil,
-        rendered_diff = nil,
-        rendered_tick = nil,
     }, Buffer)
     attached[bufnr] = self
     for keymap, forward in pairs({ next_hunk = true, prev_hunk = false }) do

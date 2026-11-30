@@ -5,7 +5,7 @@ vim.opt.rtp:prepend(root)
 vim.opt.rtp:prepend(plugins .. "/review.nvim")
 vim.opt.rtp:prepend(plugins .. "/shared.nvim")
 vim.o.report = 10000
-vim.notify = function() end
+vim.notify = function(...) end
 local bench = require("shared.bench")
 -- Review's, for its repo and review.
 local h = dofile(plugins .. "/review.nvim/tests/helpers.lua")

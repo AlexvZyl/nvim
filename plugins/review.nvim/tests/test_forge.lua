@@ -180,7 +180,7 @@ function T.threads_are_off_and_not_loaded_by_default()
     end
     h.review("file.txt")
     -- Nor by the thread keys, the picker or the statusline.
-    vim.notify = function() end
+    vim.notify = function(...) end
     for _, call in ipairs({ "next_thread", "prev_thread", "toggle_threads", "pick_threads" }) do
         require("review")[call]()
     end

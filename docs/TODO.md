@@ -4,7 +4,6 @@
 
 - [x] Review against a commit SHA, not only a ref.
 - [ ] Re-review `Buffer`.
-- [ ] Add `---@field` lists to `Buffer` and `ChangedFile`.
 - [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
 - [ ] Threads once the diff changed: outdated threads only say so and sit at what replaced their line. Decide
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the

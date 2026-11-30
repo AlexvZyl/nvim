@@ -145,26 +145,28 @@ end
 
 -- ChangedFile
 
--- ChangedFile is one file the branch changed, with its line counts and review status.
+-- ChangedFile is one file the branch changed, with its line counts and review status. Counts are nil for binary files.
+---@class ChangedFile
+---@field path string From the cwd
+---@field repo_path string From the repo root, which progress is saved by so it does not depend on the cwd
+---@field lines_added_since_merge_base integer?
+---@field lines_removed_since_merge_base integer?
+---@field progress_weight integer Its share of the progress %: changed lines, at least 1
+---@field is_deleted boolean
+---@field is_untracked boolean New and not added to git, so in neither HEAD nor the base
+---@field since_review { hash: string, lines_added: integer?, lines_removed: integer? }? Set by count_lines_since_review
 local ChangedFile = {}
 ChangedFile.__index = ChangedFile
 
--- Counts are nil for binary files.
 function ChangedFile.new(path, lines_added, lines_removed, untracked)
     return setmetatable({
-        -- From the cwd.
         path = path,
-        -- From the repo root. Progress is saved by it, so it does not depend on the cwd.
         repo_path = M.cwd_prefix .. path,
         lines_added_since_merge_base = lines_added,
         lines_removed_since_merge_base = lines_removed,
-        -- Its share of the progress %: changed lines, at least 1.
         progress_weight = math.max((lines_added or 0) + (lines_removed or 0), 1),
         is_deleted = (lines_added or 0) == 0 and vim.uv.fs_stat(path) == nil,
-        -- New and not added to git, so in neither HEAD nor the base.
         is_untracked = untracked or false,
-        -- { hash, lines_added, lines_removed }, set by count_lines_since_review.
-        since_review = nil,
     }, ChangedFile)
 end
 

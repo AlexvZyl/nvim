@@ -2,3 +2,5 @@ lazy-lock.json
 .cache.json
 lua/alex/lang/debugger/tools/
 /data/
+*.log
+/logs/

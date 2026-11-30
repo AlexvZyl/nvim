@@ -9,7 +9,9 @@ From a plugin's directory:
     nvim --clean --headless -c "luafile tests/run.lua"     # FILTER=text runs only matching tests
     nvim --clean --headless -c "luafile tests/bench.lua"   # benchmarks
 
-Or from the root: `make lint`, `make format`, `make test`, `make bench`, with `PLUGIN=name` for one plugin.
+Or from the root: `make lint`, `make format`, `make test`, `make bench`, with `PLUGIN=name` for one plugin. `make test`
+and `make bench` run every plugin at once, `JOBS=n` processes at a time. Tests print only failures and a summary,
+and logs go to `logs/test/` and `logs/bench/`.
 
 For a bug, write the failing test first, see it fail, then fix it.
 

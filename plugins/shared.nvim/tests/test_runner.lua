@@ -14,7 +14,11 @@ local function exit_code(body, env, source)
     local run = ("lua vim.opt.rtp:prepend(%q) require('shared.test').run(%q)"):format(shared, root)
     return vim.system(
         { vim.v.progpath, "--clean", "--headless", "-c", run },
-        { timeout = 10000, env = env }
+        -- Not the FILTER and SHARD this run was given, which would skip its tests.
+        {
+            timeout = 10000,
+            env = vim.tbl_extend("force", { FILTER = "test_it", SHARD = "1/1" }, env or {}),
+        }
     )
         :wait().code
 end
@@ -39,6 +43,15 @@ function T.a_test_that_does_not_finish_times_out()
         code == 1 and vim.uv.now() - started < 5000,
         vim.inspect({ code, vim.uv.now() - started })
     )
+end
+
+-- SHARD=k/n runs every nth test from the kth, so n processes run them all at once.
+function T.a_shard_runs_every_nth_test()
+    local source =
+        "return { a = function() end, b = function() error('x') end, c = function() end }"
+    local first, second =
+        exit_code(nil, { SHARD = "1/2" }, source), exit_code(nil, { SHARD = "2/2" }, source)
+    assert(first == 0 and second == 1, vim.inspect({ first, second }))
 end
 
 -- Like q typed into a buffer, waiting for its register.

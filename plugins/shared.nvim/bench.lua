@@ -5,9 +5,10 @@
 -- commit benchmarked before on this machine is not run again. Uncommitted changes are always run.
 -- Medians of the runs are compared by the Mann-Whitney U test, adjusted for testing every benchmark at once, which
 -- takes 10 runs or so to show anything. The calibrate benchmark does the same work every time, so a change in it is
--- the machine, not the code.
+-- the machine, not the code. Runs go JOBS at a time, by default one per performance core, each pinned to its own.
 local shared = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
 vim.opt.rtp:prepend(shared)
+local pool = require("shared.pool")
 local stats = require("shared.stats")
 local plugins_dir = vim.fs.dirname(shared)
 
@@ -41,13 +42,17 @@ local repo_root = git("rev-parse", "--show-toplevel")
 local data_dir = repo_root .. "/data/bench"
 
 local cpus = vim.uv.cpu_info()
-local machine = { cpu = vim.trim(cpus[1].model), cores = #cpus, nvim = tostring(vim.version()) }
 -- On CPUs with performance and efficiency cores, only the performance ones, as runs take longer on the others.
-local performance = io.open("/sys/devices/cpu_core/cpus")
-if performance then
-    machine.pinned = vim.fn.executable("taskset") == 1 and vim.trim(performance:read("a")) or nil
-    performance:close()
-end
+local cores = pool.performance_cores()
+local jobs = tonumber(os.getenv("JOBS")) or (cores and #cores) or #cpus
+-- Runs at once slow each other down, so results are kept by how many.
+local machine = {
+    cpu = vim.trim(cpus[1].model),
+    cores = #cpus,
+    nvim = tostring(vim.version()),
+    pinned = cores and table.concat(cores, ","),
+    jobs = jobs,
+}
 
 local function read_json(path)
     local file = io.open(path)
@@ -82,23 +87,30 @@ local function kept(plugin, hash)
     end
 end
 
--- The benchmarks in the plugin directory, by name, in a new process.
-local function run(plugin_dir)
+-- A job running the benchmarks in the plugin directory in a new process, giving them by name.
+local function run(plugin_dir, done)
     local out = vim.fn.tempname()
-    local command =
-        { vim.v.progpath, "--clean", "--headless", "-c", "luafile tests/bench.lua", "-c", "cq" }
-    if machine.pinned then
-        command = vim.list_extend({ "taskset", "-c", machine.pinned }, command)
-    end
-    local result = vim.system(command, { cwd = plugin_dir, env = { BENCH_OUT = out }, text = true })
-        :wait()
-    assert(
-        result.code == 0,
-        plugin_dir .. " benchmarks failed:\n" .. result.stdout .. result.stderr
-    )
-    local results = assert(read_json(out))
-    os.remove(out)
-    return results
+    return {
+        cmd = {
+            vim.v.progpath,
+            "--clean",
+            "--headless",
+            "-c",
+            "luafile tests/bench.lua",
+            "-c",
+            "cq",
+        },
+        cwd = plugin_dir,
+        env = { BENCH_OUT = out },
+        done = function(result)
+            assert(
+                result.code == 0,
+                plugin_dir .. " benchmarks failed:\n" .. result.stdout .. result.stderr
+            )
+            done(assert(read_json(out)))
+            os.remove(out)
+        end,
+    }
 end
 
 -- Adds each benchmark's median and fastest time.
@@ -184,6 +196,8 @@ local comparison = {
 
 local worktree
 local ok, err = pcall(function()
+    -- Each plugin's runs of both sides, all at once, alternating sides so both run alike.
+    local queue, pending = {}, {}
     for _, plugin in ipairs(options.plugins) do
         local current_dir = plugins_dir .. "/" .. plugin
         -- Uncommitted changes to the plugin or what it shares have no hash to keep results by.
@@ -202,36 +216,47 @@ local ok, err = pcall(function()
             comparison.plugins[plugin] = { error = "no benchmarks at " .. options.base }
         else
             local runs = { current = not current and {} or nil, base = not base and {} or nil }
+            local dirs = { current = current_dir, base = base_dir }
             for r = 1, (runs.current or runs.base) and options.runs or 0 do
-                io.stderr:write(("\r\27[K%s %d/%d"):format(plugin, r, options.runs))
-                -- Alternates which goes first, when both run.
-                if runs.base and r % 2 == 0 then
-                    add(runs.base, run(base_dir))
-                end
-                if runs.current then
-                    add(runs.current, run(current_dir))
-                end
-                if runs.base and r % 2 == 1 then
-                    add(runs.base, run(base_dir))
-                end
-            end
-            io.stderr:write("\r\27[K")
-            for side, hash in pairs({ current = current_hash, base = base_hash }) do
-                if runs[side] and hash and not filter then
-                    write_json(results_path(plugin, hash), {
-                        hash = hash,
-                        machine = machine,
-                        runs = options.runs,
-                        benchmarks = runs[side],
-                    })
+                for _, side in ipairs(r % 2 == 0 and { "base", "current" } or { "current", "base" }) do
+                    if runs[side] then
+                        table.insert(
+                            queue,
+                            run(dirs[side], function(results)
+                                add(runs[side], results)
+                            end)
+                        )
+                    end
                 end
             end
-            current, base = current or runs.current, base or runs.base
-            comparison.plugins[plugin] = compare(current, base)
-            comparison.plugins[plugin].dirty = dirty
-            comparison.plugins[plugin].reused =
-                { current = runs.current == nil, base = runs.base == nil }
+            table.insert(pending, {
+                plugin = plugin,
+                dirty = dirty,
+                runs = runs,
+                hashes = { current = current_hash, base = base_hash },
+                kept = { current = current, base = base },
+            })
         end
+    end
+    io.stderr:write(("%d runs, %d at a time\n"):format(#queue, jobs))
+    pool.run(queue, jobs, cores)
+    for _, plugin_runs in ipairs(pending) do
+        local runs, plugin = plugin_runs.runs, plugin_runs.plugin
+        for side, hash in pairs(plugin_runs.hashes) do
+            if runs[side] and hash and not filter then
+                write_json(results_path(plugin, hash), {
+                    hash = hash,
+                    machine = machine,
+                    runs = options.runs,
+                    benchmarks = runs[side],
+                })
+            end
+        end
+        comparison.plugins[plugin] =
+            compare(plugin_runs.kept.current or runs.current, plugin_runs.kept.base or runs.base)
+        comparison.plugins[plugin].dirty = plugin_runs.dirty
+        comparison.plugins[plugin].reused =
+            { current = runs.current == nil, base = runs.base == nil }
     end
 end)
 if worktree then

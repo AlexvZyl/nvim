@@ -1,12 +1,14 @@
--- Runs the tests of a plugin, with FILTER=text only the ones with it in their name, then exits with whether they
--- passed. Each test runs in the main loop, which is where typed keys change the mode and mark a buffer modified, and
--- can wait for it. A test that does not finish in TEST_TIMEOUT milliseconds, by default 10000, fails the run.
+-- Runs the tests of a plugin, with FILTER=text only the ones with it in their name and with SHARD=k/n every nth from
+-- the kth, then exits with whether they passed. Each test runs in the main loop, which is where typed keys change the
+-- mode and mark a buffer modified, and can wait for it. A test that does not finish in TEST_TIMEOUT milliseconds, by
+-- default 10000, fails the run.
 local M = {}
 
 -- Every function of the tests/test_*.lua modules of the plugin, sorted by file and name.
 local function collect(root)
     local filter = os.getenv("FILTER")
-    local tests = {}
+    local shard, shards = (os.getenv("SHARD") or "1/1"):match("^(%d+)/(%d+)$")
+    local tests, matched = {}, 0
     for _, file in ipairs(vim.fn.glob(root .. "/tests/test_*.lua", false, true)) do
         local name = vim.fn.fnamemodify(file, ":t:r")
         local module = dofile(file)
@@ -15,7 +17,10 @@ local function collect(root)
         for _, test in ipairs(names) do
             local full = name .. ": " .. test
             if not filter or full:find(filter, 1, true) then
-                table.insert(tests, { name = full, fn = module[test] })
+                matched = matched + 1
+                if (matched - shard) % shards == 0 then
+                    table.insert(tests, { name = full, fn = module[test] })
+                end
             end
         end
     end

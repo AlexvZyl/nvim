@@ -26,6 +26,9 @@ local function sign_text(uncommitted)
     return config.options.signs[uncommitted and "uncommitted" or "committed"]
 end
 
+-- Whether a statuscolumn draws the signs through statuscolumn(), so marks leave them out.
+Buffer.in_statuscolumn = false
+
 -- Kind is Add or Delete.
 function Buffer.sign(bufnr, first_line, last_line, uncommitted, kind)
     local group = "Review" .. (uncommitted and "Local" or "") .. kind
@@ -33,10 +36,59 @@ function Buffer.sign(bufnr, first_line, last_line, uncommitted, kind)
         end_row = last_line - 1,
         line_hl_group = group,
         number_hl_group = group .. "Nr",
-        sign_text = sign_text(uncommitted),
+        sign_text = not Buffer.in_statuscolumn and sign_text(uncommitted) or nil,
         sign_hl_group = "ReviewSign" .. group:sub(7),
         priority = config.options.sign_priority,
     })
+end
+
+-- Sets the marks again without their signs.
+local function drop_signs()
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        for _, mark in
+            ipairs(
+                vim.api.nvim_buf_get_extmarks(bufnr, Buffer.namespace, 0, -1, { details = true })
+            )
+        do
+            local details = mark[4]
+            vim.api.nvim_buf_set_extmark(bufnr, Buffer.namespace, mark[2], 0, {
+                id = mark[1],
+                end_row = details.end_row,
+                line_hl_group = details.line_hl_group,
+                number_hl_group = details.number_hl_group,
+                priority = details.priority,
+            })
+        end
+    end
+end
+
+-- The sign of the line drawn, also on wrapped rows, which the sign column leaves empty.
+function Buffer.statuscolumn()
+    if not Buffer.in_statuscolumn then
+        Buffer.in_statuscolumn = true
+        -- Not while drawing.
+        vim.schedule(drop_signs)
+    end
+    local row = vim.v.lnum - 1
+    local mark = vim.v.virtnum >= 0
+        and vim.api.nvim_buf_get_extmarks(
+            0,
+            Buffer.namespace,
+            { row, 0 },
+            { row, 0 },
+            { details = true, overlap = true }
+        )[1]
+    if not mark then
+        return "  "
+    end
+    local group = mark[4].line_hl_group
+    local text = sign_text(group:find("Local") ~= nil)
+    return "%#ReviewSign"
+        .. group:sub(7)
+        .. "#"
+        .. text
+        .. string.rep(" ", 2 - vim.fn.strdisplaywidth(text))
+        .. "%*"
 end
 
 -- The number and sign columns as chunks, for virtual lines.

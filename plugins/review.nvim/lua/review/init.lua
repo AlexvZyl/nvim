@@ -26,6 +26,13 @@ local function when_active(fn)
     end
 end
 
+-- For a statuscolumn, the review's sign on every row of a line, wrapped ones too, instead of in the sign column.
+-- Empty without a review, to take no room.
+function M.statuscolumn()
+    local Buffer = package.loaded["review.ui.buffer"]
+    return Buffer and session.active() and Buffer.statuscolumn() or ""
+end
+
 function M.active()
     return session.active()
 end
@@ -182,6 +189,7 @@ end
 
 local function teardown()
     git.unwatch()
+    require("review.ui.buffer").in_statuscolumn = false
     require("review.ui.panel").close()
     vim.api.nvim_clear_autocmds({ group = augroup })
     vim.on_key(nil, key_namespace)

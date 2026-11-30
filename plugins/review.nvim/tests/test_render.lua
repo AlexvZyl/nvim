@@ -33,6 +33,24 @@ function T.committed_lines_have_a_solid_sign_and_background()
     assert(deleted[1].group == "ReviewSignDelete")
 end
 
+-- Drawn by a statuscolumn, the sign also shows on wrapped rows, and only there.
+function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
+    h.repo(h.lines(3), h.edit(h.lines(3), { [2] = ("long "):rep(60) }))
+    local buf = h.open()
+    vim.wo.statuscolumn = "%{%v:lua.require'review'.statuscolumn()%}"
+    h.flush()
+    local wincol = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].wincol
+    local row = vim.fn.screenpos(0, 2, 1).row
+    local signs = vim.tbl_map(function(screen_row)
+        return vim.fn.screenstring(screen_row, wincol)
+    end, { row - 1, row, row + 1 })
+    local mark = find(buf, "review", 2)
+    vim.wo.statuscolumn = ""
+    require("review").stop()
+    assert(vim.deep_equal(signs, { " ", "│", "│" }), vim.inspect(signs))
+    assert(mark[4].sign_text == nil, "also in the sign column")
+end
+
 function T.uncommitted_lines_have_a_dashed_sign()
     local buf = setup()
     local mark = find(buf, "review", 5)

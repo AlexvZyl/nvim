@@ -63,3 +63,4 @@ require("review").setup({
 | `:Telescope review` | `require("review").files(opts)` | Picks a changed file. |
 | `:Telescope review threads` | `require("review").pick_threads(opts)` | Picks a thread to step into, its options under `threads` in the extension's. |
 | - | `require("review").active()` | Whether a review is running. |
+| - | `require("review").statuscolumn()` | The diff sign for a `statuscolumn`, also on wrapped rows, like `%{%v:lua.require'review'.statuscolumn()%}`. Once called, signs leave the sign column. |

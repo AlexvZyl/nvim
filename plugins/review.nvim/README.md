@@ -51,9 +51,9 @@ require("review").setup({
 | `:Review [ref]` | `require("review").start(ref)` | Starts or switches the review and opens the panel. |
 | `:ReviewStop` | `require("review").stop()` | Stops reviewing. |
 | `:ReviewReset` | `require("review").reset()` | Forgets which files were reviewed. |
-| `:ReviewThread` | `require("review").thread()` | Shows the thread on the cursor line. |
+| `:ReviewThread` | `require("review").thread()` | Shows the thread the cursor is in or on the line of. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
-| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread on the cursor line, Enter posts it, Esc or q keeps the draft. |
+| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter posts it, Esc or q keeps the draft. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps into the next or previous thread, also from inside one. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |

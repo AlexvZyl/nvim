@@ -326,6 +326,24 @@ function T.threads_on_the_first_line_of_a_file_with_a_byte_order_mark_are_not_ou
     )
 end
 
+-- Like when the file got shorter in ways the diff does not tell.
+function T.threads_outside_the_file_show_on_its_first_or_last_line()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(0, "Before", { id = 1 }), thread(99, "After", { id = 2 }) })
+    local shown = vim.tbl_keys(marked(buf))
+    table.sort(shown)
+    require("review").threads()
+    local listed = vim.tbl_map(function(item)
+        return item.lnum
+    end, vim.fn.getqflist())
+    vim.cmd.cclose()
+    local active = forge().active()
+    finish()
+    assert(active, "threads stopped")
+    assert(vim.deep_equal(shown, { 1, 5 }), vim.inspect(shown))
+    assert(vim.deep_equal(listed, { 1, 5 }), vim.inspect(listed))
+end
+
 function T.threads_follow_their_line_past_local_changes()
     h.repo(
         h.lines(5),
@@ -539,6 +557,35 @@ function T.jumping_steps_into_the_next_and_previous_threads()
     finish()
     local expected = { { 3, 1 }, { 33, 1 }, { 7, 1 }, { 7, 1 }, { 33, 1 }, { 3, 1 }, { 3, 1 } }
     assert(vim.deep_equal(jumped, expected), vim.inspect(jumped))
+end
+
+-- Inside a thread, its line is not the cursor's.
+function T.replying_from_inside_a_thread_replies_to_it()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(7, "Elsewhere", { id = 7 }), thread(3, "This", { id = 3 }) })
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    require("review").next_thread()
+    require("review").reply()
+    local reply = require("review.forge.state").open_reply
+    local replying = reply and { reply.thread.id, reply.comment }
+    vim.cmd.stopinsert()
+    finish()
+    assert(vim.deep_equal(replying, { 3 }), vim.inspect(replying))
+end
+
+function T.showing_from_inside_a_thread_shows_it()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "This", { id = 3 }) })
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    require("review").next_thread()
+    require("review").thread()
+    local shown, filetype =
+        table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"), vim.bo.filetype
+    vim.cmd.close()
+    finish()
+    assert(filetype == "markdown" and shown:find("This", 1, true), filetype .. ": " .. shown)
 end
 
 -- From line 1 to a thread off screen, which the code scrolls to.

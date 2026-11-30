@@ -154,8 +154,12 @@ M.toggle = guarded(function()
     marks.mark_all()
 end)
 
--- The first thread under the cursor line, or warns why there is none.
+-- The thread the cursor is in, else the first under its line, or warns why there is none.
 local function thread_on_cursor_line()
+    local view = state.open_view
+    if view and vim.api.nvim_get_current_win() == view.winid then
+        return view.thread
+    end
     local thread = marks.threads_on(vim.api.nvim_get_current_buf(), vim.fn.line("."))[1]
     if not thread then
         warn(state.missing_reason or "No thread on this line")
@@ -171,8 +175,12 @@ M.show = guarded(function()
     end
 end)
 
--- Opens a float over the prompt of the thread on the cursor line to write a reply in.
+-- Opens a float over the prompt of the thread the cursor is in, or else on its line, to write a reply in.
 M.reply = guarded(function()
+    local view = state.open_view
+    if view and vim.api.nvim_get_current_win() == view.winid then
+        return view:reply()
+    end
     local thread = thread_on_cursor_line()
     if thread then
         local winid, bufnr = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()

@@ -61,7 +61,10 @@ function M.line_in(thread, text, diffs)
         diffs[thread.commit] = at_commit and Diff.new(at_commit, text) or false
     end
     if diffs[thread.commit] then
-        return anchor.locate(diffs[thread.commit], thread.line)
+        local line, outdated = anchor.locate(diffs[thread.commit], thread.line)
+        -- Within the text, as forges can give lines outside it. A trailing newline ends the last line.
+        local last_line = text:line_count() - (text.data:sub(-1) == "\n" and 1 or 0)
+        return math.max(math.min(line, last_line), 1), outdated
     end
 end
 

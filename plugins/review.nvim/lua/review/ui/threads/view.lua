@@ -237,11 +237,16 @@ function View:write(key, only_edit)
     if only_edit and not (nearest.comment and nearest.start.on_text) then
         return
     end
+    self:reply(nearest.comment, nearest.start)
+end
+
+-- Replies to the thread, or edits the comment of the index, then comes back. With a start, from there by its key.
+function View:reply(comment, start)
     self:close()
     vim.api.nvim_set_current_win(self.parent)
     Reply.open(self.parent, self.bufnr, self.line, self.thread, function(cursor)
         View.open(self.parent, self.bufnr, self.line, self.thread, true, cursor)
-    end, nearest.comment, nearest.start)
+    end, comment, start)
 end
 
 -- Leaves down or up, for the thread next to it under the same line, or the lines around it.

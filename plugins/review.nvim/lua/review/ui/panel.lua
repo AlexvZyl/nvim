@@ -377,7 +377,11 @@ local function create_buffer()
             vim.keymap.set(mode, lhs, rhs, vim.tbl_extend("force", { buffer = bufnr }, opts or {}))
         end
     end
-    vim.api.nvim_create_autocmd("CursorMoved", { buffer = bufnr, callback = show_top_header })
+    -- Scrolling without moving, like zz, hides it too.
+    vim.api.nvim_create_autocmd(
+        { "CursorMoved", "WinScrolled" },
+        { buffer = bufnr, callback = show_top_header }
+    )
     -- To restore after another buffer replaces it.
     vim.api.nvim_create_autocmd("BufWinLeave", {
         buffer = bufnr,

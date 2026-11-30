@@ -126,6 +126,21 @@ function T.reopening_the_panel_shows_what_changed_while_closed()
     assert(before and gone, vim.inspect({ before, gone }))
 end
 
+-- Scrolling without moving, like zz, leaves the first header shown.
+function T.centering_keeps_the_first_header()
+    local _, panel = setup()
+    vim.api.nvim_set_current_win(panel)
+    vim.api.nvim_win_set_cursor(panel, { 1, 0 })
+    h.flush()
+    vim.cmd("normal! zz")
+    -- The main loop fires it, which tests do not reach.
+    vim.api.nvim_exec_autocmds("WinScrolled", { buffer = vim.api.nvim_get_current_buf() })
+    h.flush()
+    local topfill = vim.fn.winsaveview().topfill
+    teardown()
+    assert(topfill == 1, topfill)
+end
+
 function T.a_first_review_lists_the_files_as_a_tree()
     local _, panel, panel_buf = setup()
     local dots = vim.tbl_filter(function(mark)

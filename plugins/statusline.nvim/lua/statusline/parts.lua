@@ -53,7 +53,7 @@ function M.lsp_clients()
         end
         previous_lsp = table.concat(names, "•")
     end
-    return "  " .. highlight("StatuslineOff", " [" .. previous_lsp .. "]")
+    return "  " .. highlight("StatuslineOff", " [" .. previous_lsp .. "]")
 end
 
 -- By buffer, as counting goes through every diagnostic, which is slow to do on every redraw.

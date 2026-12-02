@@ -260,8 +260,8 @@ end
 function View:reply(comment, start)
     self:close()
     vim.api.nvim_set_current_win(self.parent)
-    Reply.open(self.parent, self.bufnr, self.line, self.thread, function(cursor)
-        View.open(self.parent, self.bufnr, self.line, self.thread, true, cursor)
+    Reply.open(self.parent, self.bufnr, self.line, self.thread, function(cursor, line)
+        View.open(self.parent, self.bufnr, line, self.thread, true, cursor)
     end, comment, start)
 end
 

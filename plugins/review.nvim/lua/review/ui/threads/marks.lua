@@ -198,6 +198,20 @@ function M.mark(bufnr)
     if #lines > 0 then
         screen.map_code_keys(bufnr)
     end
+    -- The reply and view open follow their thread, which an edit or a reload can move to another line.
+    for _, open in ipairs({ { state.open_reply }, { state.open_view } }) do
+        local ui = open[1]
+        if ui and ui.bufnr == bufnr then
+            for _, line in ipairs(lines) do
+                if M.rail_of(bufnr, line, ui.thread) then
+                    ui.line = line
+                end
+            end
+        end
+    end
+    if state.open_reply and state.open_reply.bufnr == bufnr then
+        state.open_reply:place()
+    end
     if state.open_view and state.open_view.bufnr == bufnr then
         state.open_view:refresh()
     end

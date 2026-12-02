@@ -219,8 +219,8 @@ M.comment = guarded(function()
     end
     thread = existing or thread
     -- Esc goes into the thread, like after a reply in it.
-    Reply.open(winid, bufnr, line, thread, function(cursor)
-        View.open(winid, bufnr, line, thread, true, cursor)
+    Reply.open(winid, bufnr, line, thread, function(cursor, now_line)
+        View.open(winid, bufnr, now_line, thread, true, cursor)
     end)
 end)
 

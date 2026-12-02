@@ -206,12 +206,13 @@ function Reply:changed()
     end
 end
 
--- Esc and q keep the draft, Enter sends it, then each calls back with where the cursor was.
+-- Esc and q keep the draft, Enter sends it, then each calls back with where the cursor was and the thread's line
+-- now.
 function Reply:map(on_close)
     local function leave_with(cursor)
         self:leave()
         if on_close then
-            on_close(cursor)
+            on_close(cursor, self.line)
         end
     end
     local function map(modes, key, fn)

@@ -2707,4 +2707,30 @@ function T.q_in_a_thread_goes_back_to_its_line()
     assert(back and line == 3, vim.inspect({ back, line }))
 end
 
+-- A git change can reload the file with lines added above, which moves the thread the edit is open on.
+function T.an_edit_follows_its_thread_when_the_file_reloads()
+    local buf, main = step_to_own_comment()
+    h.input("A")
+    h.input(" mo")
+    h.write("file.txt", h.edit(h.lines(5), { [3] = "mod 3", [1] = { "new 0", "line 1" } }))
+    h.git("commit", "-qam", "more")
+    vim.api.nvim_buf_call(buf, function()
+        vim.cmd("checktime")
+    end)
+    require("review").refresh()
+    vim.cmd.redraw()
+    -- The text's row: under the line, the empty first row, the reviewer's comment, a blank row and ours' header.
+    local float_top, text_top =
+        vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 4, 1).row + 6 + border_rows("top")
+    h.input("re")
+    h.input("<Esc>")
+    local back_in = require("review.forge.state").open_view ~= nil
+    local shown = marked(buf)[4]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(float_top == text_top, vim.inspect({ float_top, text_top }))
+    assert(back_in, "not back in the thread")
+    assert(vim.tbl_contains(shown or {}, "Because more"), vim.inspect(shown))
+end
+
 return T

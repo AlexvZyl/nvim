@@ -27,6 +27,13 @@ local function called(fn)
     return got
 end
 
+-- Whether an argument of the command has the text, like a GraphQL mutation's name.
+local function mentions(command, text)
+    return vim.iter(command):any(function(argument)
+        return argument:find(text, 1, true) ~= nil
+    end)
+end
+
 -- Whether the command has the argument.
 local function has(command, argument)
     return vim.tbl_contains(command, argument)
@@ -163,15 +170,39 @@ function T.gh_failures_say_why()
     assert(reason == "gh failed: not logged in", reason)
 end
 
--- Replies to the thread's first comment, starts one as a comment on the line, and edits and deletes by comment id.
-function T.gh_writes_through_the_rest_api()
-    local created =
-        { id = 11, user = { login = "me" }, body = "New", created_at = "2026-03-04T05:06:07Z" }
-    local gh, commands = faked("gh", { gh_response({}), created, created, created, true })
+-- Replies to the thread's first comment and starts one as a comment on the line through the REST API. Edits and
+-- deletes by the comment's node through GraphQL, which has pending ones too.
+function T.gh_writes_comments()
+    local created = {
+        id = 11,
+        node_id = "C_11",
+        user = { login = "me" },
+        body = "New",
+        created_at = "2026-03-04T05:06:07Z",
+    }
+    local gh, commands = faked("gh", {
+        gh_response({}),
+        created,
+        created,
+        {
+            data = {
+                updatePullRequestReviewComment = {
+                    pullRequestReviewComment = gh_comment(2, "me", "Changed"),
+                },
+            },
+        },
+        { data = { deletePullRequestReviewComment = {} } },
+    })
     called(function(callback)
         gh:threads("feature", "main", callback)
     end)
-    local thread = { id = 1, path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }
+    local thread = {
+        id = 1,
+        path = "a.lua",
+        line = 3,
+        commit = "head",
+        comments = { { id = 2, node_id = "C_2" } },
+    }
     local reply = called(function(callback)
         gh:reply(thread, "Thanks", callback)
     end)[1]
@@ -194,21 +225,19 @@ function T.gh_writes_through_the_rest_api()
     end
     assert(has(commands[3], "repos/{owner}/{repo}/pulls/7/comments"), vim.inspect(commands[3]))
     assert(
-        has(commands[4], "PATCH") and has(commands[4], "repos/{owner}/{repo}/pulls/comments/2"),
+        mentions(commands[4], "updatePullRequestReviewComment")
+            and has(commands[4], "comment=C_2")
+            and has(commands[4], "body=Changed"),
         vim.inspect(commands[4])
     )
-    assert(has(commands[5], "DELETE"), vim.inspect(commands[5]))
-    assert(reply.id == 11 and reply.author == "me", vim.inspect(reply))
+    assert(
+        mentions(commands[5], "deletePullRequestReviewComment") and has(commands[5], "comment=C_2"),
+        vim.inspect(commands[5])
+    )
+    assert(reply.id == 11 and reply.node_id == "C_11" and reply.author == "me", vim.inspect(reply))
     -- By its first comment's id, as when loaded again.
     assert(started.id == 11 and started.comments[1].body == "New", vim.inspect(started))
-    assert(edited.body == "New" and deleted == true, vim.inspect({ edited, deleted }))
-end
-
--- Whether an argument of the command has the text, like a GraphQL mutation's name.
-local function mentions(command, text)
-    return vim.iter(command):any(function(argument)
-        return argument:find(text, 1, true) ~= nil
-    end)
+    assert(edited.body == "Changed" and deleted == true, vim.inspect({ edited, deleted }))
 end
 
 -- In review mode, threads and replies go into our pending review, started when there is none.

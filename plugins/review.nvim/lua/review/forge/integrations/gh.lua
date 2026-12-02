@@ -1,4 +1,4 @@
--- GitHub pull request threads through gh: read with GraphQL, written through the REST API, or GraphQL in a review.
+-- GitHub pull request threads through gh: read and edited with GraphQL, posted through the REST API or in a review.
 ---@class review.Gh: review.Integration
 ---@field pull { id: string, number: integer, head: string }? The branch's open pull request, as last loaded
 ---@field comment_mode "direct"|"review"
@@ -28,6 +28,7 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
             diffSide
             comments(first: 100) {
               nodes {
+                id
                 databaseId
                 author { login }
                 body
@@ -47,9 +48,13 @@ local function api(...)
     return { "gh", "api", ... }
 end
 
+-- From GraphQL, or the REST API, which calls the database id id.
 local function comment_of(node)
+    local rest = node.databaseId == nil
     return {
-        id = node.databaseId or node.id,
+        id = rest and node.id or node.databaseId,
+        -- For edits and deletes, through GraphQL as the REST API has no pending comments.
+        node_id = rest and node.node_id or node.id,
         author = node.author and node.author.login or node.user and node.user.login or "ghost",
         body = node.body or "",
         time = Gh.epoch(node.createdAt or node.created_at),
@@ -140,7 +145,7 @@ mutation($pull: ID!) {
   addPullRequestReview(input: { pullRequestId: $pull }) { pullRequestReview { id } }
 }
 ]]
-local COMMENT_FIELDS = "databaseId author { login } body createdAt"
+local COMMENT_FIELDS = "id databaseId author { login } body createdAt"
 local REVIEW_THREAD = ([[
 mutation($review: ID!, $path: String!, $line: Int!, $body: String!) {
   addPullRequestReviewThread(input: {
@@ -279,21 +284,36 @@ function Gh:start(_, thread, body, callback)
     end)
 end
 
-local function comment_endpoint(thread, index)
-    return "repos/{owner}/{repo}/pulls/comments/" .. thread.comments[index].id
-end
+local EDIT = ([[
+mutation($comment: ID!, $body: String!) {
+  updatePullRequestReviewComment(input: { pullRequestReviewCommentId: $comment, body: $body }) {
+    pullRequestReviewComment { %s }
+  }
+}
+]]):format(COMMENT_FIELDS)
+local DELETE = [[
+mutation($comment: ID!) { deletePullRequestReviewComment(input: { id: $comment }) { clientMutationId } }
+]]
 
 function Gh:edit(thread, index, body, callback)
-    self:run(
-        api("-X", "PATCH", comment_endpoint(thread, index), "-f", "body=" .. body),
-        as_comment(callback)
-    )
+    local command =
+        graphql(EDIT, "-f", "comment=" .. thread.comments[index].node_id, "-f", "body=" .. body)
+    self:run(command, function(result, reason)
+        callback(
+            result
+                and comment_of(result.data.updatePullRequestReviewComment.pullRequestReviewComment),
+            reason
+        )
+    end)
 end
 
 function Gh:delete(thread, index, callback)
-    self:run(api("-X", "DELETE", comment_endpoint(thread, index)), function(result, reason)
-        callback(result and true, reason)
-    end)
+    self:run(
+        graphql(DELETE, "-f", "comment=" .. thread.comments[index].node_id),
+        function(result, reason)
+            callback(result and true, reason)
+        end
+    )
 end
 
 return Gh

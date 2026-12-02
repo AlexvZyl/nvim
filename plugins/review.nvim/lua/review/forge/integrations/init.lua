@@ -6,7 +6,7 @@
 ---@field line integer At the commit
 ---@field commit string
 ---@field resolved boolean
----@field comments { author: string, body: string, time: integer? }[] Time in seconds since the epoch
+---@field comments { author: string, body: string, time: integer?, node_id: string? }[] Time in seconds since the epoch
 
 ---@class review.Integration
 ---@field author string? Who our comments are by, so they can be edited

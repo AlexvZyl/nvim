@@ -93,8 +93,7 @@ function M.cold(name, count, fn, prepare, unit)
                 text = true,
                 timeout = 60 * 1000,
             }
-        )
-            :wait()
+        ):wait()
         local file = io.open(path)
         assert(result.code == 0 and file, name .. " failed:\n" .. result.stdout .. result.stderr)
         times[i] = tonumber(file:read("a"))

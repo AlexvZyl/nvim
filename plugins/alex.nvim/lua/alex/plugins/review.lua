@@ -1,7 +1,8 @@
 require("review").setup({
     forge = {
-        enabled = false,
+        enabled = true,
         integration = "gh",
         times = true,
+        comment_mode = "review",
     },
 })

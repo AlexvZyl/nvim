@@ -2615,15 +2615,22 @@ function T.the_thread_view_spins_while_sending()
     h.input("Sent<CR>")
     local function view_icon()
         local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+        -- Not the empty frame, which is the thread's unsynced icon too.
         for _, icon in ipairs(config.options.forge.sending_icons) do
-            if text:find(icon, 1, true) then
+            if icon ~= config.options.forge.unsynced_icon and text:find(icon, 1, true) then
                 return icon
             end
         end
     end
-    local in_view, first = vim.api.nvim_get_current_win() ~= main, view_icon()
-    vim.wait(220)
-    local later = view_icon()
+    local in_view, first, later = vim.api.nvim_get_current_win() ~= main, nil, nil
+    vim.wait(400, function()
+        first = view_icon()
+        return first ~= nil
+    end)
+    vim.wait(400, function()
+        later = view_icon()
+        return later ~= nil and later ~= first
+    end)
     vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
     end)

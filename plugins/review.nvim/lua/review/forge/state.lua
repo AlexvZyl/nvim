@@ -2,6 +2,7 @@
 ---@class review.ForgeState
 ---@field integration review.Integration? Nil while stopped
 ---@field threads review.Thread[] Of the pull request, as last loaded
+---@field new_threads review.Thread[] Started here and not sent yet, without comments
 ---@field missing_reason string? Why there are no threads, like no pull request
 ---@field open_counts table<string, integer> Unresolved threads by repo path, outdated ones too, for the panel
 ---@field shown boolean Toggled off hides the marks. Kept across reviews
@@ -12,6 +13,7 @@
 ---@field generation integer Bumped on stop, so callbacks of a stopped forge are dropped
 local M = {
     threads = {},
+    new_threads = {},
     open_counts = {},
     shown = true,
     drafts = require("review.forge.drafts").new(),

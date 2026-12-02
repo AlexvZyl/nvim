@@ -9,6 +9,8 @@ function Glab:threads(branch, callback) end
 
 function Glab:reply(thread, body, callback) end
 
+function Glab:start(branch, thread, body, callback) end
+
 function Glab:edit(thread, index, body, callback) end
 
 function Glab:delete(thread, index, callback) end

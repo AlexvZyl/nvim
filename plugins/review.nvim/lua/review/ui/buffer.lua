@@ -21,6 +21,7 @@ local syntax = require("review.ui.syntax")
 ---@field deleted_marks table<integer, table> Content of each deleted-lines mark by id
 ---@field style_key string? The style deleted lines were drawn with
 ---@field gutter_width integer? Width of the number and sign columns
+---@field number_padding integer? Cells after the line number
 ---@field rendered_lines string[]? What was last rendered
 ---@field rendered_diff Diff?
 ---@field rendered_tick integer?
@@ -41,8 +42,10 @@ local hl_ids = setmetatable({}, {
     end,
 })
 
+-- A space when empty, as a sign needs a cell.
 local function sign_text(uncommitted)
-    return config.options.signs[uncommitted and "uncommitted" or "committed"]
+    local text = config.options.signs[uncommitted and "uncommitted" or "committed"]
+    return text ~= "" and text or " "
 end
 
 -- Whether a statuscolumn draws the signs through statuscolumn(), so marks leave them blank, in the line number's
@@ -129,14 +132,23 @@ function Buffer.statuscolumn()
     return sign
 end
 
--- The number and sign columns as chunks, for virtual lines.
-local function gutter_chunks(gutter_width, uncommitted, kind)
-    local text = sign_text(uncommitted)
-    local sign = text .. string.rep(" ", gutter_width - 1 - vim.fn.strdisplaywidth(text))
-    return {
-        { " ", hl_ids.LineNr },
-        { sign, hl_ids["ReviewSign" .. (uncommitted and "Local" or "") .. kind] },
-    }
+-- The number and sign columns as chunks, for virtual lines. With number_text, it goes where the number does when it
+-- fits, and the number column gets the line's background.
+local function gutter_chunks(gutter_width, number_padding, uncommitted, kind, number_text)
+    local text, group = sign_text(uncommitted), "Review" .. (uncommitted and "Local" or "") .. kind
+    local space = gutter_width - 1 - vim.fn.strdisplaywidth(text)
+    local chunks = { { " ", hl_ids.LineNr }, { text, hl_ids["ReviewSign" .. group:sub(7)] } }
+    if not number_text then
+        chunks[2][1] = text .. string.rep(" ", space)
+        return chunks
+    end
+    local number = number_text .. string.rep(" ", number_padding)
+    number = vim.fn.strdisplaywidth(number) > space and "" or number
+    table.insert(chunks, {
+        string.rep(" ", space - vim.fn.strdisplaywidth(number)) .. number,
+        hl_ids[group .. "Number"],
+    })
+    return chunks
 end
 
 -- A deleted line as rows of chunks: highlighted by byte, scrolled by leftcol, wrapped every row_width cells when
@@ -417,23 +429,24 @@ function Buffer:display_window()
     return vim.fn.win_findbuf(self.bufnr)[1] or vim.api.nvim_get_current_win()
 end
 
-function Buffer:gutter(uncommitted, kind)
-    return gutter_chunks(self.gutter_width, uncommitted, kind)
+function Buffer:gutter(uncommitted, kind, number_text)
+    return gutter_chunks(self.gutter_width, self.number_padding, uncommitted, kind, number_text)
 end
 
 -- Width of the window's number and sign columns. Until the window draws the buffer, a statuscolumn still has its
 -- width for the buffer before, so it is measured at the last line number, like the window will. A window showing
--- another buffer cannot measure it, so its width is used until it is drawn.
+-- another buffer cannot measure it, so its width is used until it is drawn. Also gives the cells after the number.
 local function measure_gutter(winid, bufnr)
     local statuscolumn = vim.wo[winid].statuscolumn
     if statuscolumn ~= "" and vim.api.nvim_win_get_buf(winid) == bufnr then
         local last_line = vim.api.nvim_buf_line_count(bufnr)
-        return vim.api.nvim_eval_statusline(
+        local drawn = vim.api.nvim_eval_statusline(
             statuscolumn,
             { winid = winid, use_statuscol_lnum = last_line }
-        ).width
+        )
+        return drawn.width, #drawn.str:match("%s*$")
     end
-    return vim.fn.getwininfo(winid)[1].textoff
+    return vim.fn.getwininfo(winid)[1].textoff, 1
 end
 
 -- Multi-line injected languages, like markdown code blocks: { first_row, last_row, lang }, inner ones last.
@@ -581,7 +594,10 @@ function Buffer:deleted_line_rows(deleted, style, lang, lines_above, lines_below
         style.row_width
     )
     for i, row in ipairs(rows) do
-        rows[i] = vim.list_extend(self:gutter(deleted.uncommitted, "Delete"), row)
+        rows[i] = vim.list_extend(
+            self:gutter(deleted.uncommitted, "Delete", config.options.signs.deleted_number),
+            row
+        )
     end
     return rows
 end
@@ -590,7 +606,9 @@ end
 function Buffer:draw_deleted_lines()
     local bufnr = self.bufnr
     -- Kept once measured: right after an edit, a statuscolumn is too narrow until the redraw.
-    self.gutter_width = self.gutter_width or measure_gutter(self:display_window(), bufnr)
+    if not self.gutter_width then
+        self.gutter_width, self.number_padding = measure_gutter(self:display_window(), bufnr)
+    end
     local style = self:deleted_style()
     if self.style_key ~= style.key then
         vim.api.nvim_buf_clear_namespace(bufnr, deleted_namespace, 0, -1)

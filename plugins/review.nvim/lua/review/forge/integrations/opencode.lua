@@ -9,6 +9,8 @@ function Opencode:threads(branch, callback) end
 
 function Opencode:reply(thread, body, callback) end
 
+function Opencode:start(branch, thread, body, callback) end
+
 function Opencode:edit(thread, index, body, callback) end
 
 function Opencode:delete(thread, index, callback) end

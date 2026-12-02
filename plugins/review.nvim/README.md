@@ -11,7 +11,7 @@ require("review").setup({
     depth = 2,
     sign_priority = 6,
     view = "since_review", -- Or "all" for every change against the base.
-    signs = { committed = "│", uncommitted = "╎" },
+    signs = { committed = "│", uncommitted = "╎", deleted_number = "•" },
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,
@@ -20,17 +20,20 @@ require("review").setup({
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
         refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.
         show_resolved = false, -- Resolved threads under their lines. The picker and quickfix list them either way.
-        min_width = 0.6, -- Columns of a thread's text, or below 1 a ratio of the window's.
-        max_width = 80,
-        rail = "🮇", -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
-        editable_mark = "▎", -- Against the rail on what i goes to in a thread, one cell.
+        times = false, -- When each comment was written, as "time author".
+        time_format = "%H:%M", -- For os.date, like "%Y-%m-%d %H:%M" with the date.
+        min_width = 100, -- Columns of a thread, rails included, or below 1 a ratio of the window's.
+        max_width = 100,
+        rail = "┃", -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
+        border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
+        selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.
         thread_icon = "󰅺",
         synced_icon = "󰄴", -- At a thread's top right when all of it is sent.
         unsynced_icon = "󰝦", -- Instead, when not.
         dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" }, -- Instead, while sending.
-        outdated_icon = "",
-        reply_prompt = ">", -- Before a reply, one cell.
+        resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
+        outdated_icon = "\u{f41f}", -- Then on outdated ones.
     },
     keymaps = {
         open = "<CR>",
@@ -54,6 +57,7 @@ require("review").setup({
 | `:ReviewThread` | `require("review").thread()` | Shows the thread the cursor is in or on the line of. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter posts it, Esc or q keeps the draft. |
+| `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter posts it, Esc or q keeps the draft, or drops it when empty. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps into the next or previous thread, also from inside one. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |

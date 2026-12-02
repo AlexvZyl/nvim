@@ -189,7 +189,8 @@ function M.virt_lines(mark)
     local lines = {}
     for _, chunks in ipairs(mark[4].virt_lines or {}) do
         local text = {}
-        for i = 3, #chunks do
+        -- After the number, when drawn.
+        for i = chunks[3] and chunks[3][2]:match("Number$") and 4 or 3, #chunks do
             table.insert(text, chunks[i][1])
         end
         table.insert(lines, {

@@ -123,7 +123,7 @@ function M.stop()
     locate.clear()
     state.drafts:wipe()
     state.integration, state.threads, state.missing_reason, state.open_counts = nil, {}, nil, {}
-    state.drafts, state.cursors = Drafts.new(), {}
+    state.drafts, state.cursors, state.new_threads = Drafts.new(), {}, {}
 end
 
 function M.active()
@@ -186,6 +186,42 @@ M.reply = guarded(function()
         local winid, bufnr = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
         Reply.open(winid, bufnr, vim.fn.line("."), thread)
     end
+end)
+
+-- Opens a float on a new thread under the cursor line to write its first comment in, at the line in HEAD, as forges
+-- place threads at a commit. Left empty, the thread goes away.
+M.comment = guarded(function()
+    local winid, bufnr, line =
+        vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local buffer, repo_path = require("review.ui.buffer").get(bufnr), locate.repo_path_of(bufnr)
+    if not buffer or not repo_path then
+        return warn("Not a file in the review")
+    end
+    local head_line = require("review.forge.anchor").old_line(buffer.from_head, line)
+    if not head_line then
+        return warn("Commit the line to comment on it")
+    end
+    local thread = {
+        id = "new:" .. repo_path .. ":" .. head_line,
+        path = repo_path,
+        line = head_line,
+        commit = session.head_commit,
+        resolved = false,
+        comments = {},
+        new = true,
+    }
+    local existing = vim.iter(state.new_threads):find(function(other)
+        return other.id == thread.id
+    end)
+    if not existing then
+        table.insert(state.new_threads, thread)
+        marks.mark(bufnr)
+    end
+    thread = existing or thread
+    -- Esc goes into the thread, like after a reply in it.
+    Reply.open(winid, bufnr, line, thread, function(cursor)
+        View.open(winid, bufnr, line, thread, true, cursor)
+    end)
 end)
 
 -- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.

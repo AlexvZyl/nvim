@@ -78,13 +78,38 @@ function Mock:reply(thread, body, callback)
         for _, request in ipairs(state.requests) do
             for _, stored in ipairs(request.threads) do
                 if stored.id == thread.id then
-                    local comment = { author = self.author, body = body }
+                    local comment = { author = self.author, body = body, time = os.time() }
                     table.insert(stored.comments, comment)
                     return comment
                 end
             end
         end
         return nil, "No thread " .. thread.id
+    end)
+end
+
+-- Starts a thread on the branch's pull request at the thread's line, calling back with it, or nil and why.
+function Mock:start(branch, thread, body, callback)
+    self:change(callback, function(state)
+        for _, request in ipairs(state.requests) do
+            if request.branch == branch then
+                local id = 0
+                for _, other in ipairs(request.threads) do
+                    id = math.max(id, tonumber(other.id) or 0)
+                end
+                local started = {
+                    id = id + 1,
+                    path = thread.path,
+                    line = thread.line,
+                    commit = thread.commit,
+                    resolved = false,
+                    comments = { { author = self.author, body = body, time = os.time() } },
+                }
+                table.insert(request.threads, started)
+                return started
+            end
+        end
+        return nil, "No pull request for " .. branch
     end)
 end
 

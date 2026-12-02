@@ -22,6 +22,25 @@ local function changes(text, original)
     return vim.trim(text or "") ~= vim.trim(original or "")
 end
 
+-- Drops new threads with nothing written or sending, once neither their reply nor their view is open. Later, so
+-- going from one to the other keeps them.
+function Reply.forget_unused()
+    vim.schedule(state.guarded(function()
+        local function is_open(ui, thread)
+            return ui ~= nil and ui.thread.id == thread.id
+        end
+        local kept = vim.tbl_filter(function(thread)
+            return is_open(state.open_reply, thread)
+                or is_open(state.open_view, thread)
+                or state.drafts:any(thread)
+        end, state.new_threads)
+        if #kept ~= #state.new_threads then
+            state.new_threads = kept
+            marks.mark_all()
+        end
+    end))
+end
+
 -- Sends the body of the thread's comment of the index as its edit, deleting it when empty, or as the thread's reply.
 -- Spins while sending, and drops the draft once sent.
 function Reply.send(bufnr, line, thread, comment, body)
@@ -36,13 +55,15 @@ function Reply.send(bufnr, line, thread, comment, body)
         or (comment and not changes(body, thread.comments[comment].body))
     then
         state.drafts:drop(thread, comment)
+        Reply.forget_unused()
         return redraw()
     end
     local posting, key = state.generation, Drafts.key(thread, comment)
+    local deleting = comment and body == ""
     state.drafts:send_started(key)
     marks.spin()
     redraw()
-    local function posted(_, reason)
+    local function posted(result, reason)
         if posting ~= state.generation then
             return
         end
@@ -52,7 +73,16 @@ function Reply.send(bufnr, line, thread, comment, body)
             return state.warn(reason)
         end
         state.drafts:drop(thread, comment)
-        if comment and body == "" then
+        -- Loaded as the started thread instead, which the view on it goes to.
+        if thread.new then
+            state.new_threads = vim.tbl_filter(function(other)
+                return other.id ~= thread.id
+            end, state.new_threads)
+            if state.open_view and state.open_view.thread.id == thread.id then
+                state.open_view.thread = result
+            end
+        end
+        if deleting then
             state.drafts:deleted(thread, comment)
         elseif not comment then
             -- Posted, so no longer undone into a draft.
@@ -62,7 +92,9 @@ function Reply.send(bufnr, line, thread, comment, body)
     end
     local integration = assert(state.integration)
     -- An emptied comment is deleted.
-    if comment and body == "" then
+    if thread.new then
+        integration:start(require("review.session").branch, thread, body, state.guarded(posted))
+    elseif deleting then
         integration:delete(thread, comment, state.guarded(posted))
     elseif comment then
         integration:edit(thread, comment, body, state.guarded(posted))
@@ -118,6 +150,7 @@ function Reply:leave()
     end)
     self:close()
     marks.mark_line(self.bufnr, self.line)
+    Reply.forget_unused()
 end
 
 -- The cursor's row and display column in the text. Leaving insert mode then moves it a character left, where it
@@ -132,10 +165,24 @@ function Reply:cursor()
 end
 
 -- The prompt grows with the draft, then the float. The thread says when it turns dirty or back.
+local placeholder_namespace = vim.api.nvim_create_namespace("review_reply_placeholder")
+
+-- Deleted over an emptied comment's edit, like the thread shows it.
+function Reply:mark_placeholder()
+    vim.api.nvim_buf_clear_namespace(self.input, placeholder_namespace, 0, -1)
+    if self.comment and vim.trim(self:text()) == "" then
+        vim.api.nvim_buf_set_extmark(self.input, placeholder_namespace, 0, 0, {
+            virt_text = { { "Deleted", "ReviewThreadPlaceholder" } },
+            virt_text_pos = "overlay",
+        })
+    end
+end
+
 function Reply:changed()
     local thread = self.thread
     local was = { marks.dirty(thread), marks.statuses_of(thread) }
     local text = self:text()
+    self:mark_placeholder()
     if self.comment then
         self.body = text
     else
@@ -179,6 +226,19 @@ function Reply:map(on_close)
     map("n", "q", function()
         leave_with(self:cursor())
     end)
+    -- Past the text, like after a change in the thread, leaves it and moves on in the thread.
+    for _, key in ipairs({ "j", "<Down>", "k", "<Up>" }) do
+        local down = key == "j" or key == "<Down>"
+        map("n", key, function()
+            local count = vim.v.count1
+            local line = vim.fn.line(".") + (down and count or -count)
+            if line >= 1 and line <= vim.fn.line("$") then
+                return vim.cmd("normal! " .. count .. (down and "j" or "k"))
+            end
+            leave_with(self:cursor())
+            vim.api.nvim_feedkeys(count .. vim.keycode(key), "m", false)
+        end)
+    end
     -- Enter posts, Ctrl-j is a new line.
     map({ "i", "n" }, "<CR>", function()
         local body = vim.trim(self:text())
@@ -242,6 +302,7 @@ function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
         end)),
     })
     self:map(on_close)
+    self:mark_placeholder()
     if start then
         local row = math.min(start.row, vim.api.nvim_buf_line_count(self.input))
         local col =

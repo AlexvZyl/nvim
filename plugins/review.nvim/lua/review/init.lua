@@ -93,6 +93,7 @@ M.thread = forge_call("show")
 M.threads = forge_call("list")
 M.toggle_threads = forge_call("toggle")
 M.reply = forge_call("reply")
+M.comment = forge_call("comment")
 M.next_thread = forge_call("jump", true)
 M.prev_thread = forge_call("jump", false)
 
@@ -274,6 +275,7 @@ function M.setup(opts)
         vim.api.nvim_create_user_command("ReviewThread", M.thread, {})
         vim.api.nvim_create_user_command("ReviewThreads", M.threads, {})
         vim.api.nvim_create_user_command("ReviewReply", M.reply, {})
+        vim.api.nvim_create_user_command("ReviewComment", M.comment, {})
     end
 end
 

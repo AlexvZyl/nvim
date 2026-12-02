@@ -199,7 +199,7 @@ function T.typed_keys_keep_the_line_in_place_and_scroll_the_deleted_lines()
         h.marks(vim.api.nvim_get_current_buf(), "review_deleted", 50, 50)[1][4].virt_lines[1]
     require("review").stop()
     assert(before.row == after.row, describe(before, after))
-    assert(chunks[3][1]:sub(1, 6) == "ine 50", vim.inspect(chunks))
+    assert(chunks[4][1]:sub(1, 6) == "ine 50", vim.inspect(chunks))
 end
 
 function T.deleting_down_with_a_motion_drops_the_cursor_below()

@@ -7,8 +7,8 @@ local defaults = {
     depth = 2,
     -- Below diagnostic signs at 10.
     sign_priority = 6,
-    -- One or two cells each.
-    signs = { committed = "│", uncommitted = "╎" },
+    -- One or two cells each. deleted_number goes where deleted lines have no number.
+    signs = { committed = "│", uncommitted = "╎", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
     -- Comments on the branch's pull request. Off by default while it is new.
@@ -21,16 +21,22 @@ local defaults = {
         mock_file = nil,
         -- Seconds between loading the threads again, for comments others post. 0 to only load on refresh.
         refresh_interval = 60,
+        -- Whether comments show when they were written, as "time author", in os.date's format.
+        times = false,
+        time_format = "%H:%M",
         -- Whether resolved threads show under their lines. The picker and quickfix list them either way.
         show_resolved = false,
         -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
         mock_delay = 800,
-        -- Columns of a thread's text, or below 1 a ratio of the window's. Threads also fit the window.
-        min_width = 0.6,
-        max_width = 80,
-        -- One cell, like 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
-        rail = "🮇",
-        editable_mark = "▎",
+        -- Columns of a thread, rails included, or below 1 a ratio of the window's. Threads also fit the window.
+        min_width = 100,
+        max_width = 100,
+        -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
+        rail = "┃",
+        -- Repeated across a row above and below each thread, like ━, or "" for none.
+        border = { top = "", bottom = "" },
+        -- Against the rail on the text i goes to in a thread, one cell.
+        selected_icon = "\u{eb70}",
         thread_icon = "󰅺",
         -- At a thread's top right: all of it sent, or not.
         synced_icon = "󰄴",
@@ -39,9 +45,9 @@ local defaults = {
         dirty_icon = "󰝦",
         -- Spun through while sending, like the panel's progress.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" },
-        outdated_icon = "",
-        -- Before a reply, one cell.
-        reply_prompt = ">",
+        -- In place of the thread icon on resolved threads, then on outdated ones.
+        resolved_icon = "\u{f017f}",
+        outdated_icon = "\u{f41f}",
     },
     -- False to unmap.
     keymaps = {
@@ -84,6 +90,11 @@ function M.set_highlights()
         ReviewThread = "DiagnosticVirtualLinesInfo",
         ReviewPanelThreads = "DiagnosticInfo",
         ReviewThreadAuthor = "Title",
+        ReviewThreadPlaceholder = "Comment",
+        ReviewThreadTime = "Comment",
+        ReviewThreadState = "Comment",
+        ReviewDeleteNumber = "ReviewDeleteNr",
+        ReviewLocalDeleteNumber = "ReviewLocalDeleteNr",
     }
     require("shared.plugin").link(groups)
     local function hl(name)

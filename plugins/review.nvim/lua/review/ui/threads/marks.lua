@@ -2,6 +2,9 @@
 local config = require("review.config")
 local locate = require("review.forge.locate")
 local state = require("review.forge.state")
+local layout = require("review.ui.threads.layout")
+local screen = require("review.ui.threads.screen")
+local cell = layout.cell
 
 local M = {}
 
@@ -45,12 +48,12 @@ end
 local function status_of(thread, comment)
     local options = config.options.forge
     if state.drafts:is_sending(require("review.forge.drafts").key(thread, comment)) then
-        return { options.sending_icons[spinner.frame], "ReviewThreadSending" }
+        return { cell(options.sending_icons[spinner.frame] or ""), "ReviewThreadSending" }
     end
     local changed = comment
             and (state.drafts:get(thread, comment) ~= nil or editing(thread, comment))
         or not comment and (state.drafts:get(thread) or "") ~= ""
-    return changed and { options.dirty_icon, "ReviewThreadDirty" } or nil
+    return changed and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
 end
 
 -- The statuses of the thread's comments by index, and of its reply.
@@ -64,35 +67,20 @@ end
 
 -- Marks
 
--- The cells before the rail, all of the statuscolumn but its last three: on a changed line a space like the line's,
--- then its sign in the diff background of its number, else blank in Normal's.
-local function gutter_chunks(winid, bufnr, line_group)
+-- The cells before the rail, all of the statuscolumn but its last three, blank.
+local function gutter_chunks(winid, bufnr)
     -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
     local buffer = require("review.ui.buffer").get(bufnr)
     local width =
         math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 3, 0)
-    local sign = line_group
-        and config.options.signs[line_group == "ReviewLocalAdd" and "uncommitted" or "committed"]
-    if not sign or width < 1 + vim.fn.strdisplaywidth(sign) then
-        return width > 0
-                and { { string.rep(" ", width), line_group and line_group .. "Nr" or "Normal" } }
-            or {}
-    end
-    local number_group = line_group .. "Nr"
-    local sign_group = line_group == "ReviewLocalAdd" and "ReviewSignLocalAdd" or "ReviewSignAdd"
-    local chunks = { { " ", "LineNr" }, { sign, { number_group, sign_group } } }
-    local rest = width - 1 - vim.fn.strdisplaywidth(sign)
-    if rest > 0 then
-        table.insert(chunks, { string.rep(" ", rest), number_group })
-    end
-    return chunks
+    return width > 0 and { { string.rep(" ", width), "Normal" } } or {}
 end
 
 -- The threads of the buffer's file by line, with whether each is outdated, and the lines in order.
 local function threads_by_line(bufnr)
     local repo_path = locate.repo_path_of(bufnr)
     local by_line, lines, text, diffs = {}, {}, nil, {}
-    for _, thread in ipairs(state.threads) do
+    for _, thread in ipairs(vim.list_extend(vim.list_slice(state.threads), state.new_threads)) do
         local shown = config.options.forge.show_resolved or not thread.resolved
         if shown and thread.path == repo_path then
             text = text or locate.buffer_text(bufnr)
@@ -107,23 +95,25 @@ local function threads_by_line(bufnr)
             end
         end
     end
+    -- New threads come after the loaded ones.
+    table.sort(lines)
     return by_line, lines
 end
 
 -- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
-local function rail(thread, outdated, winid, bufnr, line_group, window_width)
+local function rail(thread, outdated, winid, bufnr, window_width)
     local reply = state.open_reply
     -- The reply or edit open on this thread.
     local ours = reply and reply.bufnr == bufnr and reply.thread.id == thread.id and reply or nil
-    return require("review.ui.threads.layout").rail(thread, {
-        gutter = gutter_chunks(winid, bufnr, line_group),
-        line_group = line_group,
+    return layout.rail(thread, {
+        gutter = gutter_chunks(winid, bufnr),
         window_width = window_width,
         outdated = outdated,
         draft = state.drafts:get(thread),
         edit_drafts = state.drafts.edits[thread.id],
         statuses = M.statuses_of(thread),
         synced = not M.dirty(thread),
+        author = state.integration and state.integration.author,
         replying = ours ~= nil and not ours.comment,
         editing = ours and ours.comment and { index = ours.comment, body = ours.body } or nil,
     })
@@ -134,8 +124,6 @@ local function draw_line(bufnr, line, threads, id)
     local winid = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
     local window_width = vim.api.nvim_win_get_width(winid)
     drawn_widths[bufnr] = window_width
-    -- The rest of each row keeps the line's background, added or not.
-    local line_group = require("review.ui.render").changed_lines(bufnr)[line]
     local virt_lines, rails = {}, {}
     for _, found in ipairs(threads) do
         -- Spinning again once shown, as hidden threads stop it.
@@ -143,33 +131,36 @@ local function draw_line(bufnr, line, threads, id)
             M.spin()
         end
         local rail_lines, prompt, texts =
-            rail(found.thread, found.outdated, winid, bufnr, line_group, window_width)
-        -- A rule between threads, as wide as the one above, so each stands apart.
-        if #virt_lines > 0 then
-            local separator = gutter_chunks(winid, bufnr, line_group)
-            local gutter_width = width_of(separator)
-            local above = virt_lines[#virt_lines]
-            local thread_width = width_of(above) - gutter_width - width_of({ above[#above] })
-            local rail_cell = config.options.forge.rail
-            vim.list_extend(separator, {
-                -- The rail kept, the rule touching it, on the threads' background.
-                {
-                    rail_cell,
-                    { line_group and line_group .. "Nr" or "Normal", "ReviewThreadRail" },
-                },
-                {
-                    string.rep("─", thread_width - vim.fn.strdisplaywidth(rail_cell)),
-                    { "ReviewThread", "ReviewThreadRail" },
-                },
-                {
-                    string.rep(" ", math.max(window_width - gutter_width - thread_width, 0)),
-                    line_group,
-                },
-            })
-            table.insert(virt_lines, separator)
+            rail(found.thread, found.outdated, winid, bufnr, window_width)
+        -- A border row above and below, from rail to rail, unless empty.
+        local gutter = gutter_chunks(winid, bufnr)
+        local first_line = rail_lines[1]
+        local thread_width = width_of(first_line)
+            - width_of(gutter)
+            - width_of({ first_line[#first_line] })
+        local function add_border(side)
+            local cell_text = config.options.forge.border[side]
+            if cell_text == "" then
+                return
+            end
+            local group = found.thread.resolved and "ReviewThreadResolvedRail" or "ReviewThreadRail"
+            local text =
+                string.rep(cell_text, math.floor(thread_width / vim.fn.strdisplaywidth(cell_text)))
+            table.insert(
+                virt_lines,
+                vim.list_extend(vim.deepcopy(gutter), {
+                    {
+                        text .. string.rep(" ", thread_width - vim.fn.strdisplaywidth(text)),
+                        { "Normal", group },
+                    },
+                    first_line[#first_line],
+                })
+            )
         end
+        add_border("top")
         local first_row = #virt_lines + 1
         vim.list_extend(virt_lines, rail_lines)
+        add_border("bottom")
         for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
             text.row = first_row + text.row - 1
             text.header_row = text.header_row and first_row + text.header_row - 1
@@ -203,6 +194,9 @@ function M.mark(bufnr)
     local by_line, lines = threads_by_line(bufnr)
     for _, line in ipairs(lines) do
         draw_line(bufnr, line, by_line[line])
+    end
+    if #lines > 0 then
+        screen.map_code_keys(bufnr)
     end
     if state.open_view and state.open_view.bufnr == bufnr then
         state.open_view:refresh()
@@ -252,6 +246,7 @@ function M.clear()
         if vim.api.nvim_buf_is_valid(bufnr) then
             vim.api.nvim_buf_clear_namespace(bufnr, M.namespace, 0, -1)
         end
+        screen.unmap_code_keys(bufnr)
     end
     rails_by_mark, drawn_widths = {}, {}
     if spinner.timer then
@@ -317,6 +312,7 @@ local thread_groups = {
     "ReviewThreadUnsynced",
     "ReviewThreadDirty",
     "ReviewThreadSending",
+    "ReviewThreadPlaceholder",
 }
 
 -- The window's Normal and the threads' groups on Normal's background, over a picker's darker one.
@@ -336,7 +332,6 @@ end
 function M.preview(bufnr, winid, found)
     on_normal_background(winid)
     local thread = found.thread
-    local layout = require("review.ui.threads.layout")
     local rows = layout.rail(thread, {
         gutter = {},
         -- Within its text, past line numbers and signs.
@@ -347,6 +342,7 @@ function M.preview(bufnr, winid, found)
         edit_drafts = state.drafts.edits[thread.id],
         statuses = M.statuses_of(thread),
         synced = not M.dirty(thread),
+        author = state.integration and state.integration.author,
     })
     layout.write(bufnr, preview_namespace, rows)
 end
@@ -366,7 +362,7 @@ end
 
 -- Shows the next frame of the sending icons, drawing the lines of threads sending again. Stops once none are.
 local function next_frame()
-    spinner.frame = spinner.frame % #config.options.forge.sending_icons + 1
+    spinner.frame = spinner.frame % math.max(#config.options.forge.sending_icons, 1) + 1
     local spinning = false
     for bufnr, rails_by_id in pairs(rails_by_mark) do
         for mark_id, rails in pairs(rails_by_id) do

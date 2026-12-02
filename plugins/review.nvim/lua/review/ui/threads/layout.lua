@@ -44,12 +44,17 @@ local function wrap(text, width)
     return lines
 end
 
+-- An icon of one cell, a space when empty.
+function M.cell(icon)
+    return icon ~= "" and icon or " "
+end
+
 local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines: the gutter, a rail of its comments under their authors, then the reply prompt.
--- Also returns where the prompt's and each comment's texts are.
+-- The thread as virtual lines: the gutter, a rail of its comments under their authors, then the reply under ours.
+-- Also returns where the reply's and each comment's texts are.
 function M.rail(thread, layout)
     local options = require("review.config").options.forge
     local groups = thread.resolved
@@ -65,123 +70,150 @@ function M.rail(thread, layout)
             header = "ReviewThreadHeader",
             text = "ReviewThreadText",
         }
-    local placeholder_group = "ReviewThreadResolved"
-    -- The rail's cell has the line's background, as the rail is at its edge, then two spaces in the threads'.
+    local placeholder_group = "ReviewThreadPlaceholder"
+    -- The rail's cell has Normal's background, as the rail is at its edge, then two spaces in the threads'.
     local rail = {
-        {
-            options.rail,
-            { layout.line_group and layout.line_group .. "Nr" or "Normal", groups.rail_fg },
-        },
+        { options.rail, { "Normal", groups.rail_fg } },
         { "  ", groups.rail },
     }
-    local written_rail = {
+    -- On the first row of the text being written.
+    local selected_rail = {
         rail[1],
-        { options.editable_mark, { groups.rail, "ReviewThreadEditable" } },
+        { M.cell(options.selected_icon), { groups.rail, "ReviewThreadEditable" } },
         { " ", groups.rail },
     }
-    local thread_status = layout.synced and { options.synced_icon, "ReviewThreadSynced" }
-        or { options.unsynced_icon, "ReviewThreadUnsynced" }
+    local thread_status = layout.synced and { M.cell(options.synced_icon), "ReviewThreadSynced" }
+        or { M.cell(options.unsynced_icon), "ReviewThreadUnsynced" }
+    -- At the right of a comment's header and of the reply's, before a space.
     local statuses = layout.statuses or {}
-    -- At the right of headers and the prompt: a comment's status, and on the first row then a space and the thread's.
-    local function status_cells(i)
-        return i == 1 and 3 or 1
-    end
     local text_col = vim.fn.strdisplaywidth(options.rail .. "  ")
     local gutter_width = 0
     for _, chunk in ipairs(layout.gutter) do
         gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
     end
     local text_width = layout.window_width - gutter_width
+    -- The rail and its spaces before the text, and a space and the rail after it.
+    local around_text = text_col + 1 + vim.fn.strdisplaywidth(options.rail)
+    local room = text_width - around_text
+    -- The text's columns of a thread's width.
     local function columns(width)
-        return width < 1 and math.floor(text_width * width) or width
+        return (width < 1 and math.floor(text_width * width) or width) - around_text
     end
-    -- The rail and its spaces before the text, and a space after it.
-    local room = text_width - text_col - 1
     -- As wide as the window with full_width, like in a preview.
     local max_inner =
         math.max(math.min(layout.full_width and room or columns(options.max_width), room), 1)
+    -- The thread's icon then its labels, at the top left, and room for its status after them.
     local tags = vim.list_extend(
         layout.outdated and { "outdated" } or {},
         thread.resolved and { "resolved" } or {}
     )
+    local icon = thread.resolved and options.resolved_icon
+        or layout.outdated and options.outdated_icon
+        or options.thread_icon
+    local top = { { icon, groups.header } }
+    if #tags > 0 then
+        table.insert(top, {
+            -- Two spaces, as Nerd Font icons can draw wider than their cell.
+            (icon ~= "" and "  " or "") .. table.concat(tags, " · "),
+            { groups.text, "ReviewThreadState" },
+        })
+    end
+    local top_width = 0
+    for _, part in ipairs(top) do
+        top_width = top_width + vim.fn.strdisplaywidth(part[1])
+    end
     -- Each comment as its header, then its lines.
     local editing = layout.editing or {}
     local full = layout.full_width or layout.replying or layout.editing ~= nil
     local comments, widest =
-        {}, math.min(columns(full and max_inner or options.min_width), max_inner)
+        {}, math.max(
+            full and max_inner or math.min(columns(options.min_width), max_inner),
+            -- Right after the rail, two cells before a header's text, with a space and the status.
+            top_width
+        )
     for i, comment in ipairs(thread.comments) do
-        -- The icon and name bold in the name's colour, then the labels.
+        -- The time, then the name bold in the name's colour.
         local header = { { comment.author, groups.header } }
-        if i == 1 then
+        if options.times and comment.time then
             table.insert(header, 1, {
-                (layout.outdated and options.outdated_icon or options.thread_icon) .. " ",
-                groups.header,
+                os.date(options.time_format, comment.time) .. " ",
+                { groups.text, "ReviewThreadTime" },
             })
-            if #tags > 0 then
-                table.insert(header, { " · " .. table.concat(tags, " · "), groups.text })
-            end
         end
         local header_width = 0
         for _, part in ipairs(header) do
             header_width = header_width + vim.fn.strdisplaywidth(part[1])
         end
         -- Room for the statuses, kept so the thread keeps its width, a space after the header.
-        local room_width = header_width + 1 + status_cells(i)
+        local room_width = header_width + 2
         local draft = editing.index ~= i and (layout.edit_drafts or {})[i]
         local body = editing.index == i and editing.body or draft or comment.body
+        -- Emptied, it is to be deleted.
+        local deleted = vim.trim(body) == ""
         comments[i] = {
             header = header,
-            lines = wrap(body, max_inner),
-            group = groups.text,
+            lines = deleted and { "Deleted" } or wrap(body, max_inner),
+            group = deleted and placeholder_group or groups.text,
         }
         widest = math.max(widest, room_width)
         for _, line in ipairs(comments[i].lines) do
             widest = math.max(widest, vim.fn.strdisplaywidth(line))
         end
     end
-    -- The prompt's text is after the prompt and a space, and before a space and the statuses.
-    local prompt_room = 2 + 1 + status_cells()
-    local draft_lines = wrap(layout.draft or "", math.max(max_inner - prompt_room, 1))
-    for _, line in ipairs(draft_lines) do
-        widest = math.max(widest, vim.fn.strdisplaywidth(line) + prompt_room)
+    -- The reply, like a comment: under our name, its draft or a placeholder.
+    local empty_draft = (layout.draft or "") == ""
+    local reply = {
+        header = { { layout.author or "you", groups.header } },
+        lines = empty_draft and { "Reply" } or wrap(layout.draft, max_inner),
+        group = empty_draft and placeholder_group or groups.text,
+    }
+    widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
+    for _, line in ipairs(reply.lines) do
+        widest = math.max(widest, vim.fn.strdisplaywidth(line))
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
-    local function editing_rows(i)
-        return editing.index == i
-    end
-    local function add(text, group, written)
+    local function add(text, group, selected)
         table.insert(
             rows,
             vim.list_extend(
-                { unpack(written and written_rail or rail) },
+                { unpack(selected and selected_rail or rail) },
                 { { pad(text, inner) .. " ", group } }
             )
         )
     end
     local blank = { " ", groups.text }
-    -- Padded with the text's background, the comment's status at the right, and the first's the thread's after it.
-    local function add_header(comment, i)
-        local row = { unpack(editing_rows(i) and written_rail or rail) }
+    -- Padded with the text's background, the status at the right.
+    local function add_header(header, status)
+        local row = { unpack(rail) }
         -- Cut to leave a space before the statuses, as no row is wider than the thread.
-        local room, used = inner - 1 - status_cells(i), 0
-        for _, part in ipairs(comment.header) do
+        local room, used = inner - 2, 0
+        for _, part in ipairs(header) do
             if used < room then
                 local text = fit(part[1], room - used)
                 table.insert(row, { text, part[2] })
                 used = used + vim.fn.strdisplaywidth(text)
             end
         end
-        table.insert(row, { string.rep(" ", inner - used - status_cells(i)), groups.text })
-        vim.list_extend(
-            row,
-            i == 1 and { statuses[i] or blank, blank, thread_status } or { statuses[i] or blank }
-        )
-        table.insert(row, blank)
+        table.insert(row, { string.rep(" ", inner - used - 1), groups.text })
+        vim.list_extend(row, { status or blank, blank })
         table.insert(rows, row)
     end
-    -- Where each comment's text is.
+    -- Where each comment's text is, under a row with the thread's icon and labels right after the rail and its status
+    -- at its right, cut like a header.
     local texts = {}
+    local top_row, used = { rail[1] }, 0
+    for _, part in ipairs(top) do
+        local text = fit(part[1], math.max(inner - used, 0))
+        table.insert(top_row, { text, part[2] })
+        used = used + vim.fn.strdisplaywidth(text)
+    end
+    vim.list_extend(top_row, {
+        { string.rep(" ", inner + 1 - used), groups.text },
+        thread_status,
+        blank,
+    })
+    table.insert(rows, top_row)
     for i, comment in ipairs(comments) do
         if i > 1 then
             add("", groups.text)
@@ -193,38 +225,32 @@ function M.rail(thread, layout)
             col = gutter_width + text_col,
             width = inner,
         }
-        add_header(comment, i)
-        for _, line in ipairs(comment.lines) do
-            add(line, comment.group, editing_rows(i))
+        add_header(comment.header, statuses[i])
+        for row, line in ipairs(comment.lines) do
+            add(line, comment.group, row == 1 and editing.index == i)
         end
     end
-    add("", groups.text)
-    local prompt_row = #rows + 1
-    for i, line in ipairs(draft_lines) do
-        local row = vim.list_extend(
-            { unpack(layout.replying and written_rail or rail) },
-            { { i == 1 and options.reply_prompt .. " " or "  ", groups.rail } }
-        )
-        local empty = (layout.draft or "") == ""
-        table.insert(row, {
-            pad(empty and "Reply" or line, inner - prompt_room) .. " ",
-            empty and placeholder_group or groups.text,
-        })
-        vim.list_extend(row, { i == 1 and statuses.reply or blank, blank })
-        table.insert(rows, row)
+    -- A row between the comments and the reply, when there are comments.
+    if #comments > 0 then
+        add("", groups.text)
     end
+    local reply_header_row = #rows + 1
+    add_header(reply.header, statuses.reply)
+    for row, line in ipairs(reply.lines) do
+        add(line, reply.group, row == 1 and layout.replying)
+    end
+    -- And one at the bottom.
+    add("", groups.text)
     local right = math.max(room - inner, 0)
     return vim.tbl_map(function(row)
-        table.insert(row, { string.rep(" ", right), layout.line_group })
+        vim.list_extend(row, { rail[1], { string.rep(" ", right) } })
         return vim.list_extend({ unpack(layout.gutter) }, row)
     end, rows),
         {
-            row = prompt_row,
-            -- The blank row above it is part of it, like a comment's header.
-            header_row = prompt_row - 1,
-            -- After the rail, the prompt and their spaces.
-            col = gutter_width + text_col + vim.fn.strdisplaywidth(options.reply_prompt .. " "),
-            width = inner - prompt_room,
+            row = reply_header_row + 1,
+            header_row = reply_header_row,
+            col = gutter_width + text_col,
+            width = inner,
         },
         texts
 end

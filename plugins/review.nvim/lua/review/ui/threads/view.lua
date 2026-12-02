@@ -107,6 +107,7 @@ function View:close()
     if self.winid and vim.api.nvim_win_is_valid(self.winid) then
         vim.api.nvim_win_close(self.winid, true)
     end
+    Reply.forget_unused()
 end
 
 -- Scrolling the code
@@ -177,7 +178,7 @@ function View:nearest_editable(key)
             distance = distance,
             start = comment and start,
             last_row = last_row,
-            mark_row = comment and first_row or text.row,
+            mark_row = text.row,
         }
     end
     local author = state.integration and state.integration.author
@@ -186,26 +187,27 @@ function View:nearest_editable(key)
             consider(i, text, text.row + text.rows - 1)
         end
     end
-    consider(nil, rail.prompt, rail.first_row + rail.rows - 1)
+    -- Above the empty last row.
+    consider(nil, rail.prompt, rail.first_row + rail.rows - 2)
     return nearest
 end
 
--- Marks what i goes to, a comment's header too but not the row above the prompt, in the cell against the rail.
+-- Marks the first row of the text i goes to with the selected icon, in the cell against the rail.
 function View:mark_editable()
     vim.api.nvim_buf_clear_namespace(self.buf, editable_namespace, 0, -1)
-    local nearest, first_row = self:nearest_editable("i"), self:rail().first_row
+    local row = self:nearest_editable("i").mark_row - self:rail().first_row
     local group = self.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
-    for mark_row = nearest.mark_row, nearest.last_row do
-        local row = mark_row - first_row
-        local rail_end = self.rail_ends[row + 1]
-        if rail_end then
-            vim.api.nvim_buf_set_extmark(self.buf, editable_namespace, row, rail_end, {
-                virt_text = {
-                    { config.options.forge.editable_mark, { group, "ReviewThreadEditable" } },
+    local rail_end = self.rail_ends[row + 1]
+    if rail_end then
+        vim.api.nvim_buf_set_extmark(self.buf, editable_namespace, row, rail_end, {
+            virt_text = {
+                {
+                    require("review.ui.threads.layout").cell(config.options.forge.selected_icon),
+                    { group, "ReviewThreadEditable" },
                 },
-                virt_text_pos = "overlay",
-            })
-        end
+            },
+            virt_text_pos = "overlay",
+        })
     end
 end
 
@@ -231,10 +233,24 @@ end
 
 -- Writes in the editable text nearest the cursor by the key, editing our comment or replying, then comes back.
 -- With only_edit, only on our comment's text.
+-- Does nothing with the motion of an operator, then puts the operator function back.
+local saved_operatorfunc
+function View.ignore_motion()
+    vim.go.operatorfunc = saved_operatorfunc
+end
+
 function View:write(key, only_edit)
     local nearest = self:nearest_editable(key)
-    -- Quietly, as a warning would get in the way.
+    -- Quietly, as a warning would get in the way, taking what the key waits for so it does not run on its own.
     if only_edit and not (nearest.comment and nearest.start.on_text) then
+        local last = key:sub(-1)
+        if last == "r" then
+            vim.fn.getcharstr()
+        elseif last:match("[dc<>]") then
+            saved_operatorfunc = vim.go.operatorfunc
+            vim.go.operatorfunc = "v:lua.require'review.ui.threads.view'.ignore_motion"
+            vim.api.nvim_feedkeys("g@", "ni", false)
+        end
         return
     end
     self:reply(nearest.comment, nearest.start)
@@ -267,15 +283,6 @@ end
 -- Changes in normal mode, like dw or dd, edit ours, the rest of the keys typed in the edit.
 local change_keys =
     { "d", "c", "x", "X", "s", "S", "r", "R", "D", "C", "p", "P", "J", "~", "<", ">" }
--- Where these put the cursor's row, like a line's.
-local scroll_places = {
-    zz = "middle",
-    ["z."] = "middle",
-    zt = "top",
-    ["z<CR>"] = "top",
-    zb = "bottom",
-    ["z-"] = "bottom",
-}
 local scroll_steps = { ["<C-e>"] = -1, ["<C-y>"] = 1 }
 
 -- Scrolls the code by the key, which it follows, from any row of the thread. With a count, for a line of the code.
@@ -284,10 +291,8 @@ function View:scroll_key(key)
     local count = vim.v.count > 0 and vim.v.count or ""
     local row, view_row = self:cursor_screen_row(), vim.api.nvim_win_get_cursor(self.winid)[1]
     local top, bottom = screen.text_rows(self.parent)
-    if scroll_places[key] and count == "" and row then
-        local height = bottom - top
-        local rows = { top = 0, middle = math.floor(height / 2), bottom = height }
-        self:scroll_row_to(view_row, rows[scroll_places[key]])
+    if screen.places[key] and count == "" and row then
+        self:scroll_row_to(view_row, screen.place_row(self.parent, screen.places[key]))
     elseif scroll_steps[key] and row then
         -- The cursor then kept in the window, like in code.
         self:scroll_row_to(view_row, row - top + scroll_steps[key] * (count == "" and 1 or count))
@@ -303,10 +308,10 @@ function View:scroll_key(key)
     end
 end
 
--- Moves the cursor down or up through its rows, stepping out past them.
+-- Moves the cursor down or up through its rows, stepping out past them, the empty first and last rows too.
 function View:move(down)
-    local past = down and vim.fn.line(".") + vim.v.count1 > vim.fn.line("$")
-        or not down and vim.fn.line(".") - vim.v.count1 < 1
+    local past = down and vim.fn.line(".") + vim.v.count1 > vim.fn.line("$") - 1
+        or not down and vim.fn.line(".") - vim.v.count1 < 2
     if past then
         return self:step_out(down)
     end
@@ -427,7 +432,8 @@ function View.open(parent, bufnr, line, thread, at_prompt, draft_cursor)
         vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
     end
     -- On the text, after the gutter, the rail and its space.
-    local first_text, start_row = rail.texts[1] or rail.prompt, at_prompt and rows or 1
+    -- Within the empty first and last rows.
+    local first_text, start_row = rail.texts[1] or rail.prompt, at_prompt and rows - 1 or 2
     local start_col = vim.fn.virtcol2col(self.winid, start_row, first_text.col + 1) - 1
     vim.api.nvim_win_set_cursor(self.winid, { start_row, math.max(start_col, 0) })
     if draft_cursor then

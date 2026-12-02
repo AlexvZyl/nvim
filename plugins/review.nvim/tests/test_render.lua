@@ -378,7 +378,47 @@ end
 -- Width of the number and sign columns drawn in the first of the deleted lines.
 local function gutter(buf)
     local chunks = h.marks(buf, "review_deleted", 1, 20)[1][4].virt_lines[1]
-    return vim.fn.strdisplaywidth(chunks[1][1] .. chunks[2][1])
+    local number = chunks[3][2]:match("Number$") and chunks[3][1] or ""
+    return vim.fn.strdisplaywidth(chunks[1][1] .. chunks[2][1] .. number)
+end
+
+-- The screen columns of the dot on each row of the wrapped deleted line above line 4, and of the last digit of 4's
+-- number.
+local function dot_and_number_columns(statuscolumn)
+    h.repo(h.edit(h.lines(12), { [4] = ("x"):rep(300) }), h.edit(h.lines(12), { [4] = false }))
+    vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = true, "yes", statuscolumn
+    h.open()
+    h.flush()
+    local row, textoff = vim.fn.screenpos(0, 4, 1).row, textoff()
+    local function last_column(screen_row, text)
+        local found
+        for column = 1, textoff do
+            if vim.fn.screenstring(screen_row, column):find(text) then
+                found = column
+            end
+        end
+        return found
+    end
+    local columns =
+        { last_column(row - 2, "•"), last_column(row - 1, "•"), last_column(row, "%d") }
+    local chunks = h.marks(0, "review_deleted", 1, 20)[1][4].virt_lines[1]
+    table.insert(columns, chunks[3][2])
+    vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = false, "auto", ""
+    return columns
+end
+
+-- In place of the number, as deleted lines have none.
+function T.deleted_lines_have_a_dot_for_a_number()
+    for _, statuscolumn in ipairs({ "", "%#LineNr# %*%s%=%{v:lnum}%*  " }) do
+        local columns = dot_and_number_columns(statuscolumn)
+        assert(
+            columns[1]
+                and columns[1] == columns[3]
+                and columns[2] == columns[3]
+                and columns[4] == "ReviewDeleteNumber",
+            statuscolumn .. vim.inspect(columns)
+        )
+    end
 end
 
 -- A statuscolumn with relative numbers measures narrower right after an edit, until the redraw.

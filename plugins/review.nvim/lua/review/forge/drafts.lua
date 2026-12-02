@@ -24,14 +24,17 @@ function Drafts:get(thread, comment)
     return self.replies[thread.id]
 end
 
--- Keeps the text as the draft. An edit's is not kept unchanged or emptied.
+-- Keeps the text as the draft. An edit's is not kept unchanged past spaces, and emptied it deletes the comment.
 function Drafts:keep(thread, comment, text)
     if not comment then
         self.replies[thread.id] = text ~= "" and text or nil
         return
     end
     local edits = self.edits[thread.id] or {}
-    edits[comment] = text ~= thread.comments[comment].body and vim.trim(text) ~= "" and text or nil
+    local trimmed = vim.trim(text)
+    edits[comment] = trimmed ~= vim.trim(thread.comments[comment].body)
+            and (trimmed == "" and "" or text)
+        or nil
     self.edits[thread.id] = edits
 end
 

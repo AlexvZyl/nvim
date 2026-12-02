@@ -224,6 +224,8 @@ function T.the_threads_picker_previews_the_thread()
     local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
     local preview_namespace = vim.api.nvim_get_hl_ns({ winid = preview_win })
     local text_hl = vim.api.nvim_get_hl(preview_namespace, { name = "ReviewThreadText" })
+    local placeholder_hl =
+        vim.api.nvim_get_hl(preview_namespace, { name = "ReviewThreadPlaceholder" })
     local id = vim.api.nvim_create_namespace("review_thread_preview")
     local highlights = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, {})
     vim.api.nvim_win_close(preview_win, true)
@@ -238,8 +240,8 @@ function T.the_threads_picker_previews_the_thread()
     end
     local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
     assert(
-        preview_namespace > 0 and text_hl.bg == normal.bg,
-        vim.inspect({ preview_namespace, text_hl })
+        preview_namespace > 0 and text_hl.bg == normal.bg and placeholder_hl.bg == normal.bg,
+        vim.inspect({ preview_namespace, text_hl, placeholder_hl })
     )
 end
 
@@ -279,7 +281,7 @@ function T.picking_a_thread_steps_into_it()
     local parent, row = view and view.parent, vim.fn.line(".")
     local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
     finish_threads()
-    assert(view and parent == main and row == 1, vim.inspect({ parent, main, row }))
+    assert(view and parent == main and row == 2, vim.inspect({ parent, main, row }))
     assert(vim.endswith(name, "file.txt"), name)
 end
 

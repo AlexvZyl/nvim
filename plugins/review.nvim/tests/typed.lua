@@ -26,7 +26,8 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_typed
             ipairs(vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, { details = true }))
         do
             local chunks = mark[4].virt_lines[1]
-            if vim.fn.strdisplaywidth(chunks[1][1] .. chunks[2][1]) ~= width then
+            local number = chunks[3][2]:match("Number$") and chunks[3][1] or ""
+            if vim.fn.strdisplaywidth(chunks[1][1] .. chunks[2][1] .. number) ~= width then
                 result.misdrawn = result.misdrawn + 1
                 return
             end

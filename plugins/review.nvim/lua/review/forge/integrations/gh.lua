@@ -9,6 +9,8 @@ function Gh:threads(branch, callback) end
 
 function Gh:reply(thread, body, callback) end
 
+function Gh:start(branch, thread, body, callback) end
+
 function Gh:edit(thread, index, body, callback) end
 
 function Gh:delete(thread, index, callback) end

@@ -9,6 +9,8 @@ function Claude:threads(branch, callback) end
 
 function Claude:reply(thread, body, callback) end
 
+function Claude:start(branch, thread, body, callback) end
+
 function Claude:edit(thread, index, body, callback) end
 
 function Claude:delete(thread, index, callback) end

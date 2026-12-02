@@ -1,7 +1,7 @@
 require("review").setup({
     forge = {
         enabled = true,
-        integration = "mock",
+        integration = "gh",
         times = true,
         comment_mode = "review",
     },

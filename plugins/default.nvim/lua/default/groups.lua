@@ -12,7 +12,6 @@ return {
 
     -- Native UI.
     Normal = { bg = P.bg },
-    NormalNC = { bg = P.bg, sp = P.bg_dark },
     Visual = { bg = P.bg_highlight },
     WinBar = {
         fg = P.fg_dim,
@@ -135,6 +134,7 @@ return {
         bg = U.blend(P.diff.delete, review_red_dim, P.bg),
         bold = true,
     },
+    ReviewThreadPlaceholder = { fg = P.gray2, bg = P.bg_float, italic = true },
 
     -- Statusline.
     StatuslineModeNormal = { fg = P.bg_dark, bg = P.blue, bold = true },

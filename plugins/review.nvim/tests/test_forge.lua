@@ -1060,6 +1060,23 @@ function T.commenting_on_a_line_starts_a_thread_there()
     assert(vim.tbl_contains(shown or {}, "Looks off"), vim.inspect(shown))
 end
 
+-- Enter again while it sends, from the thread, sends nothing more.
+function T.enter_while_a_comment_sends_starts_one_thread()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
+    local buf = review({ thread(8, "Other", { id = 8 }) }, 200)
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    comment(4, "Looks off")
+    h.input("<CR>")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return vim.tbl_contains(marked(buf)[4] or {}, "Looks off")
+    end)
+    vim.wait(400)
+    local threads = stored_threads()
+    finish()
+    assert(#threads == 2, vim.inspect(threads))
+end
+
 -- Without comments, the reply is right under the row with the thread's icon.
 function T.a_new_thread_has_only_its_reply_under_its_icon()
     h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))

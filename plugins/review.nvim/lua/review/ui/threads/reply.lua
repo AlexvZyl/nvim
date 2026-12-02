@@ -49,6 +49,11 @@ function Reply.send(bufnr, line, thread, comment, body)
             marks.mark_line(bufnr, line)
         end
     end
+    local posting, key = state.generation, Drafts.key(thread, comment)
+    -- Already sending, as Enter again would send it twice.
+    if state.drafts:is_sending(key) then
+        return redraw()
+    end
     -- Nothing to send, so not kept as a draft either.
     if
         (body == "" and not comment)
@@ -58,7 +63,6 @@ function Reply.send(bufnr, line, thread, comment, body)
         Reply.forget_unused()
         return redraw()
     end
-    local posting, key = state.generation, Drafts.key(thread, comment)
     local deleting = comment and body == ""
     state.drafts:send_started(key)
     marks.spin()

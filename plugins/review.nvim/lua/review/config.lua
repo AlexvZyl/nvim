@@ -92,7 +92,6 @@ function M.set_highlights()
         ReviewThreadAuthor = "Title",
         ReviewThreadPlaceholder = "Comment",
         ReviewThreadTime = "Comment",
-        ReviewThreadState = "Comment",
         ReviewDeleteNumber = "ReviewDeleteNr",
         ReviewLocalDeleteNumber = "ReviewLocalDeleteNr",
     }

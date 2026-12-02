@@ -398,16 +398,14 @@ function T.outdated_threads_show_where_their_line_was_and_say_so()
     local options = config.options.forge
     local expected = { [3] = { "reviewer", "Old" }, [5] = { "reviewer", "Current" } }
     assert(vim.deep_equal(shown, expected), vim.inspect(shown))
-    -- After the icon in the top row.
+    -- Their icons in the top row.
     assert(
         vim.deep_equal(tops, {
-            options.outdated_icon .. "  outdated",
-            options.resolved_icon .. "  resolved",
+            options.outdated_icon,
+            options.resolved_icon,
         }),
         vim.inspect(tops)
     )
-    local state_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadState" })
-    assert(state_hl.link == "Comment", vim.inspect(state_hl))
     assert(
         vim.deep_equal(
             listed,

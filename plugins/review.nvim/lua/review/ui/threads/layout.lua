@@ -102,26 +102,12 @@ function M.rail(thread, layout)
     -- As wide as the window with full_width, like in a preview.
     local max_inner =
         math.max(math.min(layout.full_width and room or columns(options.max_width), room), 1)
-    -- The thread's icon then its labels, at the top left, and room for its status after them.
-    local tags = vim.list_extend(
-        layout.outdated and { "outdated" } or {},
-        thread.resolved and { "resolved" } or {}
-    )
+    -- The thread's icon at the top left, by its state, and room for its status after it.
     local icon = thread.resolved and options.resolved_icon
         or layout.outdated and options.outdated_icon
         or options.thread_icon
     local top = { { icon, groups.header } }
-    if #tags > 0 then
-        table.insert(top, {
-            -- Two spaces, as Nerd Font icons can draw wider than their cell.
-            (icon ~= "" and "  " or "") .. table.concat(tags, " · "),
-            { groups.text, "ReviewThreadState" },
-        })
-    end
-    local top_width = 0
-    for _, part in ipairs(top) do
-        top_width = top_width + vim.fn.strdisplaywidth(part[1])
-    end
+    local top_width = vim.fn.strdisplaywidth(icon)
     -- Each comment as its header, then its lines.
     local editing = layout.editing or {}
     local full = layout.full_width or layout.replying or layout.editing ~= nil
@@ -199,8 +185,8 @@ function M.rail(thread, layout)
         vim.list_extend(row, { status or blank, blank })
         table.insert(rows, row)
     end
-    -- Where each comment's text is, under a row with the thread's icon and labels right after the rail and its status
-    -- at its right, cut like a header.
+    -- Where each comment's text is, under a row with the thread's icon right after the rail and its status at its
+    -- right, cut like a header.
     local texts = {}
     local top_row, used = { rail[1] }, 0
     for _, part in ipairs(top) do

@@ -34,6 +34,8 @@ find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decis
 
 - Prefer fewer lines, simplicity and performance, and classes (metatables, `Name.__index = Name`) where they fit.
 - Format with stylua (`.stylua.toml`).
+- Plugin highlight groups only link to other groups, with `default = true` so colorschemes override them. Looks I
+  ask for, like a colour or italic, go in default.nvim, the colorscheme.
 - Self-describing names.
 - Short, plain comments, at most two lines, saying what and why; never list fields or arguments. One-line module
   headers.

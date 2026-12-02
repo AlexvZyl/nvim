@@ -9,10 +9,10 @@ end
 
 -- The branch's open pull request, its review threads with their comments, and who we are.
 local THREADS = [[
-query($owner: String!, $name: String!, $branch: String!) {
+query($owner: String!, $name: String!, $branch: String!, $base: String!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
-    pullRequests(headRefName: $branch, states: OPEN, first: 1) {
+    pullRequests(headRefName: $branch, baseRefName: $base, states: OPEN, first: 1) {
       nodes {
         number
         headRefOid
@@ -72,7 +72,7 @@ local function thread_of(node, head)
     }
 end
 
-function Gh:threads(branch, callback)
+function Gh:threads(branch, base, callback)
     local command = api(
         "graphql",
         "-f",
@@ -82,7 +82,9 @@ function Gh:threads(branch, callback)
         "-F",
         "name={repo}",
         "-f",
-        "branch=" .. branch
+        "branch=" .. branch,
+        "-f",
+        "base=" .. base
     )
     self:run(command, function(result, reason)
         if not result then
@@ -93,7 +95,7 @@ function Gh:threads(branch, callback)
         local pull = (((data.repository or {}).pullRequests or {}).nodes or {})[1]
         if not pull then
             self.pull = nil
-            return callback(nil, "No pull request for " .. branch)
+            return callback(nil, "No pull request from " .. branch .. " into " .. base)
         end
         self.pull = { number = pull.number, head = pull.headRefOid }
         local threads = {}

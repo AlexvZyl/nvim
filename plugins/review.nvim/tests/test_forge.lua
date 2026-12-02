@@ -779,7 +779,22 @@ function T.a_branch_without_a_pull_request_says_so()
     require("review").threads()
     vim.notify = notify
     finish()
-    assert(warned == "No pull request for branch", warned)
+    assert(warned == "No pull request from branch into dev", warned)
+end
+
+-- Of the pull request from the branch into the review's base, not another from the branch.
+function T.threads_are_of_the_pull_request_into_the_base()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    store({
+        { id = 1, branch = "branch", base = "other", threads = { thread(3, "Into other") } },
+        { id = 2, branch = "branch", base = "dev", threads = { thread(3, "Into dev") } },
+    })
+    config.options.forge.enabled = true
+    local main = h.review("file.txt")
+    wait_for_threads()
+    local shown = marked(vim.api.nvim_win_get_buf(main))[3]
+    finish()
+    assert(vim.tbl_contains(shown or {}, "Into dev"), vim.inspect(shown))
 end
 
 -- The messages notified while running the function, with their levels.
@@ -807,7 +822,7 @@ function T.starting_without_a_pull_request_warns_once()
     end)
     finish()
     local warnings = vim.tbl_filter(function(message)
-        return message.message == "No pull request for branch"
+        return message.message == "No pull request from branch into dev"
     end, messages)
     assert(#warnings == 1 and warnings[1].level == vim.log.levels.WARN, vim.inspect(messages))
 end
@@ -819,7 +834,7 @@ function T.an_integration_can_be_given_as_a_class()
     function Given.new(options)
         return setmetatable({ options = options }, Given)
     end
-    function Given:threads(_, callback)
+    function Given:threads(_, _, callback)
         callback({ thread(3, "Given") })
     end
     config.options.forge.enabled, config.options.forge.integration = true, Given
@@ -910,10 +925,10 @@ function T.a_load_waits_for_the_last_one()
     local buf = review({ thread(3, "First") })
     local integration_threads = require("review.forge.integrations.mock").threads
     local calls = 0
-    require("review.forge.integrations.mock").threads = function(self, branch, callback)
+    require("review.forge.integrations.mock").threads = function(self, branch, base, callback)
         calls = calls + 1
         vim.defer_fn(function()
-            integration_threads(self, branch, callback)
+            integration_threads(self, branch, base, callback)
         end, 200)
     end
     forge().load()

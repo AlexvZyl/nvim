@@ -2,6 +2,7 @@
 ---@class review.Mock: review.Integration
 ---@field file string
 ---@field delay integer Milliseconds
+---@field request_id any? The pull request last loaded
 local Mock = require("review.forge.integrations").extend()
 
 -- The state: { requests = { { id, url, branch, threads } } }. A thread is { id, path, line, commit, resolved,
@@ -58,18 +59,20 @@ function Mock:change(callback, change)
     end, self.delay)
 end
 
--- Calls back with the threads of the branch's pull request, or nil and why there are none.
-function Mock:threads(branch, callback)
+-- Calls back with the threads of the pull request from the branch into the base, or nil and why there are none.
+-- Requests without a base are into any.
+function Mock:threads(branch, base, callback)
     local state, unreadable = Mock.read(self.file)
     if unreadable then
         vim.notify(unreadable, vim.log.levels.WARN)
     end
     for _, request in ipairs(state.requests) do
-        if request.branch == branch then
+        if request.branch == branch and (request.base == nil or request.base == base) then
+            self.request_id = request.id
             return later(callback, request.threads)
         end
     end
-    later(callback, nil, "No pull request for " .. branch)
+    later(callback, nil, "No pull request from " .. branch .. " into " .. base)
 end
 
 -- Adds the reply to the thread, calling back with the comment, or nil and why it was not added.
@@ -89,10 +92,11 @@ function Mock:reply(thread, body, callback)
 end
 
 -- Starts a thread on the branch's pull request at the thread's line, calling back with it, or nil and why.
+-- The one loaded, as the branch can have one into another base too.
 function Mock:start(branch, thread, body, callback)
     self:change(callback, function(state)
         for _, request in ipairs(state.requests) do
-            if request.branch == branch then
+            if request.id == self.request_id then
                 local id = 0
                 for _, other in ipairs(request.threads) do
                     id = math.max(id, tonumber(other.id) or 0)
@@ -109,7 +113,7 @@ function Mock:start(branch, thread, body, callback)
                 return started
             end
         end
-        return nil, "No pull request for " .. branch
+        return nil, "No pull request loaded"
     end)
 end
 

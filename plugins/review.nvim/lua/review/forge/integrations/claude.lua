@@ -5,7 +5,7 @@ function Claude.new(options)
     return setmetatable({}, Claude)
 end
 
-function Claude:threads(branch, callback) end
+function Claude:threads(branch, base, callback) end
 
 function Claude:reply(thread, body, callback) end
 

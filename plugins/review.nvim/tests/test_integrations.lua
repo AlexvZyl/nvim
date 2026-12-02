@@ -100,11 +100,13 @@ function T.gh_threads_are_the_pull_requests_on_new_lines()
         }),
     })
     local threads, reason = unpack(called(function(callback)
-        gh:threads("feature", callback)
+        gh:threads("feature", "main", callback)
     end))
     assert(reason == nil, reason)
     assert(
-        has(commands[1], "graphql") and has(commands[1], "branch=feature"),
+        has(commands[1], "graphql")
+            and has(commands[1], "branch=feature")
+            and has(commands[1], "base=main"),
         vim.inspect(commands)
     )
     assert(gh.author == "me" and gh.pull.number == 7, vim.inspect(gh))
@@ -139,10 +141,10 @@ function T.gh_says_when_the_branch_has_no_pull_request()
         { { data = { viewer = { login = "me" }, repository = { pullRequests = { nodes = {} } } } } }
     )
     local threads, reason = unpack(called(function(callback)
-        gh:threads("feature", callback)
+        gh:threads("feature", "main", callback)
     end))
     assert(
-        threads == nil and reason == "No pull request for feature",
+        threads == nil and reason == "No pull request from feature into main",
         vim.inspect({ threads, reason })
     )
 end
@@ -150,7 +152,7 @@ end
 function T.gh_failures_say_why()
     local gh = faked("gh", { { nil, "gh failed: not logged in" } })
     local _, reason = unpack(called(function(callback)
-        gh:threads("feature", callback)
+        gh:threads("feature", "main", callback)
     end))
     assert(reason == "gh failed: not logged in", reason)
 end
@@ -161,7 +163,7 @@ function T.gh_writes_through_the_rest_api()
         { id = 11, user = { login = "me" }, body = "New", created_at = "2026-03-04T05:06:07Z" }
     local gh, commands = faked("gh", { gh_response({}), created, created, created, true })
     called(function(callback)
-        gh:threads("feature", callback)
+        gh:threads("feature", "main", callback)
     end)
     local thread = { id = 1, path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }
     local reply = called(function(callback)
@@ -234,11 +236,14 @@ function T.glab_threads_are_the_merge_requests_on_new_lines()
         },
     })
     local threads, reason = unpack(called(function(callback)
-        glab:threads("feature", callback)
+        glab:threads("feature", "main", callback)
     end))
     assert(reason == nil, reason)
     assert(
-        has(commands[2], "projects/:id/merge_requests?state=opened&source_branch=feature"),
+        has(
+            commands[2],
+            "projects/:id/merge_requests?state=opened&source_branch=feature&target_branch=main"
+        ),
         vim.inspect(commands[2])
     )
     assert(
@@ -266,10 +271,10 @@ end
 function T.glab_says_when_the_branch_has_no_merge_request()
     local glab = faked("glab", { { username = "me" }, {} })
     local threads, reason = unpack(called(function(callback)
-        glab:threads("feature", callback)
+        glab:threads("feature", "main", callback)
     end))
     assert(
-        threads == nil and reason == "No merge request for feature",
+        threads == nil and reason == "No merge request from feature into main",
         vim.inspect({ threads, reason })
     )
 end
@@ -289,7 +294,7 @@ function T.glab_writes_notes_and_discussions()
         true,
     })
     called(function(callback)
-        glab:threads("feature", callback)
+        glab:threads("feature", "main", callback)
     end)
     local thread =
         { id = "d1", path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }

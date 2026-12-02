@@ -5,7 +5,7 @@ function Opencode.new(options)
     return setmetatable({}, Opencode)
 end
 
-function Opencode:threads(branch, callback) end
+function Opencode:threads(branch, base, callback) end
 
 function Opencode:reply(thread, body, callback) end
 

@@ -39,8 +39,8 @@ local function thread_of(discussion)
     }
 end
 
--- Who we are, then the branch's open merge request, then its discussions.
-function Glab:threads(branch, callback)
+-- Who we are, then the open merge request from the branch into the base, then its discussions.
+function Glab:threads(branch, base, callback)
     self:run(api("user"), function(user, reason)
         if not user then
             return callback(nil, reason)
@@ -48,6 +48,8 @@ function Glab:threads(branch, callback)
         self.author = user.username
         local merges = "projects/:id/merge_requests?state=opened&source_branch="
             .. vim.uri_encode(branch)
+            .. "&target_branch="
+            .. vim.uri_encode(base)
         self:run(api(merges), function(found, merges_reason)
             if not found then
                 return callback(nil, merges_reason)
@@ -55,7 +57,7 @@ function Glab:threads(branch, callback)
             local merge = found[1]
             if not merge then
                 self.merge = nil
-                return callback(nil, "No merge request for " .. branch)
+                return callback(nil, "No merge request from " .. branch .. " into " .. base)
             end
             self.merge = { iid = merge.iid, diff_refs = merge.diff_refs }
             local discussions = ("projects/:id/merge_requests/%d/discussions?per_page=100"):format(

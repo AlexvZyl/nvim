@@ -20,6 +20,14 @@ local load_again = false
 -- Loads the threads again every refresh interval.
 local refresh_timer
 
+-- The review's base as a branch, as pull requests are into one: main for origin/main too. Nil for a tag or commit.
+local function base_branch()
+    local ref = vim.trim(
+        require("review.git").run("rev-parse", "--symbolic-full-name", session.base_ref) or ""
+    )
+    return ref:match("^refs/heads/(.+)$") or ref:match("^refs/remotes/[^/]+/(.+)$")
+end
+
 -- Loads the threads again, marking them.
 M.load = guarded(function()
     -- Stopped after an error.
@@ -33,31 +41,33 @@ M.load = guarded(function()
     end
     local loading = state.generation
     loading_generation = loading
-    state.integration:threads(
-        session.branch,
-        guarded(function(threads, reason)
-            if loading ~= state.generation then
-                return
+    local loaded = guarded(function(threads, reason)
+        if loading ~= state.generation then
+            return
+        end
+        loading_generation = nil
+        if load_again then
+            load_again = false
+            vim.schedule(M.load)
+        end
+        -- Once, not on every load that finds none again.
+        if reason and reason ~= state.missing_reason then
+            warn(reason)
+        end
+        state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
+        for _, thread in ipairs(state.threads) do
+            if not thread.resolved then
+                state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1
             end
-            loading_generation = nil
-            if load_again then
-                load_again = false
-                vim.schedule(M.load)
-            end
-            -- Once, not on every load that finds none again.
-            if reason and reason ~= state.missing_reason then
-                warn(reason)
-            end
-            state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
-            for _, thread in ipairs(state.threads) do
-                if not thread.resolved then
-                    state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1
-                end
-            end
-            marks.mark_all()
-            require("review.ui.panel").refresh()
-        end)
-    )
+        end
+        marks.mark_all()
+        require("review.ui.panel").refresh()
+    end)
+    local base = base_branch()
+    if not base then
+        return loaded(nil, "Threads need a branch to review against, not " .. session.base_ref)
+    end
+    state.integration:threads(session.branch, base, loaded)
 end)
 
 local function autocmd(events, callback)

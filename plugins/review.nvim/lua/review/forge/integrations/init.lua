@@ -29,8 +29,9 @@ end
 ---@type fun(options: table): review.Integration
 Integration.new = not_implemented("new")
 
--- Calls back with the threads of the branch's pull request, or nil and why there are none.
----@type fun(self: review.Integration, branch: string, callback: fun(threads: review.Thread[]?, reason: string?))
+-- Calls back with the threads of the open pull request from the branch into the base branch, or nil and why there
+-- are none.
+---@type fun(self: review.Integration, branch: string, base: string, callback: fun(threads: review.Thread[]?, reason: string?))
 Integration.threads = not_implemented("threads")
 
 -- Adds the reply to the thread, calling back with the comment, or nil and why.

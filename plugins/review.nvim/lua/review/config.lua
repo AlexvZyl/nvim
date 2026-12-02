@@ -47,8 +47,8 @@ local defaults = {
         unsynced_icon = "󰝦",
         -- At a comment's or the reply's top right: changed and not sent, then while sending.
         dirty_icon = "󰝦",
-        -- Spun through while sending, like the panel's progress.
-        sending_icons = { "󰝦", "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥" },
+        -- Spun through from the first while sending, like the panel's progress.
+        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" },
         -- In place of the thread icon on resolved threads, then on outdated ones.
         resolved_icon = "\u{f017f}",
         outdated_icon = "\u{f41f}",

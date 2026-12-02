@@ -402,9 +402,10 @@ local function next_frame()
     end
 end
 
--- Starts the spinner, if not spinning.
+-- Starts the spinner from its first frame, if not spinning.
 function M.spin()
     if not spinner.timer then
+        spinner.frame = 1
         spinner.timer = vim.uv.new_timer()
         spinner.timer:start(150, 150, vim.schedule_wrap(state.guarded(next_frame)))
     end

@@ -1433,6 +1433,8 @@ function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     for _, frame in ipairs(frames) do
         assert(vim.tbl_contains(icons, frame), vim.inspect(frames))
     end
+    -- From the first, rather than where the last send left off.
+    assert(frames[1] == icons[1], vim.inspect(frames))
     assert(frames[1] ~= frames[2] and frames[2] ~= frames[3], vim.inspect(frames))
     assert(posted_early == 1, posted_early)
     assert(#after == 0, vim.inspect(after))

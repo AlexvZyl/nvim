@@ -32,7 +32,7 @@ require("review").setup({
         synced_icon = "󰄴", -- At a thread's top right when all of it is sent.
         unsynced_icon = "󰝦", -- Instead, when not.
         dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
-        sending_icons = { "󰝦", "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥" }, -- Instead, while sending.
+        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
         outdated_icon = "\u{f41f}", -- Then on outdated ones.
     },

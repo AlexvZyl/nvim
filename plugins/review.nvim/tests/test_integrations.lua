@@ -2,10 +2,11 @@ local Integration = require("review.forge.integrations")
 
 local T = {}
 
--- An integration of the name whose commands answer in turn with the responses, each a result or { nil, reason }.
--- Also returns the commands it ran.
-local function faked(name, responses)
-    local integration, commands = require("review.forge.integrations." .. name).new({}), {}
+-- An integration of the name, made with the options, whose commands answer in turn with the responses, each a result
+-- or { nil, reason }. Also returns the commands it ran.
+local function faked(name, responses, options)
+    local integration, commands =
+        require("review.forge.integrations." .. name).new(options or {}), {}
     integration.run = function(_, command, callback)
         table.insert(commands, command)
         local response = responses[#commands]
@@ -57,7 +58,12 @@ local function gh_response(threads)
             repository = {
                 pullRequests = {
                     nodes = {
-                        { number = 7, headRefOid = "head", reviewThreads = { nodes = threads } },
+                        {
+                            id = "PR_7",
+                            number = 7,
+                            headRefOid = "head",
+                            reviewThreads = { nodes = threads },
+                        },
                     },
                 },
             },
@@ -196,6 +202,63 @@ function T.gh_writes_through_the_rest_api()
     -- By its first comment's id, as when loaded again.
     assert(started.id == 11 and started.comments[1].body == "New", vim.inspect(started))
     assert(edited.body == "New" and deleted == true, vim.inspect({ edited, deleted }))
+end
+
+-- Whether an argument of the command has the text, like a GraphQL mutation's name.
+local function mentions(command, text)
+    return vim.iter(command):any(function(argument)
+        return argument:find(text, 1, true) ~= nil
+    end)
+end
+
+-- In review mode, threads and replies go into our pending review, started when there is none.
+function T.gh_comments_into_the_pending_review()
+    local gh, commands = faked("gh", {
+        gh_response({}),
+        { data = { node = { reviews = { nodes = {} } } } },
+        { data = { addPullRequestReview = { pullRequestReview = { id = "R_1" } } } },
+        {
+            data = {
+                addPullRequestReviewThread = {
+                    thread = { id = "T_2", comments = { nodes = { gh_comment(11, "me", "New") } } },
+                },
+            },
+        },
+        { data = { node = { reviews = { nodes = { { id = "R_1" } } } } } },
+        {
+            data = {
+                addPullRequestReviewThreadReply = { comment = gh_comment(12, "me", "Thanks") },
+            },
+        },
+    }, { comment_mode = "review" })
+    called(function(callback)
+        gh:threads("feature", "main", callback)
+    end)
+    local started = called(function(callback)
+        gh:start("feature", { path = "a.lua", line = 3, commit = "head" }, "New", callback)
+    end)[1]
+    local thread = { id = 1, node_id = "T_1", path = "a.lua", line = 3, commit = "head" }
+    local reply = called(function(callback)
+        gh:reply(thread, "Thanks", callback)
+    end)[1]
+    assert(#commands == 6, vim.inspect(commands))
+    assert(
+        has(commands[2], "pull=PR_7") and mentions(commands[2], "PENDING"),
+        vim.inspect(commands[2])
+    )
+    assert(has(commands[3], "pull=PR_7") and mentions(commands[3], "addPullRequestReview("))
+    for _, field in ipairs({ "review=R_1", "path=a.lua", "line=3", "body=New" }) do
+        assert(has(commands[4], field), vim.inspect(commands[4]))
+    end
+    assert(mentions(commands[5], "PENDING") and not mentions(commands[5], "addPullRequestReview("))
+    for _, field in ipairs({ "review=R_1", "thread=T_1", "body=Thanks" }) do
+        assert(has(commands[6], field), vim.inspect(commands[6]))
+    end
+    assert(
+        started.id == 11 and started.node_id == "T_2" and started.comments[1].body == "New",
+        vim.inspect(started)
+    )
+    assert(reply.id == 12 and reply.author == "me", vim.inspect(reply))
 end
 
 -- At the pull request's head when the file is the same there, as GitHub takes only its commits. Else says to push.

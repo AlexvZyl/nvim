@@ -18,6 +18,7 @@ require("review").setup({
         integration = "mock", -- "gh", "glab", or a class extending review.forge.integrations. opencode, claude to come.
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
+        comment_mode = "direct", -- Or "review" to add comments to your pending review, started when none. GitHub only.
         refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.
         show_resolved = false, -- Resolved threads under their lines and in the picker. The quickfix lists them either way.
         times = false, -- When each comment was written, as "time author".

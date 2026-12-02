@@ -1,10 +1,11 @@
--- GitHub pull request threads through gh: read with GraphQL, written through the REST API.
+-- GitHub pull request threads through gh: read with GraphQL, written through the REST API, or GraphQL in a review.
 ---@class review.Gh: review.Integration
----@field pull { number: integer, head: string }? The branch's open pull request, as last loaded
+---@field pull { id: string, number: integer, head: string }? The branch's open pull request, as last loaded
+---@field comment_mode "direct"|"review"
 local Gh = require("review.forge.integrations").extend()
 
-function Gh.new()
-    return setmetatable({}, Gh)
+function Gh.new(options)
+    return setmetatable({ comment_mode = options.comment_mode or "direct" }, Gh)
 end
 
 -- The branch's open pull request, its review threads with their comments, and who we are.
@@ -14,10 +15,12 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
   repository(owner: $owner, name: $name) {
     pullRequests(headRefName: $branch, baseRefName: $base, states: OPEN, first: 1) {
       nodes {
+        id
         number
         headRefOid
         reviewThreads(first: 100) {
           nodes {
+            id
             isResolved
             path
             line
@@ -63,6 +66,8 @@ local function thread_of(node, head)
     end
     return {
         id = first.databaseId,
+        -- For replies in a review.
+        node_id = node.id,
         path = node.path,
         -- At the head while current, else where it was written.
         line = line,
@@ -97,7 +102,7 @@ function Gh:threads(branch, base, callback)
             self.pull = nil
             return callback(nil, "No pull request from " .. branch .. " into " .. base)
         end
-        self.pull = { number = pull.number, head = pull.headRefOid }
+        self.pull = { id = pull.id, number = pull.number, head = pull.headRefOid }
         local threads = {}
         for _, node in ipairs(pull.reviewThreads.nodes) do
             local thread = thread_of(node, pull.headRefOid)
@@ -124,7 +129,81 @@ local function as_comment(callback)
     end
 end
 
+-- Our pending review on the pull request, only ours shown to us, and the mutation starting one.
+local PENDING = [[
+query($pull: ID!) {
+  node(id: $pull) { ... on PullRequest { reviews(states: PENDING, first: 1) { nodes { id } } } }
+}
+]]
+local START_REVIEW = [[
+mutation($pull: ID!) {
+  addPullRequestReview(input: { pullRequestId: $pull }) { pullRequestReview { id } }
+}
+]]
+local COMMENT_FIELDS = "databaseId author { login } body createdAt"
+local REVIEW_THREAD = ([[
+mutation($review: ID!, $path: String!, $line: Int!, $body: String!) {
+  addPullRequestReviewThread(input: {
+    pullRequestReviewId: $review, path: $path, line: $line, side: RIGHT, body: $body
+  }) { thread { id comments(first: 1) { nodes { %s } } } }
+}
+]]):format(COMMENT_FIELDS)
+local REVIEW_REPLY = ([[
+mutation($review: ID!, $thread: ID!, $body: String!) {
+  addPullRequestReviewThreadReply(input: {
+    pullRequestReviewId: $review, pullRequestReviewThreadId: $thread, body: $body
+  }) { comment { %s } }
+}
+]]):format(COMMENT_FIELDS)
+
+local function graphql(query, ...)
+    return api("graphql", "-f", "query=" .. query, ...)
+end
+
+-- Calls back with the id of our pending review on the pull request, started when there is none, or nil and why.
+function Gh:pending_review(callback)
+    self:on_pull(function(result, reason)
+        local found = result and ((result.data.node or {}).reviews or {}).nodes[1]
+        if not result or found then
+            return callback(found and found.id, reason)
+        end
+        self:run(graphql(START_REVIEW, "-f", "pull=" .. self.pull.id), function(started, why)
+            callback(started and started.data.addPullRequestReview.pullRequestReview.id, why)
+        end)
+    end, function()
+        return graphql(PENDING, "-f", "pull=" .. self.pull.id)
+    end)
+end
+
+-- Runs the command of our pending review's id, calling back with what it gave, or nil and why.
+function Gh:in_review(callback, command_of)
+    self:pending_review(function(review, reason)
+        if not review then
+            return callback(nil, reason)
+        end
+        self:run(command_of(review), callback)
+    end)
+end
+
 function Gh:reply(thread, body, callback)
+    if self.comment_mode == "review" then
+        return self:in_review(function(result, reason)
+            callback(
+                result and comment_of(result.data.addPullRequestReviewThreadReply.comment),
+                reason
+            )
+        end, function(review)
+            return graphql(
+                REVIEW_REPLY,
+                "-f",
+                "review=" .. review,
+                "-f",
+                "thread=" .. thread.node_id,
+                "-f",
+                "body=" .. body
+            )
+        end)
+    end
     self:on_pull(as_comment(callback), function(number)
         local endpoint = ("repos/{owner}/{repo}/pulls/%d/comments/%s/replies"):format(
             number,
@@ -151,19 +230,38 @@ function Gh:start(_, thread, body, callback)
             )
         )
     end
-    self:on_pull(function(result, reason)
-        if not result then
-            return callback(nil, reason)
-        end
-        local comment = comment_of(result)
-        callback({
+    -- The started thread from the comment, and its node in a review.
+    local function started(comment, node_id)
+        return {
             id = comment.id,
+            node_id = node_id,
             path = thread.path,
             line = thread.line,
             commit = thread.commit,
             resolved = false,
             comments = { comment },
-        })
+        }
+    end
+    if self.comment_mode == "review" then
+        return self:in_review(function(result, reason)
+            local node = result and result.data.addPullRequestReviewThread.thread
+            callback(node and started(comment_of(node.comments.nodes[1]), node.id), reason)
+        end, function(review)
+            return graphql(
+                REVIEW_THREAD,
+                "-f",
+                "review=" .. review,
+                "-f",
+                "path=" .. thread.path,
+                "-F",
+                "line=" .. thread.line,
+                "-f",
+                "body=" .. body
+            )
+        end)
+    end
+    self:on_pull(function(result, reason)
+        callback(result and started(comment_of(result)), reason)
     end, function(number)
         return api(
             ("repos/{owner}/{repo}/pulls/%d/comments"):format(number),

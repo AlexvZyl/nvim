@@ -1,6 +1,7 @@
 -- What the forge needs of an integration, which each in this directory extends.
 ---@class review.Thread
 ---@field id any
+---@field node_id string? The forge's own id, where it needs one
 ---@field path string From the repo root
 ---@field line integer At the commit
 ---@field commit string

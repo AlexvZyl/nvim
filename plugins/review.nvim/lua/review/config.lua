@@ -24,7 +24,8 @@ local defaults = {
         -- Whether comments show when they were written, as "time author", in os.date's format.
         times = false,
         time_format = "%H:%M",
-        -- Whether resolved threads show under their lines. The picker and quickfix list them either way.
+        -- Whether resolved threads show under their lines and in the threads picker. The quickfix lists them either
+        -- way.
         show_resolved = false,
         -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
         mock_delay = 800,

@@ -19,7 +19,7 @@ require("review").setup({
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
         refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.
-        show_resolved = false, -- Resolved threads under their lines. The picker and quickfix list them either way.
+        show_resolved = false, -- Resolved threads under their lines and in the picker. The quickfix lists them either way.
         times = false, -- When each comment was written, as "time author".
         time_format = "%H:%M", -- For os.date, like "%Y-%m-%d %H:%M" with the date.
         min_width = 100, -- Columns of a thread, rails included, or below 1 a ratio of the window's.

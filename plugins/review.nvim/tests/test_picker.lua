@@ -149,8 +149,9 @@ end
 
 -- Threads
 
--- A thread on line 3 of file.txt, with the threads picker opened by the options and telescope's config.
-local function pick_threads(opts, config)
+-- A thread on line 3 of file.txt, resolved or not, with the threads picker opened by the options and telescope's
+-- config.
+local function pick_threads(opts, config, resolved)
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local head = vim.trim(h.git("rev-parse", "HEAD"))
     local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
@@ -165,7 +166,7 @@ local function pick_threads(opts, config)
                         path = "file.txt",
                         line = 3,
                         commit = head,
-                        resolved = false,
+                        resolved = resolved or false,
                         comments = { { author = "reviewer", body = "Why?\nSecond line" } },
                     },
                 },
@@ -181,6 +182,7 @@ local function pick_threads(opts, config)
     vim.api.nvim_set_current_win(main)
     telescope.config.review = config
     telescope.extensions = {}
+    picked = {}
     require("review").pick_threads(opts)
     return picked.spec, main
 end
@@ -206,6 +208,23 @@ function T.the_threads_picker_lists_threads_at_their_lines()
         opts.prompt_prefix == "> " and opts.previewer == true and opts.layout_strategy == "vertical",
         vim.inspect(opts)
     )
+end
+
+-- Like under their lines, resolved threads are found only when shown.
+function T.the_threads_picker_lists_resolved_threads_when_shown()
+    local options = require("review.config").options.forge
+    local listed = {}
+    for _, show_resolved in ipairs({ false, true }) do
+        options.show_resolved = show_resolved
+        local notify = vim.notify
+        vim.notify = function() end
+        local spec = pick_threads(nil, nil, true)
+        vim.notify = notify
+        table.insert(listed, spec and #spec.finder.results or 0)
+        finish_threads()
+    end
+    options.show_resolved = false
+    assert(vim.deep_equal(listed, { 0, 1 }), vim.inspect(listed))
 end
 
 -- Only the thread, like under its line in the code.

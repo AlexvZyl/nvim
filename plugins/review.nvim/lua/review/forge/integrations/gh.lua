@@ -134,8 +134,23 @@ function Gh:reply(thread, body, callback)
     end)
 end
 
--- On the line at the thread's commit, which the pull request must have.
+-- On the line at the pull request's head, as GitHub takes only its commits. Ours can be ahead, which is the same when
+-- the file is.
 function Gh:start(_, thread, body, callback)
+    local head = self.pull and self.pull.head
+    if
+        head
+        and thread.commit ~= head
+        and not require("review.git").run("diff", "--quiet", head, thread.commit, "--", thread.path)
+    then
+        return callback(
+            nil,
+            ("%s changed since the pull request's %s: push to comment on it"):format(
+                thread.path,
+                head:sub(1, 7)
+            )
+        )
+    end
     self:on_pull(function(result, reason)
         if not result then
             return callback(nil, reason)
@@ -155,7 +170,7 @@ function Gh:start(_, thread, body, callback)
             "-f",
             "body=" .. body,
             "-f",
-            "commit_id=" .. thread.commit,
+            "commit_id=" .. (head or thread.commit),
             "-f",
             "path=" .. thread.path,
             "-F",

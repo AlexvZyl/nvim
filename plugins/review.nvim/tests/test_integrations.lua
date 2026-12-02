@@ -198,6 +198,51 @@ function T.gh_writes_through_the_rest_api()
     assert(edited.body == "New" and deleted == true, vim.inspect({ edited, deleted }))
 end
 
+-- At the pull request's head when the file is the same there, as GitHub takes only its commits. Else says to push.
+function T.gh_starts_threads_at_the_pull_requests_head()
+    local git, run = require("review.git"), require("review.git").run
+    local same_file = true
+    git.run = function(...)
+        local args = { ... }
+        assert(args[1] == "diff" and vim.tbl_contains(args, "a.lua"), vim.inspect(args))
+        return same_file and "" or nil
+    end
+    local created = { id = 11, user = { login = "me" }, body = "New" }
+    local gh, commands = faked("gh", { gh_response({}), created })
+    called(function(callback)
+        gh:threads("feature", "main", callback)
+    end)
+    local thread = { path = "a.lua", line = 3, commit = "local" }
+    local started = called(function(callback)
+        gh:start("feature", thread, "New", callback)
+    end)
+    same_file = false
+    local refused = called(function(callback)
+        gh:start("feature", thread, "New", callback)
+    end)
+    git.run = run
+    assert(started[1] and has(commands[2], "commit_id=head"), vim.inspect({ started, commands[2] }))
+    assert(#commands == 2, vim.inspect(commands))
+    assert(refused[1] == nil and refused[2]:find("push", 1, true), vim.inspect(refused))
+end
+
+-- With what the forge said was wrong, not only its status.
+function T.failures_say_what_the_forge_said()
+    local reason = Integration.failure({ "gh" }, {
+        code = 1,
+        stderr = "gh: Validation Failed (HTTP 422)\n",
+        stdout = vim.json.encode({
+            message = "Validation Failed",
+            errors = { { message = "pull_request_review_thread.line must be part of the diff" } },
+        }),
+    })
+    assert(
+        reason
+            == "gh failed: Validation Failed: pull_request_review_thread.line must be part of the diff",
+        reason
+    )
+end
+
 -- GitLab
 
 local function glab_note(id, author, body, position)

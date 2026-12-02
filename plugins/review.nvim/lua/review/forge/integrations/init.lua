@@ -53,14 +53,29 @@ Integration.delete = not_implemented("delete")
 
 -- Helpers for those through a forge's command
 
+-- Why the command failed: what the forge said was wrong when its output has it, else what the command said.
+function Integration.failure(command, result)
+    local ok, body = pcall(vim.json.decode, result.stdout or "", { luanil = { object = true } })
+    if ok and type(body) == "table" and body.message then
+        local details = vim.tbl_map(function(error)
+            return type(error) == "table" and error.message or tostring(error)
+        end, body.errors or {})
+        return ("%s failed: %s"):format(
+            command[1],
+            table.concat(vim.list_extend({ body.message }, details), ": ")
+        )
+    end
+    local output = vim.trim(result.stderr ~= "" and result.stderr or result.stdout or "")
+    return command[1] .. " failed: " .. output
+end
+
 -- Runs the command, calling back with its JSON output decoded, true when it has none, or nil and why it failed.
 -- Tests replace it to answer without the forge.
 function Integration:run(command, callback)
     vim.system(command, { text = true }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
-                local output = vim.trim(result.stderr ~= "" and result.stderr or result.stdout)
-                return callback(nil, command[1] .. " failed: " .. output)
+                return callback(nil, Integration.failure(command, result))
             end
             local output = vim.trim(result.stdout)
             if output == "" then

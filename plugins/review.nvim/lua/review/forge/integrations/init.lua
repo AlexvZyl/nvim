@@ -50,4 +50,47 @@ Integration.edit = not_implemented("edit")
 ---@type fun(self: review.Integration, thread: review.Thread, index: integer, callback: fun(deleted: boolean?, reason: string?))
 Integration.delete = not_implemented("delete")
 
+-- Helpers for those through a forge's command
+
+-- Runs the command, calling back with its JSON output decoded, true when it has none, or nil and why it failed.
+-- Tests replace it to answer without the forge.
+function Integration:run(command, callback)
+    vim.system(command, { text = true }, function(result)
+        vim.schedule(function()
+            if result.code ~= 0 then
+                local output = vim.trim(result.stderr ~= "" and result.stderr or result.stdout)
+                return callback(nil, command[1] .. " failed: " .. output)
+            end
+            local output = vim.trim(result.stdout)
+            if output == "" then
+                return callback(true)
+            end
+            local ok, decoded =
+                pcall(vim.json.decode, output, { luanil = { object = true, array = true } })
+            if not ok then
+                return callback(nil, "Could not read what " .. command[1] .. " gave: " .. decoded)
+            end
+            callback(decoded)
+        end)
+    end)
+end
+
+-- Seconds since the epoch of an ISO 8601 time like forges give, in UTC or with an offset.
+function Integration.epoch(iso)
+    local year, month, day, hour, min, sec, zone = (iso or ""):match(
+        "^(%d+)-(%d+)-(%d+)T(%d+):(%d+):(%d+)[%.%d]*(.*)$"
+    )
+    if not year then
+        return nil
+    end
+    local sign, zone_hours, zone_minutes = zone:match("^([+-])(%d%d):?(%d%d)$")
+    local offset = sign and (sign == "+" and 1 or -1) * (zone_hours * 3600 + zone_minutes * 60) or 0
+    -- os.time reads the fields as local time, so this many seconds off UTC.
+    local fields = { year = year, month = month, day = day, hour = hour, min = min, sec = sec }
+    local as_local = os.time(fields)
+    local local_offset = os.time(os.date("*t", as_local) --[[@as osdateparam]])
+        - os.time(os.date("!*t", as_local) --[[@as osdateparam]])
+    return as_local + local_offset - offset
+end
+
 return Integration

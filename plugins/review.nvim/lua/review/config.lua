@@ -15,7 +15,7 @@ local defaults = {
     forge = {
         enabled = false,
         -- A name from forge/integrations, or a class extending review.forge.integrations. "mock" keeps pull requests
-        -- in a JSON file, "gh", "glab", "opencode" and "claude" are to be implemented.
+        -- in a JSON file, "gh" GitHub's and "glab" GitLab's, "opencode" and "claude" are to be implemented.
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,

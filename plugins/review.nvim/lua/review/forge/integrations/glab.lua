@@ -1,18 +1,169 @@
--- GitLab merge request threads through glab. To be implemented.
+-- GitLab merge request threads through glab's REST API.
+---@class review.Glab: review.Integration
+---@field merge { iid: integer, diff_refs: table }? The branch's open merge request, as last loaded
 local Glab = require("review.forge.integrations").extend()
 
-function Glab.new(options)
+function Glab.new()
     return setmetatable({}, Glab)
 end
 
-function Glab:threads(branch, callback) end
+local function api(...)
+    return { "glab", "api", ... }
+end
 
-function Glab:reply(thread, body, callback) end
+local function comment_of(note)
+    return {
+        id = note.id,
+        author = note.author and note.author.username or "ghost",
+        body = note.body or "",
+        time = Glab.epoch(note.created_at),
+    }
+end
 
-function Glab:start(branch, thread, body, callback) end
+-- A thread by its discussion's id. Nil without a position on the new code, like on removed lines or a whole file.
+local function thread_of(discussion)
+    local notes = vim.tbl_filter(function(note)
+        return not note.system
+    end, discussion.notes or {})
+    local position = notes[1] and notes[1].position
+    if not position or not position.new_line then
+        return nil
+    end
+    return {
+        id = discussion.id,
+        path = position.new_path,
+        line = position.new_line,
+        commit = position.head_sha,
+        resolved = notes[1].resolved == true,
+        comments = vim.tbl_map(comment_of, notes),
+    }
+end
 
-function Glab:edit(thread, index, body, callback) end
+-- Who we are, then the branch's open merge request, then its discussions.
+function Glab:threads(branch, callback)
+    self:run(api("user"), function(user, reason)
+        if not user then
+            return callback(nil, reason)
+        end
+        self.author = user.username
+        local merges = "projects/:id/merge_requests?state=opened&source_branch="
+            .. vim.uri_encode(branch)
+        self:run(api(merges), function(found, merges_reason)
+            if not found then
+                return callback(nil, merges_reason)
+            end
+            local merge = found[1]
+            if not merge then
+                self.merge = nil
+                return callback(nil, "No merge request for " .. branch)
+            end
+            self.merge = { iid = merge.iid, diff_refs = merge.diff_refs }
+            local discussions = ("projects/:id/merge_requests/%d/discussions?per_page=100"):format(
+                merge.iid
+            )
+            self:run(api(discussions), function(result, discussions_reason)
+                if not result then
+                    return callback(nil, discussions_reason)
+                end
+                local threads = {}
+                for _, discussion in ipairs(result) do
+                    local thread = thread_of(discussion)
+                    if thread then
+                        table.insert(threads, thread)
+                    end
+                end
+                callback(threads)
+            end)
+        end)
+    end)
+end
 
-function Glab:delete(thread, index, callback) end
+-- The merge request's discussions endpoint, or calls back with nil and why when none is loaded.
+function Glab:discussions(callback)
+    if not self.merge then
+        callback(nil, "No merge request loaded")
+        return nil
+    end
+    return ("projects/:id/merge_requests/%d/discussions"):format(self.merge.iid)
+end
+
+-- Calls back with the comment the API gave, or nil and why.
+local function as_comment(callback)
+    return function(result, reason)
+        callback(result and comment_of(result), reason)
+    end
+end
+
+function Glab:reply(thread, body, callback)
+    local endpoint = self:discussions(callback)
+    if endpoint then
+        self:run(
+            api("-X", "POST", endpoint .. "/" .. thread.id .. "/notes", "-f", "body=" .. body),
+            as_comment(callback)
+        )
+    end
+end
+
+-- On the line of the merge request's latest version, which the thread's commit should be.
+function Glab:start(_, thread, body, callback)
+    local endpoint = self:discussions(callback)
+    if not endpoint then
+        return
+    end
+    local refs = self.merge.diff_refs or {}
+    self:run(
+        api(
+            "-X",
+            "POST",
+            endpoint,
+            "-f",
+            "body=" .. body,
+            "-f",
+            "position[position_type]=text",
+            "-f",
+            "position[base_sha]=" .. (refs.base_sha or ""),
+            "-f",
+            "position[start_sha]=" .. (refs.start_sha or ""),
+            "-f",
+            "position[head_sha]=" .. (refs.head_sha or thread.commit),
+            "-f",
+            "position[old_path]=" .. thread.path,
+            "-f",
+            "position[new_path]=" .. thread.path,
+            "-F",
+            "position[new_line]=" .. thread.line
+        ),
+        function(result, reason)
+            local thread = result and thread_of(result)
+            callback(thread, not thread and (reason or "GitLab gave no line for the thread") or nil)
+        end
+    )
+end
+
+local function note_endpoint(endpoint, thread, index)
+    return ("%s/%s/notes/%s"):format(endpoint, thread.id, thread.comments[index].id)
+end
+
+function Glab:edit(thread, index, body, callback)
+    local endpoint = self:discussions(callback)
+    if endpoint then
+        self:run(
+            api("-X", "PUT", note_endpoint(endpoint, thread, index), "-f", "body=" .. body),
+            as_comment(callback)
+        )
+    end
+end
+
+function Glab:delete(thread, index, callback)
+    local endpoint = self:discussions(callback)
+    if endpoint then
+        self:run(
+            api("-X", "DELETE", note_endpoint(endpoint, thread, index)),
+            function(result, reason)
+                callback(result and true, reason)
+            end
+        )
+    end
+end
 
 return Glab

@@ -794,6 +794,24 @@ local function notified(fn)
     return messages
 end
 
+-- Once on starting, not again on each load that finds none.
+function T.starting_without_a_pull_request_warns_once()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    store({})
+    config.options.forge.enabled = true
+    local messages = notified(function()
+        h.review("file.txt")
+        wait_for_threads()
+        require("review.forge").load()
+        vim.wait(100)
+    end)
+    finish()
+    local warnings = vim.tbl_filter(function(message)
+        return message.message == "No pull request for branch"
+    end, messages)
+    assert(#warnings == 1 and warnings[1].level == vim.log.levels.WARN, vim.inspect(messages))
+end
+
 -- Given as a class, like one of the config's own.
 function T.an_integration_can_be_given_as_a_class()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
@@ -835,8 +853,12 @@ function T.an_unreadable_mock_file_warns()
         wait_for_threads()
     end)
     finish()
-    assert(#messages == 1 and messages[1].level == vim.log.levels.WARN, vim.inspect(messages))
-    assert(messages[1].message:find("mock-forge.json", 1, true), vim.inspect(messages))
+    -- Then that there is no pull request, as it reads none.
+    assert(
+        messages[1].level == vim.log.levels.WARN
+            and messages[1].message:find("mock-forge.json", 1, true),
+        vim.inspect(messages)
+    )
 end
 
 function T.threads_load_again_on_refresh()

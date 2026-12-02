@@ -1,0 +1,333 @@
+local Integration = require("review.forge.integrations")
+
+local T = {}
+
+-- An integration of the name whose commands answer in turn with the responses, each a result or { nil, reason }.
+-- Also returns the commands it ran.
+local function faked(name, responses)
+    local integration, commands = require("review.forge.integrations." .. name).new({}), {}
+    integration.run = function(_, command, callback)
+        table.insert(commands, command)
+        local response = responses[#commands]
+        if type(response) == "table" and response[1] == nil and response[2] then
+            return callback(nil, response[2])
+        end
+        callback(response)
+    end
+    return integration, commands
+end
+
+-- What the callback was called with.
+local function called(fn)
+    local got
+    fn(function(...)
+        got = { ... }
+    end)
+    return got
+end
+
+-- Whether the command has the argument.
+local function has(command, argument)
+    return vim.tbl_contains(command, argument)
+end
+
+function T.forge_times_read_as_seconds_since_the_epoch()
+    local utc = Integration.epoch("2026-03-04T05:06:07Z")
+    assert(os.date("!%Y-%m-%d %H:%M:%S", utc) == "2026-03-04 05:06:07", tostring(utc))
+    assert(Integration.epoch("2026-03-04T07:06:07.5+02:00") == utc)
+    assert(Integration.epoch("not a time") == nil)
+end
+
+-- GitHub
+
+local function gh_comment(id, author, body, commit)
+    return {
+        databaseId = id,
+        author = { login = author },
+        body = body,
+        createdAt = "2026-03-04T05:06:07Z",
+        originalCommit = { oid = commit or "old" },
+    }
+end
+
+local function gh_response(threads)
+    return {
+        data = {
+            viewer = { login = "me" },
+            repository = {
+                pullRequests = {
+                    nodes = {
+                        { number = 7, headRefOid = "head", reviewThreads = { nodes = threads } },
+                    },
+                },
+            },
+        },
+    }
+end
+
+-- Current threads at the head, outdated ones where they were written, none on removed lines or a whole file.
+function T.gh_threads_are_the_pull_requests_on_new_lines()
+    local gh, commands = faked("gh", {
+        gh_response({
+            {
+                isResolved = false,
+                path = "a.lua",
+                line = 3,
+                originalLine = 2,
+                diffSide = "RIGHT",
+                comments = {
+                    nodes = { gh_comment(1, "them", "Why?"), gh_comment(2, "me", "Because") },
+                },
+            },
+            {
+                isResolved = true,
+                path = "b.lua",
+                originalLine = 9,
+                diffSide = "RIGHT",
+                comments = { nodes = { gh_comment(3, "them", "Old", "written") } },
+            },
+            {
+                path = "c.lua",
+                line = 4,
+                diffSide = "LEFT",
+                comments = { nodes = { gh_comment(4, "them", "Removed") } },
+            },
+            {
+                path = "d.lua",
+                diffSide = "RIGHT",
+                comments = { nodes = { gh_comment(5, "them", "File") } },
+            },
+        }),
+    })
+    local threads, reason = unpack(called(function(callback)
+        gh:threads("feature", callback)
+    end))
+    assert(reason == nil, reason)
+    assert(
+        has(commands[1], "graphql") and has(commands[1], "branch=feature"),
+        vim.inspect(commands)
+    )
+    assert(gh.author == "me" and gh.pull.number == 7, vim.inspect(gh))
+    assert(#threads == 2, vim.inspect(threads))
+    local current, outdated = threads[1], threads[2]
+    assert(
+        current.id == 1
+            and current.path == "a.lua"
+            and current.line == 3
+            and current.commit == "head"
+            and current.resolved == false,
+        vim.inspect(current)
+    )
+    assert(
+        vim.deep_equal(current.comments[2], {
+            id = 2,
+            author = "me",
+            body = "Because",
+            time = Integration.epoch("2026-03-04T05:06:07Z"),
+        }),
+        vim.inspect(current.comments)
+    )
+    assert(
+        outdated.line == 9 and outdated.commit == "written" and outdated.resolved == true,
+        vim.inspect(outdated)
+    )
+end
+
+function T.gh_says_when_the_branch_has_no_pull_request()
+    local gh = faked(
+        "gh",
+        { { data = { viewer = { login = "me" }, repository = { pullRequests = { nodes = {} } } } } }
+    )
+    local threads, reason = unpack(called(function(callback)
+        gh:threads("feature", callback)
+    end))
+    assert(
+        threads == nil and reason == "No pull request for feature",
+        vim.inspect({ threads, reason })
+    )
+end
+
+function T.gh_failures_say_why()
+    local gh = faked("gh", { { nil, "gh failed: not logged in" } })
+    local _, reason = unpack(called(function(callback)
+        gh:threads("feature", callback)
+    end))
+    assert(reason == "gh failed: not logged in", reason)
+end
+
+-- Replies to the thread's first comment, starts one as a comment on the line, and edits and deletes by comment id.
+function T.gh_writes_through_the_rest_api()
+    local created =
+        { id = 11, user = { login = "me" }, body = "New", created_at = "2026-03-04T05:06:07Z" }
+    local gh, commands = faked("gh", { gh_response({}), created, created, created, true })
+    called(function(callback)
+        gh:threads("feature", callback)
+    end)
+    local thread = { id = 1, path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }
+    local reply = called(function(callback)
+        gh:reply(thread, "Thanks", callback)
+    end)[1]
+    local started = called(function(callback)
+        gh:start("feature", thread, "New", callback)
+    end)[1]
+    local edited = called(function(callback)
+        gh:edit(thread, 1, "Changed", callback)
+    end)[1]
+    local deleted = called(function(callback)
+        gh:delete(thread, 1, callback)
+    end)[1]
+    assert(
+        has(commands[2], "repos/{owner}/{repo}/pulls/7/comments/1/replies")
+            and has(commands[2], "body=Thanks"),
+        vim.inspect(commands[2])
+    )
+    for _, field in ipairs({ "commit_id=head", "path=a.lua", "line=3", "side=RIGHT", "body=New" }) do
+        assert(has(commands[3], field), vim.inspect(commands[3]))
+    end
+    assert(has(commands[3], "repos/{owner}/{repo}/pulls/7/comments"), vim.inspect(commands[3]))
+    assert(
+        has(commands[4], "PATCH") and has(commands[4], "repos/{owner}/{repo}/pulls/comments/2"),
+        vim.inspect(commands[4])
+    )
+    assert(has(commands[5], "DELETE"), vim.inspect(commands[5]))
+    assert(reply.id == 11 and reply.author == "me", vim.inspect(reply))
+    -- By its first comment's id, as when loaded again.
+    assert(started.id == 11 and started.comments[1].body == "New", vim.inspect(started))
+    assert(edited.body == "New" and deleted == true, vim.inspect({ edited, deleted }))
+end
+
+-- GitLab
+
+local function glab_note(id, author, body, position)
+    return {
+        id = id,
+        author = { username = author },
+        body = body,
+        created_at = "2026-03-04T07:06:07.000+02:00",
+        position = position,
+        resolved = false,
+    }
+end
+
+local function glab_position(path, new_line, head)
+    return { new_path = path, new_line = new_line, head_sha = head or "head" }
+end
+
+-- Who we are, the branch's merge request, then its discussions with a line on the new code.
+function T.glab_threads_are_the_merge_requests_on_new_lines()
+    local merge =
+        { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { merge },
+        {
+            {
+                id = "d1",
+                notes = {
+                    glab_note(1, "them", "Why?", glab_position("a.lua", 3)),
+                    { id = 9, system = true, body = "changed this line" },
+                    glab_note(2, "me", "Because", glab_position("a.lua", 3)),
+                },
+            },
+            { id = "d2", notes = { glab_note(3, "them", "Removed", { new_path = "b.lua" }) } },
+            { id = "d3", notes = { glab_note(4, "them", "General") } },
+        },
+    })
+    local threads, reason = unpack(called(function(callback)
+        glab:threads("feature", callback)
+    end))
+    assert(reason == nil, reason)
+    assert(
+        has(commands[2], "projects/:id/merge_requests?state=opened&source_branch=feature"),
+        vim.inspect(commands[2])
+    )
+    assert(
+        has(commands[3], "projects/:id/merge_requests/5/discussions?per_page=100"),
+        vim.inspect(commands[3])
+    )
+    assert(glab.author == "me" and glab.merge.iid == 5, vim.inspect(glab))
+    assert(#threads == 1, vim.inspect(threads))
+    local thread = threads[1]
+    assert(
+        thread.id == "d1"
+            and thread.path == "a.lua"
+            and thread.line == 3
+            and thread.commit == "head",
+        vim.inspect(thread)
+    )
+    assert(
+        #thread.comments == 2
+            and thread.comments[2].author == "me"
+            and thread.comments[2].time == Integration.epoch("2026-03-04T05:06:07Z"),
+        vim.inspect(thread.comments)
+    )
+end
+
+function T.glab_says_when_the_branch_has_no_merge_request()
+    local glab = faked("glab", { { username = "me" }, {} })
+    local threads, reason = unpack(called(function(callback)
+        glab:threads("feature", callback)
+    end))
+    assert(
+        threads == nil and reason == "No merge request for feature",
+        vim.inspect({ threads, reason })
+    )
+end
+
+-- Notes on the discussion, and a new discussion at the merge request's latest version.
+function T.glab_writes_notes_and_discussions()
+    local merge =
+        { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
+    local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { merge },
+        {},
+        note,
+        { id = "d9", notes = { note } },
+        note,
+        true,
+    })
+    called(function(callback)
+        glab:threads("feature", callback)
+    end)
+    local thread =
+        { id = "d1", path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }
+    local reply = called(function(callback)
+        glab:reply(thread, "Thanks", callback)
+    end)[1]
+    local started = called(function(callback)
+        glab:start("feature", thread, "New", callback)
+    end)[1]
+    called(function(callback)
+        glab:edit(thread, 1, "Changed", callback)
+    end)
+    local deleted = called(function(callback)
+        glab:delete(thread, 1, callback)
+    end)[1]
+    local discussions = "projects/:id/merge_requests/5/discussions"
+    assert(
+        has(commands[4], discussions .. "/d1/notes") and has(commands[4], "body=Thanks"),
+        vim.inspect(commands[4])
+    )
+    for _, field in ipairs({
+        "position[base_sha]=base",
+        "position[start_sha]=start",
+        "position[head_sha]=head",
+        "position[new_path]=a.lua",
+        "position[new_line]=3",
+    }) do
+        assert(has(commands[5], field), vim.inspect(commands[5]))
+    end
+    assert(
+        has(commands[6], "PUT") and has(commands[6], discussions .. "/d1/notes/2"),
+        vim.inspect(commands[6])
+    )
+    assert(has(commands[7], "DELETE"), vim.inspect(commands[7]))
+    assert(
+        reply.id == 11 and started.id == "d9" and deleted == true,
+        vim.inspect({ reply, started, deleted })
+    )
+end
+
+return T

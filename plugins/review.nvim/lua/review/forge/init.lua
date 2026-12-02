@@ -44,6 +44,10 @@ M.load = guarded(function()
                 load_again = false
                 vim.schedule(M.load)
             end
+            -- Once, not on every load that finds none again.
+            if reason and reason ~= state.missing_reason then
+                warn(reason)
+            end
             state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
             for _, thread in ipairs(state.threads) do
                 if not thread.resolved then

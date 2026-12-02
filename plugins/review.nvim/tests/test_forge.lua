@@ -1405,20 +1405,33 @@ function T.empty_icons_and_signs_keep_threads_even()
     assert(counts == "1 +1 -2 ", vim.inspect(counts))
 end
 
+-- The status at the row under the thread at the line, then the next two it changes to, waiting for each like a
+-- spinner's frame.
+local function next_frames(buf, line, row)
+    local function frame()
+        local chunk = status_at(buf, line, row)
+        return chunk and chunk[2] == "ReviewThreadSending" and chunk[1] or nil
+    end
+    local frames = { frame() }
+    for _ = 1, 2 do
+        local last = frames[#frames]
+        vim.wait(500, function()
+            local now = frame()
+            return now ~= nil and now ~= last
+        end)
+        frames[#frames + 1] = frame()
+    end
+    return frames
+end
+
 -- Spinning, as a forge's process takes a while, then nothing once it is up to date.
 function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") }, 600)
     reply(3, "Sent")
     h.press("<CR>")
-    local frames = {}
-    for _ = 1, 3 do
-        -- The prompt, under the comment and a blank row.
-        local chunk = status_at(buf, 3, 4)
-        assert(chunk and chunk[2] == "ReviewThreadSending", vim.inspect(chunk))
-        frames[#frames + 1] = chunk[1]
-        vim.wait(160)
-    end
+    -- The prompt, under the comment and a blank row.
+    local frames = next_frames(buf, 3, 4)
     local posted_early = #stored_comments()
     vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
@@ -1449,12 +1462,7 @@ function T.a_reply_sending_spins_again_once_threads_show_again()
     require("review").toggle_threads()
     vim.wait(150)
     require("review").toggle_threads()
-    local frames = {}
-    for _ = 1, 3 do
-        local chunk = status_at(buf, 3, 4)
-        frames[#frames + 1] = chunk and chunk[1]
-        vim.wait(110)
-    end
+    local frames = next_frames(buf, 3, 4)
     vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
     end)

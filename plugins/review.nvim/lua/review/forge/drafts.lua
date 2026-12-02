@@ -88,6 +88,16 @@ function Drafts:sending_in(thread)
     return false
 end
 
+-- Whether each of the thread's comments is being deleted, which deletes the thread.
+function Drafts:deleting_all(thread)
+    for comment in ipairs(thread.comments) do
+        if self:get(thread, comment) ~= "" or not self:is_sending(Drafts.key(thread, comment)) then
+            return false
+        end
+    end
+    return #thread.comments > 0
+end
+
 -- Buffers
 
 -- The buffer to write the thread's comment of the index in, or its reply, with the text. Its first text is not a

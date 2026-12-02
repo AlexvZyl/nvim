@@ -2230,6 +2230,43 @@ function T.saving_an_emptied_comment_deletes_it()
     assert(not vim.tbl_contains(shown, "test"), vim.inspect(shown))
 end
 
+-- Deleting the only comment deletes the thread, so a reply sent meanwhile starts the thread again instead.
+function T.a_reply_while_the_only_comment_is_deleted_starts_a_thread()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf =
+        review({ thread(3, "Mine", { comments = { { author = "test", body = "Mine" } } }) }, 300)
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    local messages = notified(function()
+        h.input("dd")
+        h.input("<CR>")
+        h.input("G")
+        h.input("A")
+        h.input("Again<CR>")
+        vim.wait(2000, function()
+            return vim.tbl_contains(marked(buf)[3] or {}, "Again")
+        end)
+        vim.wait(400)
+    end)
+    local threads, shown = stored_threads(), marked(buf)[3]
+    local view = require("review.forge.state").open_view
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(#messages == 0, vim.inspect(messages))
+    assert(view and view.thread.id == threads[1].id, vim.inspect(view and view.thread))
+    assert(
+        #threads == 1
+            and threads[1].line == 3
+            and #threads[1].comments == 1
+            and threads[1].comments[1].body == "Again",
+        vim.inspect(threads)
+    )
+    assert(vim.deep_equal(shown, { "test", "Again" }), vim.inspect(shown))
+end
+
 -- While it is deleted, it shows as it will be: emptied, spinning on its header.
 function T.an_emptied_comment_shows_deleted_while_it_is_deleted()
     local buf, main = step_to_own_comment(nil, nil, 400)

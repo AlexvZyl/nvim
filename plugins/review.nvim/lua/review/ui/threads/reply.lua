@@ -41,6 +41,20 @@ function Reply.forget_unused()
     end))
 end
 
+-- A new thread with the reply as its draft, in place of the thread being deleted, which the view on it goes to.
+local function restart(thread, body)
+    local new =
+        vim.tbl_extend("force", thread, { id = "new:" .. thread.id, comments = {}, new = true })
+    state.drafts:drop(thread)
+    state.drafts:drop_buffers(thread, Drafts.key(thread))
+    state.drafts:keep(new, nil, body)
+    table.insert(state.new_threads, new)
+    if state.open_view and state.open_view.thread.id == thread.id then
+        state.open_view.thread = new
+    end
+    return new
+end
+
 -- Sends the body of the thread's comment of the index as its edit, deleting it when empty, or as the thread's reply.
 -- Spins while sending, and drops the draft once sent.
 function Reply.send(bufnr, line, thread, comment, body)
@@ -62,6 +76,12 @@ function Reply.send(bufnr, line, thread, comment, body)
         state.drafts:drop(thread, comment)
         Reply.forget_unused()
         return redraw()
+    end
+    -- The thread is gone once its comments are deleted, so a reply starts it again.
+    if not comment and state.drafts:deleting_all(thread) then
+        thread = restart(thread, body)
+        key = Drafts.key(thread)
+        marks.mark(bufnr)
     end
     local deleting = comment and body == ""
     state.drafts:send_started(key)

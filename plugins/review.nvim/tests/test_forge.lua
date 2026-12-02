@@ -2703,6 +2703,21 @@ function T.enter_in_a_thread_sends_the_marked_draft()
     )
 end
 
+-- Like on our comment, i on the reply's draft writes under the cursor, not at its end.
+function T.i_on_a_reply_draft_writes_under_the_cursor()
+    local buf, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    h.input("Thanks<Esc>")
+    h.input("i")
+    h.input("X<Esc>")
+    local rows = rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(rows[#rows] == "ThankXs", vim.inspect(rows))
+end
+
 -- Without a draft there is nothing to send, so it stays.
 function T.enter_in_a_thread_without_a_draft_does_nothing()
     local buf, main = step_to_own_comment()

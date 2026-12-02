@@ -176,7 +176,8 @@ function View:nearest_editable(key)
         nearest = {
             comment = comment,
             distance = distance,
-            start = comment and start,
+            -- The prompt's placeholder is no text to start in.
+            start = (comment or state.drafts:get(self.thread)) and start,
             last_row = last_row,
             mark_row = text.row,
         }

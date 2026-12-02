@@ -406,7 +406,7 @@ end
 function M.spin()
     if not spinner.timer then
         spinner.timer = vim.uv.new_timer()
-        spinner.timer:start(100, 100, vim.schedule_wrap(state.guarded(next_frame)))
+        spinner.timer:start(150, 150, vim.schedule_wrap(state.guarded(next_frame)))
     end
 end
 

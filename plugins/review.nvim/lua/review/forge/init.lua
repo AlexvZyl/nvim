@@ -17,6 +17,8 @@ local guarded, warn = state.guarded, state.warn
 -- The generation of the load not back yet, as loads wait for it, and whether one was asked for meanwhile.
 local loading_generation
 local load_again = false
+-- Called back by the next load to start, with its threads before they are drawn.
+local on_next_load = {}
 -- Loads the threads again every refresh interval.
 local refresh_timer
 
@@ -28,19 +30,21 @@ local function base_branch()
     return ref:match("^refs/heads/(.+)$") or ref:match("^refs/remotes/[^/]+/(.+)$")
 end
 
--- Loads the threads again, marking them.
-M.load = guarded(function()
+-- Loads the threads again, marking them. Calls back with them loaded, before they are drawn, from a load started
+-- after this.
+M.load = guarded(function(on_loaded)
     -- Stopped after an error.
     if not state.integration then
         return
     end
+    table.insert(on_next_load, on_loaded)
     -- A forge's process can take longer than the refresh interval. Then once more for what changed meanwhile.
     if loading_generation == state.generation then
         load_again = true
         return
     end
-    local loading = state.generation
-    loading_generation = loading
+    local loading, callbacks = state.generation, on_next_load
+    loading_generation, on_next_load = loading, {}
     local loaded = guarded(function(threads, reason)
         if loading ~= state.generation then
             return
@@ -59,6 +63,9 @@ M.load = guarded(function()
             if not thread.resolved then
                 state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1
             end
+        end
+        for _, callback in ipairs(callbacks) do
+            callback()
         end
         marks.mark_all()
         require("review.ui.panel").refresh()
@@ -127,7 +134,7 @@ function M.stop()
         state.open_view:close()
     end
     state.generation = state.generation + 1
-    load_again = false
+    load_again, on_next_load = false, {}
     if refresh_timer then
         refresh_timer:close()
         refresh_timer = nil

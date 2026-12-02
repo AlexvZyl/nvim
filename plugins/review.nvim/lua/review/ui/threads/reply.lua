@@ -87,15 +87,9 @@ function Reply.send(bufnr, line, thread, comment, body)
     state.drafts:send_started(key)
     marks.spin()
     redraw()
-    local function posted(result, reason)
-        if posting ~= state.generation then
-            return
-        end
+    -- Drops the draft and what it was, as the threads loaded have it now.
+    local function sent(result)
         state.drafts:send_done(key)
-        if reason then
-            redraw()
-            return state.warn(reason)
-        end
         state.drafts:drop(thread, comment)
         -- Loaded as the started thread instead, which the view on it goes to.
         if thread.new then
@@ -112,7 +106,20 @@ function Reply.send(bufnr, line, thread, comment, body)
             -- Posted, so no longer undone into a draft.
             state.drafts:drop_buffers(thread, key)
         end
-        require("review.forge").load()
+    end
+    local function posted(result, reason)
+        if posting ~= state.generation then
+            return
+        end
+        if reason then
+            state.drafts:send_done(key)
+            redraw()
+            return state.warn(reason)
+        end
+        -- Sending until loaded with it, so it spins until shown.
+        require("review.forge").load(function()
+            sent(result)
+        end)
     end
     local integration = assert(state.integration)
     -- An emptied comment is deleted.

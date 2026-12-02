@@ -1408,7 +1408,7 @@ end
 -- Spinning, as a forge's process takes a while, then nothing once it is up to date.
 function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    local buf = review({ thread(3, "Why?") }, 400)
+    local buf = review({ thread(3, "Why?") }, 600)
     reply(3, "Sent")
     h.press("<CR>")
     local frames = {}
@@ -1417,7 +1417,7 @@ function T.a_reply_spins_on_its_prompt_while_it_is_sent()
         local chunk = status_at(buf, 3, 4)
         assert(chunk and chunk[2] == "ReviewThreadSending", vim.inspect(chunk))
         frames[#frames + 1] = chunk[1]
-        vim.wait(110)
+        vim.wait(160)
     end
     local posted_early = #stored_comments()
     vim.wait(2000, function()
@@ -2630,6 +2630,47 @@ function T.the_thread_view_spins_while_sending()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(in_view and first and later and first ~= later, vim.inspect({ in_view, first, later }))
+end
+
+-- Until loaded again with what was sent, rather than pausing on a frame while it loads.
+function T.a_reply_spins_until_loaded_with_it()
+    local buf, main = review_to_step()
+    local integration = assert(require("review.forge.state").integration)
+    local load_threads = integration.threads
+    integration.threads = function(self, ...)
+        local args = { ... }
+        vim.defer_fn(function()
+            load_threads(self, unpack(args))
+        end, 500)
+    end
+    h.input("3G")
+    h.input("j")
+    h.input("i")
+    h.input("Sent<CR>")
+    local function reply_status()
+        local rows = rows_under(buf, 3)
+        return status_at(buf, 3, #rows - 1) or {}
+    end
+    vim.wait(1000, function()
+        return #stored_comments() == 2
+    end)
+    vim.wait(50)
+    local first = reply_status()
+    vim.wait(250)
+    local later = reply_status()
+    vim.wait(2000, function()
+        return vim.tbl_contains(marked(buf)[3] or {}, "Sent") and reply_status()[1] == nil
+    end)
+    local rows = rows_under(buf, 3)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(
+        first[2] == "ReviewThreadSending"
+            and later[2] == "ReviewThreadSending"
+            and first[1] ~= later[1],
+        vim.inspect({ first, later })
+    )
+    assert(rows[#rows] == "Reply" and vim.tbl_contains(rows, "Sent"), vim.inspect(rows))
 end
 
 -- In the last cell, but for the space after the text, but on the first row, left of the thread's.

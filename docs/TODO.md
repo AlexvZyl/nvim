@@ -12,7 +12,7 @@
 - [ ] Starting a review: how to tell which integration to use, like from the remote's host, and how to find the
   branch's existing pull or merge request.
 - [ ] Threads, open from the editing UI work:
-  - [ ] Starting a thread on a line without one.
+  - [x] Starting a thread on a line without one.
   - [ ] Stepping into a thread under the last line, and stepping in when typing fast.
     `vim.on_key` can catch each j and k and discard it, but must tell them from counts and keys like `fj` or `gj`.
   - [ ] Long draft lines wrap in the thread but not in the reply or edit float.
@@ -23,6 +23,13 @@
   with 900 deleted lines takes 235ms to attach, 175ms after a substitute over the file and 33ms per sideways scroll.
   Most of it is treesitter and setting the marks; joining spaces into chunks cut them 30% but saved only 2ms.
   Off-screen marks need their height so scrolling stays right.
+- [ ] Fallbacks for the icons without a Nerd Font, like plain characters, and how to tell when one is missing:
+  an option, or checking the font.
+- [ ] Highlights that set a look instead of linking, against the rule in AGENTS.md: the thread groups derived in
+  `config.lua` (the text, headers, statuses and rails on the threads' background), the `*CursorNr` and
+  `*DeleteBackground` groups, `ReviewPanelDeleted`'s strikethrough, the preview float's, and diagnostics combined
+  with a changed line's background. Most join one group's colour with another's background, which a link cannot,
+  so decide which to link and which to leave to default.nvim.
 - [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 - [ ] Look into reorganizing the layout: maybe everything into `ui` and `data`, instead of splitting on feature
   like `forge`.

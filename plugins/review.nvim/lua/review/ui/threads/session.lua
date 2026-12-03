@@ -151,7 +151,11 @@ end
 function Session:mount(buf)
     self.buf, self.placeholder = buf, nil
     vim.api.nvim_win_set_buf(self.winid, buf)
-    local options = {
+    self.window_options = {
+        -- Against :set, like a toggle of relative numbers, which option_set puts back.
+        number = false,
+        relativenumber = false,
+        statuscolumn = "",
         wrap = true,
         linebreak = true,
         showbreak = "NONE",
@@ -174,7 +178,7 @@ function Session:mount(buf)
             "SignColumn:ReviewThread",
         }, ","),
     }
-    for name, value in pairs(options) do
+    for name, value in pairs(self.window_options) do
         vim.wo[self.winid][name] = value
     end
     -- Once, as the buffers are kept.
@@ -194,6 +198,18 @@ function Session:mount(buf)
         })
     end
     self:mark_placeholder()
+end
+
+-- Puts back what :set changed in the thread's window, as it sets the current window too.
+function Session.option_set()
+    local open, option = state.open_thread, vim.fn.expand("<amatch>")
+    if
+        open
+        and vim.api.nvim_get_current_win() == open.winid
+        and open.window_options[option] ~= nil
+    then
+        vim.wo[open.winid][option] = open.window_options[option]
+    end
 end
 
 -- Drawing

@@ -621,6 +621,25 @@ function T.showing_from_inside_a_thread_shows_it()
     assert(filetype == "markdown" and shown:find("This", 1, true), filetype .. ": " .. shown)
 end
 
+-- Like a toggle of relative numbers in the config, which sets them for the current window with :set.
+function T.setting_line_numbers_in_a_thread_keeps_its_columns()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "This", { id = 3 }) })
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    require("review").next_thread()
+    local winid = require("review.forge.state").open_thread.winid
+    local textoff = vim.fn.getwininfo(winid)[1].textoff
+    vim.o.relativenumber = true
+    vim.o.statuscolumn = "%{v:relnum?v:relnum:v:lnum}  "
+    local window = vim.wo[winid]
+    local columns =
+        { window.relativenumber, window.statuscolumn, vim.fn.getwininfo(winid)[1].textoff }
+    vim.o.relativenumber, vim.o.statuscolumn = false, ""
+    finish()
+    assert(vim.deep_equal(columns, { false, "", textoff }), vim.inspect({ columns, textoff }))
+end
+
 -- From line 1 to a thread off screen, which the code scrolls to.
 function T.jumping_to_a_thread_off_screen_shows_it()
     h.repo(h.lines(200), h.edit(h.lines(200), { [150] = "mod 150" }))

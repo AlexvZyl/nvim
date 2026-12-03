@@ -4,6 +4,7 @@ require("review").setup({
         integration = "gh",
         times = true,
         comment_mode = "review",
+        rail = "│",
         rail_col = 1,
     },
 })

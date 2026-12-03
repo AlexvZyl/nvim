@@ -289,7 +289,7 @@ function T.threads_start_at_the_windows_first_cell()
     assert(
         textoff > 3
             and first[1] == config.options.forge.rail
-            and vim.deep_equal(first[2], { "Normal", "ReviewThreadRail" }),
+            and vim.deep_equal(first[2], { "ReviewThread", "ReviewThreadRail" }),
         vim.inspect({ textoff, first })
     )
     assert(window_col == text_col, vim.inspect({ window_col, text_col }))
@@ -2443,7 +2443,7 @@ function T.threads_have_the_rail_on_both_sides()
         local text = rail_row(row)
         assert(
             vim.startswith(text, rail)
-                and vim.deep_equal(closing[#closing], { rail, { "Normal", "ReviewThreadRail" } }),
+                and vim.deep_equal(closing[#closing], { rail, { "ReviewThread", "ReviewThreadRail" } }),
             vim.inspect(row)
         )
         assert(vim.fn.strdisplaywidth(text) == vim.fn.strdisplaywidth(rail_row(rows[1])), text)

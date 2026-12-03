@@ -139,7 +139,7 @@ local function draw_line(bufnr, line, threads, id)
         if #rails > 0 and options.border.top == "" and options.border.bottom == "" then
             local rail_width = vim.fn.strdisplaywidth(options.rail)
             local group = found.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
-            local edge = { options.rail, { "Normal", group .. "Rail" } }
+            local edge = { options.rail, { group, group .. "Rail" } }
             table.insert(virt_lines, {
                 edge,
                 { string.rep("─", thread_width - 2 * rail_width), { group, group .. "Rail" } },

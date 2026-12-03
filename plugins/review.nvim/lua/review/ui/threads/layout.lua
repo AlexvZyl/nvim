@@ -170,10 +170,10 @@ function M.rail(thread, layout)
             text = "ReviewThreadText",
         }
     local placeholder_group = "ReviewThreadPlaceholder"
-    -- The rail's cell has Normal's background, as the rail is at its edge, then three spaces in the threads'.
+    -- The rail's cell, then three spaces, on the threads' background.
     local edge = layout.bare and "" or options.rail
     local rail = {
-        { edge, { "Normal", groups.rail_fg } },
+        { edge, { groups.rail, groups.rail_fg } },
         { "   ", groups.rail },
     }
     -- On the first row of the text being written, the icon in the middle of the spaces.

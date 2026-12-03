@@ -75,6 +75,15 @@ function T.reviewing_a_file_since_review_clears_it()
     assert(vim.deep_equal(undone, { 3, 9 }), vim.inspect(undone))
 end
 
+function T.resetting_since_review_shows_everything_again()
+    local buf = setup(true)
+    require("review").view("since_review")
+    vim.cmd("ReviewReset")
+    local since = signed(buf)
+    finish()
+    assert(vim.deep_equal(since, { 3, 9 }), vim.inspect(since))
+end
+
 -- Like after a force push, once git pruned the blob the file was reviewed at.
 function T.since_review_shows_everything_when_the_reviewed_blob_is_gone()
     local buf = setup(true)

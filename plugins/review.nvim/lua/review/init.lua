@@ -111,7 +111,9 @@ end
 
 M.reset = when_active(function()
     if session.reload() then
+        local repo_paths = vim.tbl_keys(session.by_repo_path)
         session.reset_progress()
+        require("review.ui.render").review_changed(repo_paths)
         require("review.ui.panel").refresh()
     end
 end)

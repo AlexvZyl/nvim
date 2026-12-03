@@ -229,6 +229,11 @@ function T.resetting_forgets_the_reviewed_files()
     )
 end
 
+-- Whether the paths are of one file, as macOS's temporary directory is under a symlink, /var to /private/var.
+local function same_file(a, b)
+    return vim.uv.fs_realpath(a) == vim.uv.fs_realpath(b)
+end
+
 -- From a directory in the repo, only the files under it, by their path from there.
 function T.reviewing_from_a_directory_lists_the_files_under_it()
     local root = h.repo(h.lines(5), h.lines(6))
@@ -246,7 +251,7 @@ function T.reviewing_from_a_directory_lists_the_files_under_it()
     teardown()
     vim.cmd.cd(root)
     assert(#listed == 1 and listed[1]:match("inner.txt$"), vim.inspect(listed))
-    assert(opened == vim.fs.normalize(root .. "/sub/inner.txt"), opened)
+    assert(same_file(opened, root .. "/sub/inner.txt"), opened)
     assert(
         vim.deep_equal(reviewed, { "" }) and saved:find('"sub/inner.txt"', 1, true),
         vim.inspect({ reviewed, saved })
@@ -265,7 +270,7 @@ function T.changing_directory_keeps_opening_the_right_file()
     local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
     teardown()
     vim.cmd.cd(root)
-    assert(opened == vim.fs.normalize(root .. "/sub/inner.txt"), opened)
+    assert(same_file(opened, root .. "/sub/inner.txt"), opened)
     assert(#listed == 1 and listed[1]:match("inner.txt$"), vim.inspect(listed))
 end
 
@@ -279,7 +284,7 @@ function T.changing_to_another_repo_reviews_it()
     local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
     local git_dir = require("review.session").git_dir
     teardown()
-    assert(git_dir == vim.fs.normalize(other .. "/.git"), git_dir)
+    assert(same_file(git_dir, other .. "/.git"), git_dir)
     assert(#listed == 1 and listed[1]:match("other.txt$"), vim.inspect(listed))
 end
 

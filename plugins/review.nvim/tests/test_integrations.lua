@@ -452,15 +452,22 @@ function T.glab_writes_notes_and_discussions()
         has(commands[4], discussions .. "/d1/notes") and has(commands[4], "body=Thanks"),
         vim.inspect(commands[4])
     )
-    for _, field in ipairs({
-        "position[base_sha]=base",
-        "position[start_sha]=start",
-        "position[head_sha]=head",
-        "position[new_path]=a.lua",
-        "position[new_line]=3",
-    }) do
-        assert(has(commands[5], field), vim.inspect(commands[5]))
-    end
+    local position = vim.iter(commands[5]):find(function(arg)
+        return arg:match("^position=")
+    end)
+    assert(position, vim.inspect(commands[5]))
+    assert(
+        vim.deep_equal(vim.json.decode(position:sub(#"position=" + 1)), {
+            position_type = "text",
+            base_sha = "base",
+            start_sha = "start",
+            head_sha = "head",
+            old_path = "a.lua",
+            new_path = "a.lua",
+            new_line = 3,
+        }),
+        position
+    )
     assert(
         has(commands[6], "PUT") and has(commands[6], discussions .. "/d1/notes/2"),
         vim.inspect(commands[6])

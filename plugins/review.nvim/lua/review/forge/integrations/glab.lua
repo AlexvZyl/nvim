@@ -113,28 +113,17 @@ function Glab:start(_, thread, body, callback)
         return
     end
     local refs = self.merge.diff_refs or {}
+    local position = vim.json.encode({
+        position_type = "text",
+        base_sha = refs.base_sha or "",
+        start_sha = refs.start_sha or "",
+        head_sha = refs.head_sha or thread.commit,
+        old_path = thread.path,
+        new_path = thread.path,
+        new_line = thread.line,
+    })
     self:run(
-        api(
-            "-X",
-            "POST",
-            endpoint,
-            "-f",
-            "body=" .. body,
-            "-f",
-            "position[position_type]=text",
-            "-f",
-            "position[base_sha]=" .. (refs.base_sha or ""),
-            "-f",
-            "position[start_sha]=" .. (refs.start_sha or ""),
-            "-f",
-            "position[head_sha]=" .. (refs.head_sha or thread.commit),
-            "-f",
-            "position[old_path]=" .. thread.path,
-            "-f",
-            "position[new_path]=" .. thread.path,
-            "-F",
-            "position[new_line]=" .. thread.line
-        ),
+        api("-X", "POST", endpoint, "-f", "body=" .. body, "-F", "position=" .. position),
         function(result, reason)
             local thread = result and thread_of(result)
             callback(thread, not thread and (reason or "GitLab gave no line for the thread") or nil)

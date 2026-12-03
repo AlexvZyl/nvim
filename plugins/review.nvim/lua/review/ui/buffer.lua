@@ -22,7 +22,7 @@ local syntax = require("review.ui.syntax")
 ---@field style_key string? The style deleted lines were drawn with
 ---@field gutter_width integer? Width of the number and sign columns
 ---@field number_padding integer? Cells after the line number
----@field gutter_layout { lead: integer, statuscolumn: boolean }? Cells before the sign, and whether a statuscolumn draws it
+---@field gutter_layout { lead: integer, statuscolumn: boolean }? Cells before the sign, and if a statuscolumn draws it
 ---@field rendered_lines string[]? What was last rendered
 ---@field rendered_diff Diff?
 ---@field rendered_tick integer?
@@ -133,9 +133,8 @@ function Buffer.statuscolumn()
     return sign
 end
 
--- The number and sign columns as chunks, for virtual lines: the sign after the layout's lead cells, in the two of
--- the sign column over its background, which under a statuscolumn is the line number's. With number_text, it goes
--- where the number does when it fits, and the number column gets the line's background.
+-- The number and sign columns as chunks, for virtual lines: the sign over the sign column's background, or the line
+-- number's under a statuscolumn. number_text goes where the number does when it fits, on the line's background.
 local function gutter_chunks(gutter_width, number_padding, layout, uncommitted, kind, number_text)
     local text, group = sign_text(uncommitted), "Review" .. (uncommitted and "Local" or "") .. kind
     text = text .. string.rep(" ", math.max(2 - vim.fn.strdisplaywidth(text), 0))

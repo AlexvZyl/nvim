@@ -194,6 +194,23 @@ function T.deleted_lines_with_control_characters_wrap_at_the_window()
     assert(#rows > 1 and widest <= width, vim.inspect({ #rows, widest, width }))
 end
 
+-- Without a sign column the sign takes its one cell, so the rows still fit the window.
+function T.deleted_lines_without_a_sign_column_fit_the_window()
+    h.repo({ ("x"):rep(500), "keep" }, { "keep" })
+    vim.wo.signcolumn = "no"
+    local buf = h.open()
+    local width = vim.api.nvim_win_get_width(0)
+    local widest = 0
+    for _, chunks in ipairs(h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines) do
+        local text = table.concat(vim.tbl_map(function(chunk)
+            return chunk[1]
+        end, chunks))
+        widest = math.max(widest, vim.api.nvim_strwidth(vim.trim(text)))
+    end
+    vim.wo.signcolumn = "auto"
+    assert(widest <= width, vim.inspect({ widest, width }))
+end
+
 function T.deleted_lines_follow_wrap_being_turned_off()
     h.repo({ ("word "):rep(100), "keep" }, { "keep" })
     h.review("file.txt")

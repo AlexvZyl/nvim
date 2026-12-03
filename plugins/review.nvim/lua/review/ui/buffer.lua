@@ -137,7 +137,9 @@ end
 -- number's under a statuscolumn. number_text goes where the number does when it fits, on the line's background.
 local function gutter_chunks(gutter_width, number_padding, layout, uncommitted, kind, number_text)
     local text, group = sign_text(uncommitted), "Review" .. (uncommitted and "Local" or "") .. kind
-    text = text .. string.rep(" ", math.max(2 - vim.fn.strdisplaywidth(text), 0))
+    -- Up to the sign column's two cells, which a window without one has no room for.
+    local sign_cells = math.min(2, gutter_width - layout.lead)
+    text = text .. string.rep(" ", math.max(sign_cells - vim.fn.strdisplaywidth(text), 0))
     local space = gutter_width - layout.lead - vim.fn.strdisplaywidth(text)
     local chunks = {
         { string.rep(" ", layout.lead), hl_ids.LineNr },

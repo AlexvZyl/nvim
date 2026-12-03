@@ -85,6 +85,11 @@ end
 
 local default_border = vim.deepcopy(config.options.forge.border)
 
+-- Cells from the thread's left edge to its text: the rail, then two spaces.
+local function text_col_in_thread()
+    return vim.fn.strdisplaywidth(config.options.forge.rail.left .. "  ")
+end
+
 -- Where the current window's text starts on screen, after its columns.
 local function text_left()
     return vim.fn.win_screenpos(0)[2] + vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
@@ -284,7 +289,7 @@ function T.threads_start_at_the_windows_first_cell()
     h.input("10G")
     h.input("j")
     local window_col = text_left() - vim.fn.win_screenpos(main)[2]
-    local text_col = vim.fn.strdisplaywidth(config.options.forge.rail.left .. "   ")
+    local text_col = text_col_in_thread()
     vim.api.nvim_set_current_win(main)
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
@@ -322,7 +327,7 @@ function T.rail_col_moves_the_rail_right()
         assert(vim.deep_equal(row[1], { " ", "Normal" }), vim.inspect(row))
     end
     assert(rows[2][2][1] == config.options.forge.rail.left, vim.inspect(rows[2]))
-    local text_col = 1 + vim.fn.strdisplaywidth(config.options.forge.rail.left .. "   ")
+    local text_col = 1 + text_col_in_thread()
     assert(window_col == text_col, vim.inspect({ window_col, text_col }))
 end
 
@@ -631,7 +636,8 @@ function T.setting_line_numbers_in_a_thread_keeps_its_columns()
     vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     require("review").next_thread()
-    local winid = require("review.forge.state").open_thread.winid
+    local open = require("review.forge.state").open_thread
+    local winid, kept = open.winid, open.window_options.statuscolumn
     local textoff = vim.fn.getwininfo(winid)[1].textoff
     vim.o.relativenumber = true
     vim.o.statuscolumn = "%{v:relnum?v:relnum:v:lnum}  "
@@ -640,7 +646,7 @@ function T.setting_line_numbers_in_a_thread_keeps_its_columns()
         { window.relativenumber, window.statuscolumn, vim.fn.getwininfo(winid)[1].textoff }
     vim.o.relativenumber, vim.o.statuscolumn = false, ""
     finish()
-    assert(vim.deep_equal(columns, { false, "", textoff }), vim.inspect({ columns, textoff }))
+    assert(vim.deep_equal(columns, { false, kept, textoff }), vim.inspect({ columns, textoff }))
 end
 
 -- From the float, wincmd moves to the window under it, the code, rather than the one beside it.
@@ -1466,7 +1472,8 @@ function T.the_reply_opens_over_the_prompt()
         -- Past the empty first row.
         vim.fn.screenpos(main, 3, 1).row + border_rows("top") + 1 + prompt_row
     -- After the rail and its spaces, from the window's first column.
-    local float_left, prompt_left = text_left(), vim.fn.win_screenpos(main)[2] + 4
+    local float_left, prompt_left =
+        text_left(), vim.fn.win_screenpos(main)[2] + text_col_in_thread()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(float.relative ~= "", vim.inspect(float))
@@ -1798,7 +1805,8 @@ function T.j_on_a_threads_line_steps_into_its_first_comment_over_its_text()
     vim.cmd.redraw()
     local view_top, view_left = vim.fn.win_screenpos(0)[1], text_left()
     -- Under the top row and the comment's header, after the rail and its spaces.
-    local text_top, text_left = section_top(main, 3, 3), vim.fn.win_screenpos(main)[2] + 4
+    local text_top, text_left =
+        section_top(main, 3, 3), vim.fn.win_screenpos(main)[2] + text_col_in_thread()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(stepped_in and cursor == 1, vim.inspect({ stepped_in, cursor }))
@@ -2249,7 +2257,10 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
     local rows = screen_rows()
     local cursor_row = vim.fn.screenpos(0, vim.fn.line("."), vim.fn.col(".")).row
     finish()
-    assert(vim.startswith((rows[1]:gsub("^<<<", "")), "word17 ") and rows[7] == "word59 word60", vim.inspect(rows))
+    assert(
+        vim.startswith((rows[1]:gsub("^<<<", "")), "word18 ") and rows[6] == "word58 word59 word60",
+        vim.inspect(rows)
+    )
     assert(cursor_row == top, vim.inspect({ cursor_row, top }))
 end
 
@@ -2576,7 +2587,7 @@ function T.i_on_your_comment_edits_it_over_its_text()
     vim.cmd.redraw()
     local float_top, text_top =
         vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + 6 + border_rows("top")
-    local float_left, text_col = text_left(), vim.fn.win_screenpos(main)[2] + 4
+    local float_left, text_col = text_left(), vim.fn.win_screenpos(main)[2] + text_col_in_thread()
     h.input(" more<Esc>")
     h.input("<CR>")
     vim.wait(1000, function()
@@ -2754,7 +2765,7 @@ local function marks_after_rail(buf, line)
     return vim.tbl_map(function(chunks)
         for i, chunk in ipairs(chunks) do
             if chunk[1] == config.options.forge.rail.left then
-                return chunks[i + 2]
+                return chunks[i + 1]
             end
         end
     end, thread_rows(buf, line))
@@ -2790,10 +2801,10 @@ function T.the_editable_text_i_goes_to_has_the_selected_icon_on_its_first_row()
     assert(vim.deep_equal(on_prompt, { 8 }), vim.inspect(on_prompt))
     assert(vim.deep_equal(closed, {}), vim.inspect(closed))
     assert(vim.deep_equal(chunk[2], { "ReviewThread", "ReviewThreadEditable" }), vim.inspect(chunk))
-    -- Spaced like the rows' text, a space on each side.
+    -- Against the rail, a space before the text.
     local options = config.options.forge
     assert(
-        vim.startswith(prompt_row, options.rail.left .. " " .. options.selected_icon .. " Reply"),
+        vim.startswith(prompt_row, options.rail.left .. options.selected_icon .. " Reply"),
         vim.inspect(prompt_row)
     )
     local editable_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadEditable", link = false })

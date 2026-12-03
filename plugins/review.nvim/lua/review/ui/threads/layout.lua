@@ -170,17 +170,16 @@ function M.rail(thread, layout)
             text = "ReviewThreadText",
         }
     local placeholder_group = "ReviewThreadPlaceholder"
-    -- The rail's cell, then three spaces, on the threads' background.
+    -- The rail's cell, then two spaces, on the threads' background.
     local edge = layout.bare and "" or options.rail.left
     local right_edge = { layout.bare and "" or options.rail.right, { groups.rail, groups.rail_fg } }
     local rail = {
         { edge, { groups.rail, groups.rail_fg } },
-        { "   ", groups.rail },
+        { "  ", groups.rail },
     }
-    -- On the first row of the text being written, the icon in the middle of the spaces.
+    -- On the first row of the text being written, the icon in the first of the spaces.
     local selected_rail = {
         rail[1],
-        { " ", groups.rail },
         { M.cell(options.selected_icon), { groups.rail, "ReviewThreadEditable" } },
         { " ", groups.rail },
     }
@@ -322,7 +321,7 @@ function M.rail(thread, layout)
         used = used + vim.fn.strdisplaywidth(text)
     end
     vim.list_extend(top_row, {
-        { string.rep(" ", inner + 2 - used), groups.text },
+        { string.rep(" ", inner + 1 - used), groups.text },
         thread_status,
     })
     table.insert(rows, top_row)

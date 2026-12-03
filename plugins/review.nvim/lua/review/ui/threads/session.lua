@@ -17,14 +17,15 @@ local state = require("review.forge.state")
 ---@field dirty boolean? Whether its section was changed when last drawn
 ---@field placeholder string|false? The placeholder shown over its section
 ---@field leave_autocmd integer? Closes it once the cursor leaves it
+---@field selected boolean? Whether its section is the text i goes to, for the icon in its column
+---@field window_options table<string, any> Its window's options, put back after :set
 local Session = {}
--- The rail's spaces before a section's text, which its window covers too.
+-- The rail and its spaces before a section's text, which its window covers too, drawing the rail itself.
 local gutter = 3
 Session.__index = Session
 
 local augroup = vim.api.nvim_create_augroup("review_thread_session", { clear = true })
 local placeholder_namespace = vim.api.nvim_create_namespace("review_input_placeholder")
-local selected_namespace = vim.api.nvim_create_namespace("review_thread_selected")
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
 local function go_to_line(winid, line)
@@ -155,27 +156,22 @@ function Session:mount(buf)
         -- Against :set, like a toggle of relative numbers, which option_set puts back.
         number = false,
         relativenumber = false,
-        statuscolumn = "",
+        -- The rail and its spaces, drawn by column(), so smoothscroll's <<< goes there rather than over the text.
+        statuscolumn = "%{%v:lua.require'review.ui.threads.session'.column()%}",
         wrap = true,
         linebreak = true,
         showbreak = "NONE",
         breakindent = false,
         scrolloff = 0,
         smoothscroll = true,
-        -- The rail's spaces, the selected icon's in the sign column, so smoothscroll's <<< goes there rather than
-        -- over the text.
-        foldcolumn = "1",
-        signcolumn = "yes:1",
+        foldcolumn = "0",
+        signcolumn = "no",
         winhighlight = self.thread.resolved and table.concat({
             "Normal:ReviewThreadResolved",
             "NormalFloat:ReviewThreadResolved",
-            "FoldColumn:ReviewThreadResolved",
-            "SignColumn:ReviewThreadResolved",
         }, ",") or table.concat({
             "Normal:ReviewThreadText",
             "NormalFloat:ReviewThreadText",
-            "FoldColumn:ReviewThread",
-            "SignColumn:ReviewThread",
         }, ","),
     }
     for name, value in pairs(self.window_options) do
@@ -256,15 +252,25 @@ end
 
 -- The selected icon on the first row when it is this section, as the layout draws it under the window.
 function Session:mark_selected()
-    vim.api.nvim_buf_clear_namespace(self.buf, selected_namespace, 0, -1)
     local active = self:active()
-    if active.selected == active.section then
-        local icon = layout.cell(require("review.config").options.forge.selected_icon)
-        vim.api.nvim_buf_set_extmark(self.buf, selected_namespace, 0, 0, {
-            sign_text = icon,
-            sign_hl_group = "ReviewThreadEditable",
-        })
-    end
+    self.selected = active.selected == active.section
+end
+
+-- The window's column: the rail, then the selected icon on the first row of the text i goes to, then a space.
+function Session.column()
+    local open, options = state.open_thread, require("review.config").options.forge
+    local resolved = open and open.thread.resolved
+    local icon = open
+        and open.selected
+        and vim.v.lnum == 1
+        and vim.v.virtnum == 0
+        and "%#ReviewThreadEditable#" .. layout.cell(options.selected_icon)
+    return ("%%#%s#%s%s%%#%s# "):format(
+        resolved and "ReviewThreadResolvedRail" or "ReviewThreadRail",
+        options.rail.left,
+        icon or " ",
+        resolved and "ReviewThreadResolved" or "ReviewThreadText"
+    )
 end
 
 function Session:show_from(skipped, height)

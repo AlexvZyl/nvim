@@ -42,6 +42,9 @@ function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     h.repo(h.lines(3), h.edit(h.lines(3), { [2] = ("long "):rep(60) }))
     local buf = h.open()
     vim.wo.statuscolumn = "%{%v:lua.require'review'.statuscolumn()%}"
+    -- Settled, as deleted lines lead their sign with a space under a statuscolumn.
+    h.flush()
+    require("review.ui.render").settled()
     h.flush()
     local wincol = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].wincol
     local row = vim.fn.screenpos(0, 2, 1).row
@@ -424,6 +427,36 @@ function T.deleted_lines_have_a_dot_for_a_number()
                 and columns[4] == "ReviewDeleteNumber",
             statuscolumn .. vim.inspect(columns)
         )
+    end
+end
+
+-- The sign of deleted lines in the column of changed lines' signs, after a fold column too.
+function T.deleted_lines_have_their_sign_in_the_sign_column()
+    for _, statuscolumn in ipairs({ "", "%#LineNr# %*%s%=%{v:lnum}%*  " }) do
+        for _, foldcolumn in ipairs({ "0", "2" }) do
+            h.repo(h.lines(12), h.edit(h.lines(12), { [4] = false, [8] = "mod 8" }))
+            vim.wo.number, vim.wo.signcolumn = true, "yes"
+            vim.wo.statuscolumn, vim.wo.foldcolumn = statuscolumn, foldcolumn
+            h.open()
+            h.flush()
+            local function sign_column(screen_row)
+                local wincol = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].wincol
+                for column = wincol, wincol + textoff() - 1 do
+                    if vim.fn.screenstring(screen_row, column) == h.sign(false) then
+                        return column
+                    end
+                end
+            end
+            local deleted, changed =
+                sign_column(vim.fn.screenpos(0, 4, 1).row - 1),
+                sign_column(vim.fn.screenpos(0, 7, 1).row)
+            vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn, vim.wo.foldcolumn =
+                false, "auto", "", "0"
+            assert(
+                deleted and deleted == changed,
+                vim.inspect({ statuscolumn, foldcolumn, deleted, changed })
+            )
+        end
     end
 end
 

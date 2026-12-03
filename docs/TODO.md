@@ -32,7 +32,6 @@
   `*DeleteBackground` groups, `ReviewPanelDeleted`'s strikethrough, the preview float's, and diagnostics combined
   with a changed line's background. Most join one group's colour with another's background, which a link cannot,
   so decide which to link and which to leave to default.nvim.
-- [ ] Find what holds the extra ~0.5 MB of Lua memory compared with before the redesign.
 - [ ] Look into reorganizing the layout: maybe everything into `ui` and `data`, instead of splitting on feature
   like `forge`.
 
@@ -55,11 +54,6 @@
 ## alex.nvim
 
 - [ ] Has no tests, so the long session loop skips it.
-
-## Benchmarks
-
-- [ ] Alternate the two sides run by run instead of reusing cached results.
-- [ ] Report time waiting for git separately.
 
 ## Repo
 

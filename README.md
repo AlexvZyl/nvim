@@ -11,7 +11,7 @@ This repository started as my personal neovim config.  I ended up hand-rolling s
 ## Some notes
 
 - I am not setting up my packages in the way that is described by `lazy.nvim`.  I am trying to keep my configs "package manager agnostic" as far as possible.
-- I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is easier to keep track of everything and prevent conflicts.
+- I try to keep all of the key bindings in [one file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/keymaps.lua) so that it is simpler to keep track of everything and prevent conflicts.
 - Refer to [this file](https://github.com/AlexvZyl/nvim/blob/main/plugins/alex.nvim/lua/alex/native/lsp.lua) for setting up LSPs.
 
 ## Plugins

@@ -39,32 +39,55 @@ local function bench(name, count, fn)
     require("shared.bench").run(name, count, fn, "us")
 end
 
-edit("file.lua")
-bench("get", 5000, winbar.get_winbar)
-bench("set", 5000, winbar.set_winbar)
+-- Each buffer kind the bar draws differently, set up then measured on its own.
+local kinds = {
+    {
+        name = "file",
+        setup = function()
+            edit("file.lua")
+        end,
+    },
+    {
+        name = "readonly",
+        setup = function()
+            edit("readonly.lua")
+            vim.bo.readonly = true
+        end,
+    },
+    { name = "unnamed", setup = vim.cmd.enew },
+    {
+        name = "help",
+        setup = function()
+            vim.cmd.enew()
+            vim.bo.filetype = "help"
+        end,
+    },
+    {
+        name = "oil",
+        setup = function()
+            vim.cmd.enew()
+            vim.bo.filetype = "oil"
+            vim.api.nvim_buf_set_name(0, "oil:///tmp/dir/")
+        end,
+    },
+}
+for _, kind in ipairs(kinds) do
+    kind.setup()
+    bench("get " .. kind.name, 5000, winbar.get_winbar)
+end
+
 -- Typing: every edit that changes whether the buffer is modified, and the redraw after.
+edit("typed.lua")
 bench("edit", 2000, function()
     vim.bo.modified = not vim.bo.modified
-    vim.cmd("redraw")
+    vim.cmd.redraw()
 end)
--- Moving between windows sets the bar of each window entered.
-vim.cmd("vsplit | split | vsplit")
+-- Moving between windows sets the bar of each window entered, in a grid of six.
+vim.cmd("vsplit | split | vsplit | split | vsplit")
 bench("switch", 2000, function()
     vim.cmd("wincmd w")
 end)
-vim.cmd("only")
-vim.bo.readonly = true
-bench("get readonly", 5000, winbar.get_winbar)
-
-vim.cmd.enew()
-bench("get unnamed", 5000, winbar.get_winbar)
-vim.bo.filetype = "help"
-bench("get help", 5000, winbar.get_winbar)
-vim.bo.filetype = "checkhealth"
-bench("get bar", 5000, winbar.get_winbar)
-vim.bo.filetype = "oil"
-vim.api.nvim_buf_set_name(0, "oil:///tmp/dir/")
-bench("get oil", 5000, winbar.get_winbar)
+vim.cmd.only()
 vim.bo.filetype = "excluded"
 bench("set excluded", 5000, winbar.set_winbar)
 

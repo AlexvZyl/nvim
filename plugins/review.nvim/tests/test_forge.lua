@@ -641,6 +641,69 @@ function T.long_comments_wrap_at_the_max_width_keeping_lines_that_fit()
     end
 end
 
+-- Rows wrap where the section's window wraps them, like after - and / in a URL, so stepping in shifts nothing.
+function T.comments_wrap_like_the_window_that_edits_them()
+    local lines = {
+        "🟠 **medium - style**",
+        "The example parser reads `input_file` (line 12) twice in a row. "
+            .. "This change copies it into the new `output_file` writer (line 30). "
+            .. "Anyone reading the code can follow it.",
+        "*Posted by [Example Bot]"
+            .. "(https://example.com/some-group/sub-project/review-tool) "
+            .. "a1b2c3d4 using model-name-1-2 at e5f6a7b8*",
+        "    indented, then a long tail of words that has to wrap somewhere along the way, at some point",
+        "a-b/c.d e,f;g:h?i!j@k*l+m n--o//p..q a-b/c.d e,f;g:h?i!j@k*l+m n--o//p..q a-b/c.d e,f;g:h?i!j",
+        "漢字 " .. ("漢"):rep(30) .. " end, with words after the wide ones",
+    }
+    local layout = require("review.ui.threads.layout")
+    -- Wider than any thread, as a float is cut to the editor.
+    vim.o.columns = 200
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    local win = vim.api.nvim_open_win(buf, false, {
+        relative = "editor",
+        row = 0,
+        col = 0,
+        width = 10,
+        height = 10,
+        style = "minimal",
+    })
+    for name, value in pairs({ wrap = true, linebreak = true, showbreak = "NONE", breakindent = false }) do
+        vim.wo[win][name] = value
+    end
+    local mismatches = {}
+    for window_width = 30, 100, 7 do
+        local thread = { id = 1, comments = { { author = "r", body = table.concat(lines, "\n") } } }
+        local rows, _, texts = layout.rail(thread, { gutter = {}, window_width = window_width })
+        local text = texts[1]
+        vim.api.nvim_win_set_width(win, text.width)
+        local expected = {}
+        for lnum, line in ipairs(lines) do
+            local by_row, last = {}, -1
+            for col, char in line:gmatch("()([%z\1-\127\194-\244][\128-\191]*)") do
+                local row = math.floor((vim.fn.virtcol({ lnum, col }, true, win)[1] - 1) / text.width)
+                by_row[row] = (by_row[row] or "") .. char
+                last = math.max(last, row)
+            end
+            for row = 0, last do
+                table.insert(expected, vim.trim(by_row[row] or ""))
+            end
+        end
+        local actual = {}
+        for row = text.row, text.row + text.rows - 1 do
+            local joined = table.concat(vim.tbl_map(function(chunk)
+                return chunk[1]
+            end, rows[row]))
+            table.insert(actual, vim.trim((joined:gsub(config.options.forge.rail, ""))))
+        end
+        if not vim.deep_equal(actual, expected) then
+            table.insert(mismatches, { width = text.width, actual = actual, expected = expected })
+        end
+    end
+    vim.api.nvim_win_close(win, true)
+    assert(#mismatches == 0, vim.inspect(mismatches[1]))
+end
+
 -- By cells, as each of these takes two.
 function T.long_words_of_wide_characters_wrap_at_the_max_width()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

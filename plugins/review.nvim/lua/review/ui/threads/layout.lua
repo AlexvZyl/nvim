@@ -51,44 +51,67 @@ local function row_spans(paragraph, first, last, line_hls)
     return spans
 end
 
--- The text split into rows of at most the width, at words, like 'linebreak', which keeps the space after a word on
--- its row. Lines that fit stay as they are, keeping code aligned.
+-- The byte ranges of the paragraph's rows of at most the width, where 'linebreak' breaks them, so the window
+-- editing it wraps it the same: after a 'breakat' character when the word after it, with the 'breakat' characters
+-- ending that word, would not fit the row. Not in leading 'breakat' characters, like indents.
+local function break_rows(paragraph, width)
+    local breakat = vim.o.breakat
+    local chars = {}
+    for start, char in paragraph:gmatch("()([%z\1-\127\194-\244][\128-\191]*)") do
+        local breaks = #char == 1 and breakat:find(char, 1, true) ~= nil
+        local cells = #char == 1 and 1 or vim.api.nvim_strwidth(char)
+        local last = start + #char - 1
+        table.insert(chars, { first = start, last = last, cells = cells, breaks = breaks })
+    end
+    local indent = 1
+    while chars[indent] and chars[indent].breaks do
+        indent = indent + 1
+    end
+    local ranges, row_first, row_end, vcol = {}, 1, width, 0
+    for i, char in ipairs(chars) do
+        -- Too wide for what is left of the row, like a wide character at its end.
+        if vcol + char.cells > row_end and vcol > row_end - width then
+            table.insert(ranges, { row_first, char.first - 1 })
+            row_first, vcol, row_end = char.first, row_end, row_end + width
+        end
+        local size, after = char.cells, chars[i + 1]
+        if i >= indent and char.breaks and after and not after.breaks then
+            local vcol2, j = vcol, i + 1
+            while chars[j] and (chars[j].breaks or j == i + 1 or not chars[j - 1].breaks) do
+                vcol2 = vcol2 + chars[j].cells
+                if vcol2 >= row_end - (char.cells - 1) then
+                    size = row_end - vcol
+                    break
+                end
+                j = j + 1
+            end
+        end
+        vcol = vcol + size
+        if vcol >= row_end then
+            table.insert(ranges, { row_first, char.last })
+            row_first, row_end = char.last + 1, row_end + width
+        end
+    end
+    if row_first <= #paragraph or #ranges == 0 then
+        table.insert(ranges, { row_first, #paragraph })
+    end
+    return ranges
+end
+
+-- The text split into rows of at most the width, like the window editing it wraps them.
 local function wrap(text, width, markdown)
     local expanded = text:gsub("\t", "    ")
     local highlights = markdown and highlight_markdown(expanded) or nil
     local rows = {}
     for line, paragraph in ipairs(vim.split(expanded, "\n", { plain = true })) do
-        local count, line_hls = #rows, highlights and highlights[line]
-        local function add(first, last)
+        local line_hls = highlights and highlights[line]
+        local ranges = vim.fn.strdisplaywidth(paragraph) <= width and { { 1, #paragraph } }
+            or break_rows(paragraph, width)
+        for _, range in ipairs(ranges) do
             table.insert(rows, {
-                text = paragraph:sub(first, last),
-                spans = row_spans(paragraph, first, last, line_hls),
+                text = paragraph:sub(range[1], range[2]),
+                spans = row_spans(paragraph, range[1], range[2], line_hls),
             })
-        end
-        if vim.fn.strdisplaywidth(paragraph) <= width then
-            add(1, #paragraph)
-        else
-            local first, last
-            for word_start, word_end in paragraph:gmatch("()%S+()") do
-                local spaced = paragraph:sub(first or word_start, word_end)
-                if first and vim.fn.strdisplaywidth(spaced) > width then
-                    add(first, last)
-                    first = nil
-                end
-                first = first or word_start
-                while vim.fn.strdisplaywidth(paragraph:sub(first, word_end - 1)) > width do
-                    local head = fit(paragraph:sub(first, word_end - 1), width)
-                    add(first, first + #head - 1)
-                    first = first + #head
-                end
-                last = word_end - 1
-            end
-            if first then
-                add(first, last)
-            end
-        end
-        if #rows == count then
-            add(1, 0)
         end
     end
     return rows

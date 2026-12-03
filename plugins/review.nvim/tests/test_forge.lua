@@ -2050,6 +2050,26 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     )
 end
 
+-- At the window's bottom, j onto a wrapped line that only partly shows scrolls the code to show it, not stuck above.
+function T.j_onto_a_wrapped_line_at_the_bottom_scrolls_it_into_view()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local body = table.concat({ "One", "Two", "Three", "Four", ("word "):rep(60) .. "end" }, "\n")
+    local buf = review({ thread(50, body) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    h.input("30<C-y>")
+    local lines = {}
+    for _ = 1, 8 do
+        h.input("j")
+        table.insert(lines, vim.api.nvim_get_current_win() == main and "code" or vim.fn.line("."))
+    end
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.tbl_contains(lines, 5) and lines[#lines] == "code", vim.inspect(lines))
+end
+
 -- Its line scrolled off the top, the reply is still over its prompt.
 function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
     local _, main = review_tall_thread()

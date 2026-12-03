@@ -315,15 +315,19 @@ function Session:scroll_row_to(offset, window_row)
     screen.scroll_to(self.parent, self.line, text.row + offset, window_row)
 end
 
--- Scrolls the code to show its cursor, like the cursor moving past the window's edge.
+-- Scrolls the code to show its cursor's line, all its wrapped rows that fit, like the cursor moving past the
+-- window's edge, as the window only shows whole lines.
 function Session:keep_cursor_shown()
     local row, offset = self:cursor_screen_row()
     if row then
         local top, bottom = screen.text_rows(self.parent)
+        local lnum = vim.api.nvim_win_get_cursor(self.winid)[1]
+        local rows = self:rows_above(lnum + 1) - offset
+        local last = math.min(rows, bottom - top + 1) - 1
         if row < top then
             self:scroll_row_to(offset, 0)
-        elseif row > bottom then
-            self:scroll_row_to(offset, bottom - top)
+        elseif row + last > bottom then
+            self:scroll_row_to(offset + last, bottom - top)
         end
     end
 end

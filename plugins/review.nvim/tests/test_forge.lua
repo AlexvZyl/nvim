@@ -658,7 +658,7 @@ function T.setting_line_numbers_in_a_thread_keeps_its_columns()
     vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
     require("review").next_thread()
-    local open = require("review.forge.state").open_thread
+    local open = assert(require("review.forge.state").open_thread)
     local winid, kept = open.winid, open.window_options.statuscolumn
     local textoff = vim.fn.getwininfo(winid)[1].textoff
     vim.o.relativenumber = true
@@ -2131,7 +2131,7 @@ function T.toggling_the_view_moves_the_threads_window()
     vim.api.nvim_set_current_win(main)
     h.input("10G")
     h.input("j")
-    local open = require("review.forge.state").open_thread
+    local open = assert(require("review.forge.state").open_thread)
     local before = vim.api.nvim_win_get_config(open.winid).row
     require("review").toggle_view()
     local toggled = vim.api.nvim_win_get_config(open.winid).row

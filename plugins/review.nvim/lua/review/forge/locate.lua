@@ -33,7 +33,7 @@ end
 
 -- Up from the cwd to the repo root first when outside it.
 function M.cwd_path_of(repo_path)
-    local prefix = session.cwd_prefix
+    local prefix = session.cwd_prefix or ""
     if vim.startswith(repo_path, prefix) then
         return repo_path:sub(#prefix + 1)
     end

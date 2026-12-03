@@ -1,7 +1,8 @@
 -- GitLab merge request threads through glab's REST API.
+local Diff = require("review.data.diff")
+
 ---@class review.Glab: review.Integration
 ---@field merge { iid: integer }? The branch's open merge request, as last loaded
-local Diff = require("review.data.diff")
 local Glab = require("review.forge.integrations").extend()
 
 function Glab.new()

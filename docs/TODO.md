@@ -19,7 +19,7 @@
   - [x] Long draft lines wrap in the thread but not in the reply or edit float.
   - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
   - [x] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
-  - [ ] Comments on a whole file have no line, which would stop the threads. The integrations should skip or place them.
+  - [x] Comments on a whole file have no line, which would stop the threads. They are skipped.
 - [ ] Draw and highlight only the deleted lines near the view. Every one is drawn up front, which on a 6000-line file
   with 900 deleted lines takes 235ms to attach, 175ms after a substitute over the file and 33ms per sideways scroll.
   Most of it is treesitter and setting the marks; joining spaces into chunks cut them 30% but saved only 2ms.

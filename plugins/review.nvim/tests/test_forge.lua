@@ -393,6 +393,16 @@ function T.listing_threads_from_a_directory_finds_files_outside_it()
     )
 end
 
+-- Like a comment on a whole file, which has no line to show under.
+function T.threads_without_a_line_are_skipped()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Here", { id = 1 }), thread(nil, "File", { id = 2 }) })
+    local shown, active = marked(buf), forge().active()
+    finish()
+    assert(active, "threads stopped")
+    assert(vim.deep_equal(shown, { [3] = { "reviewer", "Here" } }), vim.inspect(shown))
+end
+
 -- Like when the file got shorter in ways the diff does not tell.
 function T.threads_outside_the_file_show_on_its_first_or_last_line()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

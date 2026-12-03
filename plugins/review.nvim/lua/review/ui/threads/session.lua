@@ -575,7 +575,8 @@ function Session:write(key)
     local comment = self:nearest_editable()
     local below = comment == nil or comment > self.comment
     self:focus(comment, not below)
-    vim.api.nvim_feedkeys((key == "o" or key == "O") and key or below and "i" or "A", "n", false)
+    -- Before what is typed after it.
+    vim.api.nvim_feedkeys((key == "o" or key == "O") and key or below and "i" or "A", "ni", false)
 end
 
 -- Sending

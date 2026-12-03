@@ -2026,6 +2026,18 @@ function T.i_in_a_thread_writes_a_reply_on_its_prompt()
     assert(after_mode == "n", after_mode)
 end
 
+-- Typed fast, the text comes after the key in the typeahead, and still goes in the reply.
+function T.i_and_text_typed_at_once_on_a_comment_write_the_reply()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    h.input("iThanks<Esc>")
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(lines, { "Thanks" }), vim.inspect(lines))
+end
+
 function T.esc_in_the_reply_goes_to_normal_mode_keeping_its_draft()
     local buf, main = review_to_step()
     h.input("3G")

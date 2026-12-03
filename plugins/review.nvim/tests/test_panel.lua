@@ -474,6 +474,16 @@ function T.opening_from_a_lone_panel_opens_a_window()
     assert(#wins == 2 and kept and opened:match("file.txt$"), vim.inspect({ wins, kept, opened }))
 end
 
+-- The last window cannot close, so it leaves the panel for an empty buffer.
+function T.closing_a_lone_panel_leaves_an_empty_buffer()
+    h.repo(h.lines(5), h.lines(6))
+    local _, _, panel_buf = h.review()
+    vim.cmd("only")
+    teardown()
+    local shown = vim.api.nvim_get_current_buf()
+    assert(shown ~= panel_buf and vim.bo[shown].filetype == "", vim.inspect({ shown, panel_buf }))
+end
+
 -- What the saved state has of use is kept, the rest ignored, and an emptied state saves and loads again.
 function T.broken_saved_state_loads_what_it_can()
     h.repo(h.lines(5), h.lines(6))

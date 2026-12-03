@@ -452,9 +452,12 @@ function M.toggle(just_loaded)
     draw()
 end
 
+-- The last window cannot close, so it shows an empty buffer instead, forgotten first so guard leaves it.
 function M.close()
-    if M.is_open() then
-        pcall(vim.api.nvim_win_close, winid, false)
+    if M.is_open() and not pcall(vim.api.nvim_win_close, winid, false) then
+        local lone = winid
+        winid = nil
+        vim.api.nvim_win_call(lone, vim.cmd.enew)
     end
 end
 

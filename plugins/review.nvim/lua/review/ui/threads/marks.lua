@@ -323,13 +323,16 @@ end
 -- Shows the thread located in the buffer of the window, like under its line.
 function M.preview(bufnr, winid, found)
     on_normal_background(winid)
+    local window = vim.wo[winid]
+    window.number, window.relativenumber, window.signcolumn = false, false, "no"
+    window.foldcolumn, window.statuscolumn = "0", ""
     local thread = found.thread
     local rows = layout.rail(
         thread,
         vim.tbl_extend("force", drafted(thread), {
-            -- Within its text, past line numbers and signs.
             window_width = vim.api.nvim_win_get_width(winid) - vim.fn.getwininfo(winid)[1].textoff,
             full_width = true,
+            bare = true,
             outdated = found.outdated,
         })
     )

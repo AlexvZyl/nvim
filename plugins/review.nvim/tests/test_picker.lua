@@ -253,6 +253,9 @@ function T.the_threads_picker_previews_the_thread()
     local text = table.concat(lines, "\n")
     assert(text:find("reviewer", 1, true) and text:find("Second line", 1, true), text)
     assert(not text:find("mod 3", 1, true) and #highlights > 0, text)
+    -- No reply section, and no rail at the sides.
+    assert(not text:find("Reply", 1, true), text)
+    assert(not text:find(require("review.config").options.forge.rail, 1, true), text)
     -- Across the preview, on the code's background.
     for _, line in ipairs(lines) do
         assert(vim.fn.strdisplaywidth(line) == 80, vim.inspect(lines))
@@ -264,8 +267,8 @@ function T.the_threads_picker_previews_the_thread()
     )
 end
 
--- Within the text, past line numbers a config turns on once the previewer loaded, like after telescope's event.
-function T.the_thread_preview_fits_line_numbers_turned_on_after_it()
+-- Without line numbers a config turns on once the previewer loaded, like after telescope's event.
+function T.the_thread_preview_turns_off_line_numbers_turned_on_after_it()
     local spec, main = pick_threads()
     local preview_buf = vim.api.nvim_create_buf(false, true)
     local preview_win = vim.api.nvim_open_win(preview_buf, false, {
@@ -279,13 +282,15 @@ function T.the_thread_preview_fits_line_numbers_turned_on_after_it()
     spec.previewer.define_preview({ state = { bufnr = preview_buf, winid = preview_win } }, shown)
     vim.wo[preview_win].number = true
     vim.api.nvim_exec_autocmds("User", { pattern = "TelescopePreviewerLoaded" })
-    local text_width = 80 - vim.fn.getwininfo(preview_win)[1].textoff
+    local textoff = vim.fn.getwininfo(preview_win)[1].textoff
+    local text_width = 80 - textoff
     local widths = vim.tbl_map(function(line)
         return vim.fn.strdisplaywidth(line)
     end, vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false))
     vim.api.nvim_win_close(preview_win, true)
     vim.api.nvim_set_current_win(main)
     finish_threads()
+    assert(textoff == 0, textoff)
     for _, width in ipairs(widths) do
         assert(width == text_width, vim.inspect({ widths, text_width }))
     end

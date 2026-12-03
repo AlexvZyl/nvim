@@ -171,8 +171,9 @@ function M.rail(thread, layout)
         }
     local placeholder_group = "ReviewThreadPlaceholder"
     -- The rail's cell has Normal's background, as the rail is at its edge, then three spaces in the threads'.
+    local edge = layout.bare and "" or options.rail
     local rail = {
-        { options.rail, { "Normal", groups.rail_fg } },
+        { edge, { "Normal", groups.rail_fg } },
         { "   ", groups.rail },
     }
     -- On the first row of the text being written, the icon in the middle of the spaces.
@@ -189,7 +190,7 @@ function M.rail(thread, layout)
     local text_col = vim.fn.strdisplaywidth(rail[1][1] .. rail[2][1])
     local text_width = layout.window_width
     -- The rail and its spaces before the text, and a space and the rail after it.
-    local around_text = text_col + 1 + vim.fn.strdisplaywidth(options.rail)
+    local around_text = text_col + 1 + vim.fn.strdisplaywidth(edge)
     local room = text_width - around_text
     -- The text's columns of a thread's width.
     local function columns(width)
@@ -246,19 +247,22 @@ function M.rail(thread, layout)
         end
     end
     -- The reply, like a comment: under our name, its draft or a placeholder.
-    local empty_draft = (layout.draft or "") == ""
-    local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
-    if active.section == "reply" then
-        reply_lines = fit_rows(reply_lines, layout.open_rows)
-    end
-    local reply = {
-        header = { { layout.author or "you", groups.header } },
-        lines = reply_lines,
-        group = empty_draft and placeholder_group or groups.text,
-    }
-    widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
-    for _, line in ipairs(reply.lines) do
-        widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
+    local reply
+    if not layout.bare then
+        local empty_draft = (layout.draft or "") == ""
+        local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
+        if active.section == "reply" then
+            reply_lines = fit_rows(reply_lines, layout.open_rows)
+        end
+        reply = {
+            header = { { layout.author or "you", groups.header } },
+            lines = reply_lines,
+            group = empty_draft and placeholder_group or groups.text,
+        }
+        widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
+        for _, line in ipairs(reply.lines) do
+            widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
+        end
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
@@ -338,14 +342,17 @@ function M.rail(thread, layout)
             add(line, comment.group, row == 1 and active.selected == i)
         end
     end
-    -- A row between the comments and the reply, when there are comments.
-    if #comments > 0 then
-        add("", groups.text)
-    end
     local reply_header_row = #rows + 1
-    add_header(reply.header, statuses.reply)
-    for row, line in ipairs(reply.lines) do
-        add(line, reply.group, row == 1 and active.selected == "reply")
+    if reply then
+        -- A row between the comments and the reply, when there are comments.
+        if #comments > 0 then
+            add("", groups.text)
+            reply_header_row = reply_header_row + 1
+        end
+        add_header(reply.header, statuses.reply)
+        for row, line in ipairs(reply.lines) do
+            add(line, reply.group, row == 1 and active.selected == "reply")
+        end
     end
     -- And one at the bottom.
     add("", groups.text)
@@ -354,7 +361,7 @@ function M.rail(thread, layout)
         vim.list_extend(row, { rail[1], { string.rep(" ", right) } })
     end
     return rows,
-        {
+        reply and {
             row = reply_header_row + 1,
             header_row = reply_header_row,
             rows = #reply.lines,

@@ -57,7 +57,6 @@ end
 
 -- Marks
 
-
 -- The threads of the buffer's file by line, with whether each is outdated, and the lines in order.
 local function threads_by_line(bufnr)
     local repo_path = locate.repo_path_of(bufnr)
@@ -123,16 +122,13 @@ local function draw_line(bufnr, line, threads, id)
             local group = found.thread.resolved and "ReviewThreadResolvedRail" or "ReviewThreadRail"
             local text =
                 string.rep(cell_text, math.floor(thread_width / vim.api.nvim_strwidth(cell_text)))
-            table.insert(
-                virt_lines,
+            table.insert(virt_lines, {
                 {
-                    {
-                        text .. string.rep(" ", thread_width - vim.api.nvim_strwidth(text)),
-                        { "Normal", group },
-                    },
-                    first_line[#first_line],
-                }
-            )
+                    text .. string.rep(" ", thread_width - vim.api.nvim_strwidth(text)),
+                    { "Normal", group },
+                },
+                first_line[#first_line],
+            })
         end
         -- Where threads touch, without borders between them, a rule from rail to rail so each stands apart.
         local options = config.options.forge

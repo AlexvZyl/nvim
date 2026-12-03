@@ -514,7 +514,8 @@ function Session.scroll_code(down)
     end
     local top, bottom = screen.text_rows(winid)
     local scrolloff = vim.wo[winid].scrolloff
-    scrolloff = math.min(scrolloff < 0 and vim.go.scrolloff or scrolloff, math.floor((bottom - top) / 2))
+    scrolloff =
+        math.min(scrolloff < 0 and vim.go.scrolloff or scrolloff, math.floor((bottom - top) / 2))
     Session.go_to_row(winid, down and scrolloff or bottom - top - scrolloff)
 end
 

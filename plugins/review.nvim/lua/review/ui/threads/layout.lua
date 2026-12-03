@@ -250,7 +250,8 @@ function M.rail(thread, layout)
     local reply
     if not layout.bare then
         local empty_draft = (layout.draft or "") == ""
-        local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
+        local reply_lines =
+            wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
         if active.section == "reply" then
             reply_lines = fit_rows(reply_lines, layout.open_rows)
         end

@@ -918,8 +918,7 @@ function T.comments_render_markdown_when_not_focused()
         vim.inspect({ rows[3], code })
     )
     assert(
-        vim.tbl_contains(keyword, "ReviewThreadText")
-            and vim.tbl_contains(keyword, "@keyword.lua"),
+        vim.tbl_contains(keyword, "ReviewThreadText") and vim.tbl_contains(keyword, "@keyword.lua"),
         vim.inspect({ rows[5], keyword })
     )
     assert(
@@ -1484,7 +1483,13 @@ function T.comment_times_show_before_their_authors()
     local timed = thread(3, "Why?")
     local today = os.date("*t")
     local function at(days_ago)
-        return os.time({ year = today.year, month = today.month, day = today.day - days_ago, hour = 5, min = 6 })
+        return os.time({
+            year = today.year,
+            month = today.month,
+            day = today.day - days_ago,
+            hour = 5,
+            min = 6,
+        })
     end
     timed.comments[1].time = at(0)
     table.insert(timed.comments, { author = "you", body = "Because" })

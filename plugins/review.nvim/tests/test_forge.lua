@@ -2743,8 +2743,10 @@ function T.deleting_a_comment_keeps_the_drafts_of_those_after_it()
     vim.wait(1000, function()
         return #stored_comments() == 2
     end)
+    -- Shown as Deleted while sending, so until loaded without it.
     vim.wait(1000, function()
-        return not vim.tbl_contains(marked(buf)[3] or {}, "Because")
+        local rows = marked(buf)[3] or {}
+        return not vim.tbl_contains(rows, "Because") and not vim.tbl_contains(rows, "Deleted")
     end)
     local shown = marked(buf)[3]
     local drafts = forge().drafts:edits(require("review.forge.state").open_thread.thread)

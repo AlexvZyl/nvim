@@ -1019,6 +1019,20 @@ function T.comments_drop_what_is_after_their_last_rule()
     )
 end
 
+-- Like GitHub gives comments written in its web page, ours too.
+function T.comments_with_carriage_returns_show_without_them()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local commented = thread(3, "First\r\nsecond")
+    table.insert(commented.comments, { author = "test", body = "Mine\r\nhere" })
+    local buf = review({ commented })
+    local shown = marked(buf)[3]
+    finish()
+    assert(
+        vim.deep_equal(shown, { "reviewer", "First", "second", "test", "Mine", "here" }),
+        vim.inspect(shown)
+    )
+end
+
 -- Others' comments drop HTML comments, a line of them too, and each of these can be turned off.
 function T.comments_drop_html_comments_unless_turned_off()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

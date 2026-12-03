@@ -79,9 +79,10 @@ M.load = guarded(function(on_loaded)
             warn(reason)
         end
         state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
-        -- Ours keep it, as an edit sends the whole body.
+        -- Without carriage returns, like the web page writes. Ours keep the rest, as an edit sends the whole body.
         for _, thread in ipairs(state.threads) do
             for _, comment in ipairs(thread.comments) do
+                comment.body = comment.body:gsub("\r\n", "\n")
                 if comment.author ~= state.integration.author then
                     local options = config.options.forge
                     if options.hide_html_comments then

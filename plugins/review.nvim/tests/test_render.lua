@@ -944,6 +944,22 @@ function T.hunk_jumps_stop_at_the_first_and_last_hunk()
     assert(vim.deep_equal(lines, { 5, 15, 25, 25, 15, 5, 5 }), vim.inspect(lines))
 end
 
+function T.hunk_jumps_take_a_count()
+    h.repo(h.lines(30), h.edit(h.lines(30), { [5] = "mod 5", [15] = "mod 15", [25] = "mod 25" }))
+    h.open()
+    vim.cmd("normal! 1G")
+    vim.cmd("normal 2" .. h.key("next_hunk"))
+    local forward = vim.fn.line(".")
+    vim.cmd("normal 5" .. h.key("next_hunk"))
+    local past_last = vim.fn.line(".")
+    vim.cmd("normal 2" .. h.key("prev_hunk"))
+    local back = vim.fn.line(".")
+    assert(
+        vim.deep_equal({ forward, past_last, back }, { 15, 25, 5 }),
+        vim.inspect({ forward, past_last, back })
+    )
+end
+
 -- An error in a callback stops the review once, instead of on every event after.
 function T.an_error_stops_the_review_with_a_message()
     h.repo(h.lines(5), h.lines(6))

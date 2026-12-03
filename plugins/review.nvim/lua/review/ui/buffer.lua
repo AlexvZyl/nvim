@@ -667,17 +667,18 @@ function Buffer:draw_deleted_lines()
     self.deleted_marks = drawn
 end
 
+-- The count-th hunk start after or before the cursor, else the last there is.
 function Buffer:jump_to_hunk(forward)
-    local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
-    local target
+    local cursor_line, starts = vim.api.nvim_win_get_cursor(0)[1], {}
     for _, hunk in ipairs(self.from_base.hunks) do
         local line = math.max(hunk.new_start, 1)
         if forward and line > cursor_line then
-            target = target or line
+            table.insert(starts, line)
         elseif not forward and line < cursor_line then
-            target = line
+            table.insert(starts, 1, line)
         end
     end
+    local target = starts[math.min(vim.v.count1, #starts)]
     if target then
         vim.api.nvim_win_set_cursor(0, { target, 0 })
     end

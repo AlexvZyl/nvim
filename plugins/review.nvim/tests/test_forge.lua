@@ -1879,6 +1879,32 @@ local function cursor_in_window(main)
     return row >= top and row <= top + height - 1 and view_inside, row
 end
 
+-- The wheel over a thread scrolls the code with it, like over code, rather than the thread's rows.
+function T.the_wheel_over_a_thread_scrolls_the_code()
+    local _, main = review_tall_thread()
+    vim.cmd("normal! 50Gzt")
+    h.input("j")
+    h.input("5j")
+    local view, row = vim.api.nvim_get_current_win(), vim.fn.line(".")
+    local before = vim.fn.screenpos(view, row, 1).row
+    local position = vim.fn.win_screenpos(view)
+    vim.api.nvim_input_mouse("wheel", "down", "", 0, position[1] + 2, position[2] + 5)
+    h.input("")
+    vim.cmd.redraw()
+    local in_view = vim.api.nvim_get_current_win() == view
+    local after = vim.fn.screenpos(view, row, 1).row
+    local first_row = vim.fn.screenpos(main, 50, 1).row + 1 + border_rows("top")
+    local aligned = vim.fn.win_screenpos(view)[1]
+        == math.max(first_row, vim.fn.win_screenpos(main)[1])
+    vim.api.nvim_set_current_win(main)
+    finish()
+    local step = tonumber(vim.o.mousescroll:match("ver:(%d+)"))
+    assert(
+        in_view and after == before - step and aligned,
+        vim.inspect({ in_view, before, after, aligned })
+    )
+end
+
 -- Like the cursor moving past the window's edge in code. Its 48 rows are taller than the window.
 function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     local _, main = review_tall_thread(45)

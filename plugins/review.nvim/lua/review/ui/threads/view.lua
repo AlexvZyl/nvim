@@ -288,8 +288,8 @@ local scroll_steps = { ["<C-e>"] = -1, ["<C-y>"] = 1 }
 
 -- Scrolls the code by the key, which it follows, from any row of the thread. With a count, for a line of the code.
 -- Scrolled off screen, the cursor goes to the code.
-function View:scroll_key(key)
-    local count = vim.v.count > 0 and vim.v.count or ""
+function View:scroll_key(key, count)
+    count = count or (vim.v.count > 0 and vim.v.count or "")
     local row, view_row = self:cursor_screen_row(), vim.api.nvim_win_get_cursor(self.winid)[1]
     local top, bottom = screen.text_rows(self.parent)
     if screen.places[key] and count == "" and row then
@@ -361,6 +361,11 @@ function View:map()
     end)
     map({ "zz", "zt", "zb", "z<CR>", "z.", "z-", "<C-e>", "<C-y>" }, function(key)
         self:scroll_key(key)
+    end)
+    -- Over the thread too, as its rows would scroll instead.
+    map({ "<ScrollWheelDown>", "<ScrollWheelUp>" }, function(key)
+        local step = tonumber(vim.o.mousescroll:match("ver:(%d+)")) or 3
+        self:scroll_key(key == "<ScrollWheelDown>" and "<C-e>" or "<C-y>", step)
     end)
     -- These move the cursor through the code, so they run there.
     map({ "<C-d>", "<C-u>", "<C-f>", "<C-b>" }, function(key)

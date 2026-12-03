@@ -399,9 +399,17 @@ function View:restore_cursor(rail, rows, draft_cursor)
     if not text then
         return
     end
+    -- From its line to the row it shows on.
+    local text_row, offset = 1, draft_cursor.offset
+    for i, at in ipairs(text.starts) do
+        local on_line = at.line == draft_cursor.row
+        if at.line < draft_cursor.row or on_line and at.vcol <= draft_cursor.offset then
+            text_row, offset = i, draft_cursor.offset - (on_line and at.vcol or 0)
+        end
+    end
     local winid = self.winid
-    local row = math.min(text.row - rail.first_row + draft_cursor.row, rows)
-    local col = vim.fn.virtcol2col(winid, row, text.col + draft_cursor.offset + 1)
+    local row = math.min(text.row - rail.first_row + text_row, rows)
+    local col = vim.fn.virtcol2col(winid, row, text.col + offset + 1)
     vim.api.nvim_win_set_cursor(winid, { row, math.max(col - 1, 0) })
     -- Leaving insert mode then moves it a character left, but like in code not past the start of the text.
     vim.schedule(function()

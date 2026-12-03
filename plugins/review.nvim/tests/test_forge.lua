@@ -2180,6 +2180,37 @@ function T.a_saved_edit_is_what_the_next_edit_starts_from()
     assert(vim.deep_equal(editing, { "Because more" }), vim.inspect(editing))
 end
 
+-- A comment wrapped over rows is edited over them, from the row the cursor is on, not on one row.
+function T.editing_a_wrapped_comment_wraps_over_its_rows()
+    local words = {}
+    for i = 1, 60 do
+        table.insert(words, ("w%02d"):format(i))
+    end
+    local body = table.concat(words, " ")
+    local buf, main = step_to_own_comment(body)
+    local marks = require("review.ui.threads.marks")
+    local view = require("review.forge.state").open_view
+    local text = marks.text_of(marks.rail_of(buf, 3, view.thread), 2)
+    local per_row = math.floor((text.width + 1) / 4)
+    h.input("A")
+    local height, wrapped = vim.api.nvim_win_get_height(0), vim.wo.wrap
+    local at_end = vim.fn.col(".") == #body + 1
+    h.input("<Esc>")
+    h.input("k")
+    h.input("0")
+    h.input("i")
+    local col = vim.fn.col(".") - 1
+    vim.cmd.stopinsert()
+    h.input("<Esc>")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(
+        wrapped and height == text.rows and text.rows > 1 and at_end,
+        vim.inspect({ wrapped, height, text.rows, at_end })
+    )
+    assert(col == per_row * 4, vim.inspect({ col, per_row * 4 }))
+end
+
 -- Normal mode changes, like dw and dd, edit it too.
 function T.changes_on_your_comment_edit_it()
     local _, main = step_to_own_comment("Because of\nreasons")

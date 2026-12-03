@@ -1,5 +1,6 @@
 -- Reply is the float written in over a thread's prompt to reply, or over our comment's text to edit it.
 local Drafts = require("review.forge.drafts")
+local layout = require("review.ui.threads.layout")
 local marks = require("review.ui.threads.marks")
 local screen = require("review.ui.threads.screen")
 local state = require("review.forge.state")
@@ -164,6 +165,13 @@ function Reply:close()
     end
 end
 
+-- The rows it shows its text on, wrapped, nil before it opens.
+function Reply:rows()
+    return self.winid
+        and vim.api.nvim_win_is_valid(self.winid)
+        and vim.api.nvim_win_text_height(self.winid, {}).all
+end
+
 function Reply:text()
     return table.concat(vim.api.nvim_buf_get_lines(self.input, 0, -1, false), "\n")
 end
@@ -222,7 +230,7 @@ function Reply:changed()
     if state.open_reply ~= self then
         return
     end
-    local rows = vim.api.nvim_buf_line_count(self.input)
+    local rows = self:rows()
     local grew = vim.api.nvim_win_get_height(self.winid) ~= rows
     -- Or a status changed, the thread's or the comments'.
     if grew or not vim.deep_equal(was, { marks.dirty(thread), marks.statuses_of(thread) }) then
@@ -319,7 +327,12 @@ function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
         })
     )
     vim.wo[self.winid].winhighlight = "Normal:ReviewThreadText"
-    vim.wo[self.winid].wrap = false
+    -- At words like the thread, its rows then made as many as the float's.
+    vim.wo[self.winid].linebreak = true
+    vim.wo[self.winid].showbreak = "NONE"
+    vim.wo[self.winid].breakindent = false
+    vim.api.nvim_win_set_height(self.winid, self:rows())
+    marks.mark_line(bufnr, line)
     vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
         buffer = self.input,
         callback = state.guarded(function()
@@ -336,10 +349,13 @@ function Reply.open(winid, bufnr, line, thread, on_close, comment, start)
     self:map(on_close)
     self:mark_placeholder()
     if start then
-        local row = math.min(start.row, vim.api.nvim_buf_line_count(self.input))
-        local col =
-            vim.fn.virtcol2col(self.winid, row, math.min(start.offset, vim.v.maxcol - 1) + 1)
-        vim.api.nvim_win_set_cursor(self.winid, { row, math.max(col - 1, 0) })
+        -- From the row it shows on to its line.
+        local at = text.starts[math.min(start.row, #text.starts)]
+        local row = math.min(at.line, vim.api.nvim_buf_line_count(self.input))
+        local rest = vim.api.nvim_buf_get_lines(self.input, row - 1, row, false)[1]:sub(at.col + 1)
+        local offset = math.min(start.offset, vim.fn.strdisplaywidth(rest))
+        local col = at.col + (offset > 0 and #layout.fit(rest, offset) or 0)
+        vim.api.nvim_win_set_cursor(self.winid, { row, col })
         -- Before keys typed after it, like the motion of dw.
         vim.api.nvim_feedkeys(start.key, "ni", false)
     else

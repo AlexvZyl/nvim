@@ -116,6 +116,7 @@ local function rail(thread, outdated, winid, bufnr, window_width)
         author = state.integration and state.integration.author,
         replying = ours ~= nil and not ours.comment,
         editing = ours and ours.comment and { index = ours.comment, body = ours.body } or nil,
+        open_rows = ours and ours:rows(),
     })
 end
 

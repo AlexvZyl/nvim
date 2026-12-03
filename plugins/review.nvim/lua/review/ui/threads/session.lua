@@ -156,19 +156,22 @@ function Session:mount(buf)
     for name, value in pairs(options) do
         vim.wo[self.winid][name] = value
     end
-    Session.map(buf, not self:editable(self.comment))
-    vim.api.nvim_clear_autocmds({ group = augroup, buffer = buf })
-    -- While typing only as it needs, after it in full, as TextChanged does not fire for what TextChangedI did.
-    vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
-        group = augroup,
-        buffer = buf,
-        callback = state.guarded(function(args)
-            local open = state.open_thread
-            if open and open.buf == buf then
-                open:changed(args.event ~= "TextChangedI")
-            end
-        end),
-    })
+    -- Once, as the buffers are kept.
+    if not vim.b[buf].review_thread_keys then
+        vim.b[buf].review_thread_keys = true
+        Session.map(buf, not self:editable(self.comment))
+        -- While typing only as it needs, after it in full, as TextChanged does not fire for what TextChangedI did.
+        vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
+            group = augroup,
+            buffer = buf,
+            callback = state.guarded(function(args)
+                local open = state.open_thread
+                if open and open.buf == buf then
+                    open:changed(args.event ~= "TextChangedI")
+                end
+            end),
+        })
+    end
     self:mark_placeholder()
 end
 

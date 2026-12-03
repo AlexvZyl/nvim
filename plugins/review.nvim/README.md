@@ -61,6 +61,7 @@ require("review").setup({
 | `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter posts it, Esc or q keeps the draft, or drops it when empty. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps into the next or previous thread, also from inside one. |
+| - | `require("review").next_thread_end()` / `prev_thread_end()` | Steps to the end of the next or previous thread, like `]M`, first the one the cursor is in. |
 | - | `require("review").threads_shown()` | Whether threads are showing. |
 | - | `require("review").panel()` | Toggles the panel. |
 | - | `require("review").view([view])` | Sets or gives the view. |

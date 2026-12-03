@@ -96,6 +96,8 @@ M.reply = forge_call("reply")
 M.comment = forge_call("comment")
 M.next_thread = forge_call("jump", true)
 M.prev_thread = forge_call("jump", false)
+M.next_thread_end = forge_call("jump", true, true)
+M.prev_thread_end = forge_call("jump", false, true)
 
 M.pick_threads = when_threads(function(_, opts)
     require("telescope").load_extension("review").pick_threads(opts)

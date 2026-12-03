@@ -210,7 +210,14 @@ function T.threads_are_off_and_not_loaded_by_default()
     h.review("file.txt")
     -- Nor by the thread keys, the picker or the statusline.
     vim.notify = function(...) end
-    for _, call in ipairs({ "next_thread", "prev_thread", "toggle_threads", "pick_threads" }) do
+    for _, call in ipairs({
+        "next_thread",
+        "prev_thread",
+        "next_thread_end",
+        "prev_thread_end",
+        "toggle_threads",
+        "pick_threads",
+    }) do
         require("review")[call]()
     end
     local shown = require("review").threads_shown()
@@ -1601,6 +1608,23 @@ function T.jumping_from_inside_a_thread_goes_to_the_next_and_previous()
     finish()
     assert(next_thread == 5 and next_row == 2, vim.inspect({ next_thread, next_row }))
     assert(prev_thread == 3 and prev_row == 2, vim.inspect({ prev_thread, prev_row }))
+end
+
+-- To the ends of threads, on their prompts, like ]M: first the end of the thread the cursor is in.
+function T.jumping_to_thread_ends_goes_to_their_prompts()
+    review_to_step()
+    h.input("1G")
+    local review_api, jumped = require("review"), {}
+    local jumps = { "next_thread", "next_thread_end", "next_thread_end", "prev_thread_end" }
+    for _, jump in ipairs(jumps) do
+        review_api[jump]()
+        local view = require("review.forge.state").open_view
+        table.insert(jumped, { view and view.thread.id, vim.fn.line("$") - vim.fn.line(".") })
+    end
+    finish()
+    local first = jumped[1][2]
+    local expected = { { 3, first }, { 3, 1 }, { 5, 1 }, { 3, 1 } }
+    assert(first > 1 and vim.deep_equal(jumped, expected), vim.inspect(jumped))
 end
 
 function T.i_in_a_thread_writes_a_reply_on_its_prompt()

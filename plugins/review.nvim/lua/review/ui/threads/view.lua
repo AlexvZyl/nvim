@@ -491,9 +491,13 @@ function View.step_in()
 end
 
 -- Steps into the next or previous thread, on its first row, from the thread it is in or the cursor's line, like
--- the hunk jumps. Threads under a line are after it.
-function View.jump(forward)
+-- the hunk jumps. Threads under a line are after it. With to_end on its prompt, forward first the open thread's.
+function View.jump(forward, to_end)
     local open = state.open_view
+    local before_end = open and vim.fn.line(".", open.winid) < vim.fn.line("$", open.winid) - 1
+    if to_end and forward and before_end then
+        return View.open(open.parent, open.bufnr, open.line, open.thread, true)
+    end
     local winid = open and open.parent or vim.api.nvim_get_current_win()
     local bufnr, cursor_line = vim.api.nvim_win_get_buf(winid), vim.fn.line(".", winid)
     local threads, target = marks.threads_in(bufnr), nil
@@ -512,19 +516,20 @@ function View.jump(forward)
         if open then
             open:close()
         end
-        View.step_to(winid, target.thread, target.line)
+        View.step_to(winid, target.thread, target.line, to_end)
     end
 end
 
--- Steps into the thread in the window, on its first row, else goes to the line, like when threads are hidden.
-function View.step_to(winid, thread, line)
+-- Steps into the thread in the window, on its first row or prompt, else goes to the line, like when threads are
+-- hidden.
+function View.step_to(winid, thread, line, at_prompt)
     local bufnr = vim.api.nvim_win_get_buf(winid)
     for _, found in ipairs(marks.threads_in(bufnr)) do
         if found.thread.id == thread.id then
             line, thread = found.line, found.thread
             -- The code scrolled to the thread's line first, for the thread to show.
             go_to_line(winid, line)
-            return View.open(winid, bufnr, line, thread, false)
+            return View.open(winid, bufnr, line, thread, at_prompt)
         end
     end
     go_to_line(winid, line)

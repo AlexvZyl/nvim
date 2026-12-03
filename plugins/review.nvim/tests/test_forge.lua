@@ -2450,6 +2450,26 @@ function T.threads_have_the_rail_on_both_sides()
     end
 end
 
+-- Without borders, a rule in the rail's colour from rail to rail where threads touch, so each stands apart.
+function T.touching_threads_have_a_rule_between_them()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "First", { id = 1 }), thread(3, "Second", { id = 2 }) })
+    local virt_lines = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    local first, second = unpack(require("review.ui.threads.marks").rails_on(buf, 3))
+    local between = first.first_row + first.rows
+    local rule = virt_lines[between]
+    finish()
+    local rail = config.options.forge.rail
+    local text = rule and rail_row(rule) or ""
+    assert(
+        second.first_row == between + 1
+            and vim.startswith(text, rail)
+            and vim.fn.strcharpart(text, 1):gsub("─", "") == ""
+            and width_of(rule) == width_of(virt_lines[first.first_row]),
+        vim.inspect({ between, second.first_row, rule })
+    )
+end
+
 -- Each in a box: a border row above and below, from rail to rail, in the rail's colour.
 function T.threads_on_one_line_are_each_boxed()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
@@ -2509,11 +2529,12 @@ function T.threads_on_one_line_are_stepped_through_in_order()
     finish()
     assert(marks == 1, marks)
     local top, bottom = border_rows("top"), border_rows("bottom")
+    local rule = top + bottom == 0 and 1 or 0
     -- Under the top row and the header.
     assert(first == "First" and first_offset == top + 3, vim.inspect({ first, first_offset }))
     assert(
-        -- Past the first's top border, rows and bottom border, and the second's top border.
-        second == "Second" and second_offset == 2 * top + bottom + first_rows + 3,
+        -- Past the first's top border, rows and bottom border, the rule without borders, and the second's top border.
+        second == "Second" and second_offset == 2 * top + bottom + rule + first_rows + 3,
         vim.inspect({ second, second_offset, first_rows })
     )
     assert(out and line == 4, vim.inspect({ out, line }))

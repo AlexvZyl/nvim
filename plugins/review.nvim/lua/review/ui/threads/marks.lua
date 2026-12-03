@@ -134,6 +134,19 @@ local function draw_line(bufnr, line, threads, id)
                 }
             )
         end
+        -- Where threads touch, without borders between them, a rule from rail to rail so each stands apart.
+        local options = config.options.forge
+        if #rails > 0 and options.border.top == "" and options.border.bottom == "" then
+            local rail_width = vim.fn.strdisplaywidth(options.rail)
+            local group = found.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
+            local edge = { options.rail, { "Normal", group .. "Rail" } }
+            table.insert(virt_lines, {
+                edge,
+                { string.rep("─", thread_width - 2 * rail_width), { group, group .. "Rail" } },
+                edge,
+                first_line[#first_line],
+            })
+        end
         add_border("top")
         local first_row = #virt_lines + 1
         vim.list_extend(virt_lines, rail_lines)

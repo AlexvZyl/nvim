@@ -206,6 +206,11 @@ function M.sign_cells(uncommitted)
     return text .. string.rep(" ", 2 - vim.fn.strdisplaywidth(text))
 end
 
+-- The group over the others of a chunk's stack, like a sign's over the sign column.
+function M.top_group(group)
+    return type(group) == "table" and group[#group] or group
+end
+
 -- The text of the virtual lines of a mark, without the number and sign columns, and the sign of each.
 function M.virt_lines(mark)
     local lines = {}
@@ -218,7 +223,7 @@ function M.virt_lines(mark)
         table.insert(lines, {
             text = vim.trim(table.concat(text)),
             sign = vim.trim(chunks[2][1]),
-            group = chunks[2][2],
+            group = M.top_group(chunks[2][2]),
         })
     end
     return lines

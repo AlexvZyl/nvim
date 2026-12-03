@@ -22,7 +22,7 @@ local syntax = require("review.ui.syntax")
 ---@field style_key string? The style deleted lines were drawn with
 ---@field gutter_width integer? Width of the number and sign columns
 ---@field number_padding integer? Cells after the line number
----@field gutter_lead integer? Cells before the sign
+---@field gutter_layout { lead: integer, statuscolumn: boolean }? Cells before the sign, and whether a statuscolumn draws it
 ---@field rendered_lines string[]? What was last rendered
 ---@field rendered_diff Diff?
 ---@field rendered_tick integer?
@@ -133,15 +133,25 @@ function Buffer.statuscolumn()
     return sign
 end
 
--- The number and sign columns as chunks, for virtual lines, the sign after lead cells. With number_text, it goes
+-- The number and sign columns as chunks, for virtual lines: the sign after the layout's lead cells, in the two of
+-- the sign column over its background, which under a statuscolumn is the line number's. With number_text, it goes
 -- where the number does when it fits, and the number column gets the line's background.
-local function gutter_chunks(gutter_width, number_padding, lead, uncommitted, kind, number_text)
+local function gutter_chunks(gutter_width, number_padding, layout, uncommitted, kind, number_text)
     local text, group = sign_text(uncommitted), "Review" .. (uncommitted and "Local" or "") .. kind
-    local space = gutter_width - lead - vim.fn.strdisplaywidth(text)
-    local chunks =
-        { { string.rep(" ", lead), hl_ids.LineNr }, { text, hl_ids["ReviewSign" .. group:sub(7)] } }
+    text = text .. string.rep(" ", math.max(2 - vim.fn.strdisplaywidth(text), 0))
+    local space = gutter_width - layout.lead - vim.fn.strdisplaywidth(text)
+    local chunks = {
+        { string.rep(" ", layout.lead), hl_ids.LineNr },
+        {
+            text,
+            {
+                hl_ids[layout.statuscolumn and group .. "Nr" or "SignColumn"],
+                hl_ids["ReviewSign" .. group:sub(7)],
+            },
+        },
+    }
     if not number_text then
-        chunks[2][1] = text .. string.rep(" ", space)
+        table.insert(chunks, { string.rep(" ", space), hl_ids[group .. "Nr"] })
         return chunks
     end
     local number = number_text .. string.rep(" ", number_padding)
@@ -437,7 +447,7 @@ function Buffer:gutter(uncommitted, kind, number_text)
     return gutter_chunks(
         self.gutter_width,
         self.number_padding,
-        self.gutter_lead or 1,
+        self.gutter_layout or { lead = 1, statuscolumn = true },
         uncommitted,
         kind,
         number_text
@@ -490,20 +500,25 @@ function Buffer:deleted_style()
         leftcol = vim.fn.getwininfo(winid)[1].leftcol,
         tabstop = vim.bo[bufnr].tabstop,
         lang = vim.treesitter.language.get_lang(vim.bo[bufnr].filetype),
-        -- Cells before the sign: a space, like statuscolumns start with, else Neovim's fold column.
-        lead = vim.wo[winid].statuscolumn ~= "" and 1 or tonumber(vim.wo[winid].foldcolumn) or 0,
+        -- Before the sign, a space like statuscolumns start with, else Neovim's fold column.
+        layout = vim.wo[winid].statuscolumn ~= "" and { lead = 1, statuscolumn = true }
+            or { lead = tonumber(vim.wo[winid].foldcolumn) or 0, statuscolumn = false },
     }
     -- What the window has after the rows' gutter, at least the lead and the sign.
     style.row_width = vim.wo[winid].wrap
         and vim.api.nvim_win_get_width(winid)
-            - math.max(self.gutter_width, style.lead + vim.fn.strdisplaywidth(sign_text(false)))
+            - math.max(
+                self.gutter_width,
+                style.layout.lead + vim.fn.strdisplaywidth(sign_text(false))
+            )
     style.blocks = injected_blocks(bufnr, style.lang)
     local parts = {
         style.leftcol,
         style.tabstop,
         style.lang or "",
         self.gutter_width,
-        style.lead,
+        style.layout.lead,
+        tostring(style.layout.statuscolumn),
         vim.o.columns,
         tostring(style.row_width),
     }
@@ -626,7 +641,7 @@ function Buffer:draw_deleted_lines()
     local style = self:deleted_style()
     if self.style_key ~= style.key then
         vim.api.nvim_buf_clear_namespace(bufnr, deleted_namespace, 0, -1)
-        self.style_key, self.deleted_marks, self.gutter_lead = style.key, {}, style.lead
+        self.style_key, self.deleted_marks, self.gutter_layout = style.key, {}, style.layout
     end
     -- By row and content.
     local existing, drawn = {}, {}

@@ -53,9 +53,13 @@ local function restyle(bufnr, ns, mark, line_group)
             table.remove(chunks)
             needs_update = true
         end
-        if had_gutter and (chunks[2] and chunks[2][2] or ""):match("^ReviewSign") then
-            table.remove(chunks, 1)
-            table.remove(chunks, 1)
+        local sign_group = chunks[2] and chunks[2][2]
+        sign_group = type(sign_group) == "table" and sign_group[#sign_group] or sign_group or ""
+        -- The lead, sign and number columns.
+        if had_gutter and sign_group:match("^ReviewSign") then
+            for _ = 1, 3 do
+                table.remove(chunks, 1)
+            end
             needs_update = true
         end
         for _, chunk in ipairs(chunks) do
@@ -69,8 +73,9 @@ local function restyle(bufnr, ns, mark, line_group)
             table.insert(chunks, { string.rep(" ", vim.o.columns), line_group })
             local gutter =
                 require("review.ui.buffer").get(bufnr):gutter(line_group == "ReviewLocalAdd", "Add")
-            table.insert(chunks, 1, gutter[2])
-            table.insert(chunks, 1, gutter[1])
+            for i = #gutter, 1, -1 do
+                table.insert(chunks, 1, gutter[i])
+            end
         end
     end
     if details.virt_lines then

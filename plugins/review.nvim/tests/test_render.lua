@@ -477,6 +477,29 @@ function T.deleted_lines_have_their_sign_in_the_sign_column()
     end
 end
 
+-- Over the sign column's background, the line number's under a statuscolumn, and as wide, so the number column's
+-- starts after.
+function T.deleted_lines_have_the_sign_columns_background()
+    local bases = {}
+    for _, statuscolumn in ipairs({ "", "%#LineNr# %*%s%=%{v:lnum}%*  " }) do
+        h.repo(h.lines(12), h.edit(h.lines(12), { [4] = false }))
+        vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = true, "yes", statuscolumn
+        local buf = h.open()
+        h.flush()
+        require("review.ui.render").settled()
+        local sign = h.marks(buf, "review_deleted", 1, 12)[1][4].virt_lines[1][2]
+        vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = false, "auto", ""
+        table.insert(
+            bases,
+            { vim.fn.strdisplaywidth(sign[1]), type(sign[2]) == "table" and sign[2][1] }
+        )
+    end
+    assert(
+        vim.deep_equal(bases, { { 2, "SignColumn" }, { 2, "ReviewDeleteNr" } }),
+        vim.inspect(bases)
+    )
+end
+
 -- A statuscolumn with relative numbers measures narrower right after an edit, until the redraw.
 function T.deleted_lines_keep_the_gutter_width_while_editing()
     h.repo(h.lines(20), h.lines(20))
@@ -883,10 +906,12 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     assert(leftcol and not stopped_leftcol, "gutter not drawn in")
     for _, line in ipairs(changed) do
         assert(
-            vim.startswith(line[2][1], h.sign(false)) and line[2][2] == "ReviewSignAdd",
+            vim.startswith(line[2][1], h.sign(false)) and h.top_group(line[2][2]) == "ReviewSignAdd",
             vim.inspect(line)
         )
-        for i = 3, #line do
+        -- After the gutter, whose number column has the line number's background.
+        assert(line[3][2] == "ReviewAddNr", vim.inspect(line))
+        for i = 4, #line do
             local hl = vim.api.nvim_get_hl(0, { name = line[i][2], link = false })
             assert(hl.bg == 0x004400, vim.inspect(changed))
         end

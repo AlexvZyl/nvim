@@ -476,6 +476,40 @@ function T.threads_at_a_commit_not_fetched_show_at_their_line_as_outdated()
     assert(listed.lnum == 3 and listed.text == "[outdated] reviewer: Pushed", vim.inspect(listed))
 end
 
+-- Fetched later, the next load places them by it.
+function T.threads_at_a_commit_fetched_later_follow_their_line()
+    h.repo(
+        h.lines(5),
+        h.edit(h.lines(5), { [3] = "mod 3" }),
+        h.edit(h.lines(5), { [1] = { "new", "line 1" }, [3] = "mod 3" })
+    )
+    -- A commit made again the same, so with the same hash, once its object is gone.
+    local function make_commit()
+        local tree = vim.trim(h.git("write-tree"))
+        local result = vim.system(
+            { "git", "commit-tree", tree, "-m", "pushed" },
+            { text = true, env = { GIT_AUTHOR_DATE = "@0 +0000", GIT_COMMITTER_DATE = "@0 +0000" } }
+        ):wait()
+        return vim.trim(result.stdout)
+    end
+    local commit = make_commit()
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    os.remove(("%s/objects/%s/%s"):format(git_dir, commit:sub(1, 2), commit:sub(3)))
+    local buf = review({ thread(3, "Pushed", { commit = commit }) })
+    local before = vim.tbl_keys(marked(buf))
+    make_commit()
+    require("review").refresh()
+    vim.wait(1000, function()
+        return marked(buf)[4] ~= nil
+    end)
+    local after = vim.tbl_keys(marked(buf))
+    finish()
+    assert(
+        vim.deep_equal(before, { 3 }) and vim.deep_equal(after, { 4 }),
+        vim.inspect({ before, after })
+    )
+end
+
 -- Not by a pattern, which "e.txt" is of the loaded "file.txt".
 function T.listing_reads_a_file_not_loaded_from_disk_not_a_buffer_its_name_matches()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

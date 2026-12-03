@@ -97,6 +97,7 @@ M.load = guarded(function(on_loaded)
         if reason then
             state.found = nil
         end
+        locate.forget_missing()
         for _, thread in ipairs(state.threads) do
             if not thread.resolved then
                 state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1

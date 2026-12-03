@@ -14,6 +14,15 @@ function M.clear()
     texts_at = {}
 end
 
+-- Looked for again, like after a fetch brought the commit.
+function M.forget_missing()
+    for key, text in pairs(texts_at) do
+        if not text then
+            texts_at[key] = nil
+        end
+    end
+end
+
 function M.text_at(commit, repo_path)
     local key = commit .. ":" .. repo_path
     if texts_at[key] == nil then

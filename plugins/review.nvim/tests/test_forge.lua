@@ -940,6 +940,21 @@ local function notified(fn)
     return messages
 end
 
+-- Others' comments drop what is after their last ---, like a bot's footer, but ours keep it to edit.
+function T.comments_drop_what_is_after_their_last_rule()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local footer = "Finding\n\n---\nNot this\n\n---\n*Posted by a bot*\n<!-- key -->"
+    local commented = thread(3, footer)
+    table.insert(commented.comments, { author = "test", body = "Mine\n---\nkept" })
+    local buf = review({ commented })
+    local shown = marked(buf)[3]
+    finish()
+    assert(
+        vim.deep_equal(shown, { "reviewer", "Finding", "---", "Not this", "test", "Mine", "---", "kept" }),
+        vim.inspect(shown)
+    )
+end
+
 -- Says which pull request it found and is loading, once, not again on each load of the same one.
 function T.finding_a_pull_request_says_it_is_loading_it()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

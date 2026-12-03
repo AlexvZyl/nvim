@@ -29,6 +29,18 @@ local function base_branch()
     return ref:match("^refs/heads/(.+)$") or ref:match("^refs/remotes/[^/]+/(.+)$")
 end
 
+-- The body without its last --- line and what is after it, like a bot's footer. Kept whole when that is all of it.
+local function without_footer(body)
+    local lines = vim.split(body, "\n", { plain = true })
+    for i = #lines, 1, -1 do
+        if lines[i]:match("^%s*%-%-%-+%s*$") then
+            local kept = vim.trim(table.concat(lines, "\n", 1, i - 1))
+            return kept ~= "" and kept or body
+        end
+    end
+    return body
+end
+
 -- Loads the threads again, marking them. Calls back with them loaded, before they are drawn, from a load started
 -- after this.
 M.load = guarded(function(on_loaded)
@@ -58,6 +70,14 @@ M.load = guarded(function(on_loaded)
             warn(reason)
         end
         state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
+        -- Ours keep it, as an edit sends the whole body.
+        for _, thread in ipairs(state.threads) do
+            for _, comment in ipairs(thread.comments) do
+                if comment.author ~= state.integration.author then
+                    comment.body = without_footer(comment.body)
+                end
+            end
+        end
         if reason then
             state.found = nil
         end

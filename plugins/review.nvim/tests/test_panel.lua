@@ -109,6 +109,23 @@ function T.the_panel_opens_on_the_file_it_is_opened_from()
     )
 end
 
+-- One panel, which moves to the tab it is toggled or the review started in.
+function T.the_panel_opens_in_the_tab_it_is_toggled_in()
+    local _, _, panel_buf = setup()
+    vim.cmd.tabnew()
+    require("review").panel()
+    local toggled = vim.fn.win_findbuf(panel_buf)
+    local in_toggled = vim.api.nvim_get_current_buf() == panel_buf
+    vim.cmd.tabnew()
+    require("review").start()
+    local started = vim.fn.win_findbuf(panel_buf)
+    local in_started = vim.api.nvim_get_current_buf() == panel_buf
+    vim.cmd("silent! tabonly")
+    teardown()
+    assert(#toggled == 1 and in_toggled, vim.inspect({ toggled, in_toggled }))
+    assert(#started == 1 and in_started, vim.inspect({ started, in_started }))
+end
+
 -- Like a file removed by another program while the panel was closed, which leaves the review as the branch added it.
 function T.reopening_the_panel_shows_what_changed_while_closed()
     local _, _, panel_buf = setup()

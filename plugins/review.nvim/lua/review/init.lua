@@ -247,7 +247,7 @@ function M.start(base_ref)
             vim.api.nvim_exec_autocmds("User", { pattern = "ReviewStart" })
         end
     end
-    if not panel.is_open() then
+    if not panel.is_here() then
         panel.toggle(started)
     end
 end

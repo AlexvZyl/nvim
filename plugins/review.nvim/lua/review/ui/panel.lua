@@ -42,6 +42,10 @@ function M.is_open()
         and vim.api.nvim_win_get_buf(winid) == bufnr
 end
 
+function M.is_here()
+    return M.is_open() and vim.api.nvim_win_get_tabpage(winid) == vim.api.nvim_get_current_tabpage()
+end
+
 -- Rows
 
 local FOLDER = ""
@@ -420,10 +424,12 @@ local function panel_width()
     return width < 1 and math.max(math.floor(vim.o.columns * width), 1) or width
 end
 
--- Unless just loaded, shows the last load and schedules a reload.
+-- Unless just loaded, shows the last load and schedules a reload. Open in another tab, it moves here.
 function M.toggle(just_loaded)
-    if M.is_open() then
-        return M.close()
+    local here = M.is_here()
+    M.close()
+    if here then
+        return
     end
     if not just_loaded then
         require("review.git").schedule_change()

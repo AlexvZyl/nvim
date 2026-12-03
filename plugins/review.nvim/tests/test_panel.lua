@@ -46,6 +46,20 @@ function T.editing_from_the_panel_opens_in_the_previous_window()
     teardown()
 end
 
+-- Like a plugin putting a buffer in the panel without autocmds, before the panel was ever left.
+function T.a_buffer_put_in_the_panel_without_autocmds_opens_in_the_previous_window()
+    local main, panel, panel_buf = setup()
+    vim.api.nvim_set_current_win(main)
+    vim.api.nvim_win_call(panel, function()
+        vim.cmd("noautocmd edit other.txt")
+    end)
+    vim.cmd("doautocmd BufEnter")
+    local active = require("review").active()
+    check(main, panel, panel_buf, "other.txt", 1)
+    teardown()
+    assert(active, "the review stopped")
+end
+
 -- Like a picker: the file is not loaded yet, and the cursor is set in the current window after.
 function T.picking_a_file_from_the_panel_opens_in_the_previous_window()
     local main, panel, panel_buf = setup()

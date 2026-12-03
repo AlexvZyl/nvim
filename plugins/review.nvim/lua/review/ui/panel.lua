@@ -374,7 +374,7 @@ function M.operator()
 end
 
 local function create_buffer()
-    bufnr = vim.api.nvim_create_buf(false, true)
+    bufnr, saved_view = vim.api.nvim_create_buf(false, true), nil
     vim.bo[bufnr].filetype = "review"
     local keymaps = config.options.keymaps
     local function map(mode, lhs, rhs, opts)
@@ -477,9 +477,12 @@ function M.guard()
     local cursor_pos = vim.api.nvim_win_get_cursor(winid)
     local target = target_window()
     vim.api.nvim_win_set_buf(winid, bufnr)
-    vim.api.nvim_win_call(winid, function()
-        vim.fn.winrestview(saved_view or {})
-    end)
+    -- None when it was replaced without leaving it, like without autocmds.
+    if saved_view then
+        vim.api.nvim_win_call(winid, function()
+            vim.fn.winrestview(saved_view)
+        end)
+    end
     vim.api.nvim_win_set_buf(target, opened_buf)
     vim.api.nvim_win_set_cursor(target, cursor_pos)
     vim.api.nvim_set_current_win(target)

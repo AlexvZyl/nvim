@@ -1964,6 +1964,28 @@ function T.hiding_threads_closes_the_reply_and_the_thread()
     assert(#floats == 0 and current == main, vim.inspect({ floats, current, main }))
 end
 
+-- Toggling the view, which changes the rows above a thread, moves the window of the thread's section with it.
+function T.toggling_the_view_moves_the_threads_window()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [3] = "mod 3" }))
+    local buf = review({ thread(10, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    local session = require("review.session")
+    session.review({ session.files[1].repo_path }, 1)
+    require("review").view("all")
+    vim.api.nvim_set_current_win(main)
+    h.input("10G")
+    h.input("j")
+    local open = require("review.forge.state").open_thread
+    local before = vim.api.nvim_win_get_config(open.winid).row
+    require("review").toggle_view()
+    local toggled = vim.api.nvim_win_get_config(open.winid).row
+    open:place()
+    local placed = vim.api.nvim_win_get_config(open.winid).row
+    require("review").view("since_review")
+    finish()
+    assert(toggled == placed and placed ~= before, vim.inspect({ before, toggled, placed }))
+end
+
 function T.the_thread_view_follows_its_line_and_hides_off_screen()
     h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
     local buf = review({ thread(50, "Why?") })

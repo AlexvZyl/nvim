@@ -132,6 +132,12 @@ function M.attach(bufnr, files)
     end
     local buffer = Buffer.get(bufnr) or Buffer.new(bufnr)
     buffer:set_files(base, head)
+    -- Its deleted lines moved the threads under them, and the window of the one open.
+    local forge_state = package.loaded["review.forge.state"]
+    local open = forge_state and forge_state.open_thread
+    if open and open.bufnr == bufnr then
+        open:place()
+    end
 end
 
 -- With one git process.

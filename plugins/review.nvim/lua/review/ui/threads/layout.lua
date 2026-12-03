@@ -1,5 +1,24 @@
 -- A thread's comments, on a rail of virtual lines under its line or in a float.
+local syntax = require("review.ui.syntax")
+
 local M = {}
+
+local markdown_cache, markdown_cached = {}, 0
+
+-- Markdown highlights by line and byte, cached as threads redraw often.
+local function highlight_markdown(text)
+    local cached = markdown_cache[text]
+    if cached then
+        return cached
+    end
+    if markdown_cached >= 256 then
+        markdown_cache, markdown_cached = {}, 0
+    end
+    cached = syntax.highlight_lines(text, "markdown")
+    markdown_cache[text] = cached
+    markdown_cached = markdown_cached + 1
+    return cached
+end
 
 -- Rail
 
@@ -12,14 +31,39 @@ local function fit(text, width)
     return head
 end
 
+-- Runs of bytes sharing the same highlight key in paragraph[first..last], nil when none are highlighted.
+local function row_spans(paragraph, first, last, line_hls)
+    if not line_hls or not next(line_hls) or first > last then
+        return nil
+    end
+    local spans, run_start, run_key = {}, first, line_hls[first]
+    for byte = first + 1, last do
+        local key = line_hls[byte]
+        if key ~= run_key then
+            table.insert(spans, { paragraph:sub(run_start, byte - 1), run_key })
+            run_start, run_key = byte, key
+        end
+    end
+    table.insert(spans, { paragraph:sub(run_start, last), run_key })
+    if #spans == 1 and spans[1][2] == nil then
+        return nil
+    end
+    return spans
+end
+
 -- The text split into rows of at most the width, at words, like 'linebreak', which keeps the space after a word on
 -- its row. Lines that fit stay as they are, keeping code aligned.
-local function wrap(text, width)
+local function wrap(text, width, markdown)
+    local expanded = text:gsub("\t", "    ")
+    local highlights = markdown and highlight_markdown(expanded) or nil
     local rows = {}
-    for _, paragraph in ipairs(vim.split((text:gsub("\t", "    ")), "\n")) do
-        local count = #rows
+    for line, paragraph in ipairs(vim.split(expanded, "\n", { plain = true })) do
+        local count, line_hls = #rows, highlights and highlights[line]
         local function add(first, last)
-            table.insert(rows, paragraph:sub(first, last))
+            table.insert(rows, {
+                text = paragraph:sub(first, last),
+                spans = row_spans(paragraph, first, last, line_hls),
+            })
         end
         if vim.fn.strdisplaywidth(paragraph) <= width then
             add(1, #paragraph)
@@ -57,7 +101,7 @@ local function fit_rows(rows, count)
     end
     rows = vim.list_slice(rows, 1, count)
     for _ = #rows + 1, count do
-        table.insert(rows, "")
+        table.insert(rows, { text = "" })
     end
     return rows
 end
@@ -153,7 +197,7 @@ function M.rail(thread, layout)
         local body = (layout.edit_drafts or {})[i] or comment.body
         -- Emptied, it is to be deleted.
         local deleted = vim.trim(body) == ""
-        local lines = wrap(deleted and "Deleted" or body, max_inner)
+        local lines = wrap(deleted and "Deleted" or body, max_inner, not deleted)
         if active.section == i then
             lines = fit_rows(lines, layout.open_rows)
         end
@@ -164,12 +208,12 @@ function M.rail(thread, layout)
         }
         widest = math.max(widest, room_width)
         for _, line in ipairs(comments[i].lines) do
-            widest = math.max(widest, vim.fn.strdisplaywidth(line))
+            widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
         end
     end
     -- The reply, like a comment: under our name, its draft or a placeholder.
     local empty_draft = (layout.draft or "") == ""
-    local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner)
+    local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
     if active.section == "reply" then
         reply_lines = fit_rows(reply_lines, layout.open_rows)
     end
@@ -180,18 +224,37 @@ function M.rail(thread, layout)
     }
     widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
     for _, line in ipairs(reply.lines) do
-        widest = math.max(widest, vim.fn.strdisplaywidth(line))
+        widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
     end
     local inner = math.min(widest, max_inner)
     local rows = {}
-    local function add(text, group, selected)
-        table.insert(
-            rows,
-            vim.list_extend(
-                { unpack(selected and selected_rail or rail) },
-                { { pad(text, inner) .. " ", group } }
-            )
-        )
+    local function span_group(base, key)
+        if not key then
+            return base
+        end
+        if not key:find("\0", 1, true) then
+            return { base, key }
+        end
+        return vim.list_extend({ base }, vim.split(key, "\0", { plain = true }))
+    end
+    local function add(line, group, selected)
+        local row = { unpack(selected and selected_rail or rail) }
+        local text = type(line) == "table" and line.text or line
+        local spans = type(line) == "table" and line.spans
+        if not spans then
+            table.insert(row, { pad(text, inner) .. " ", group })
+        else
+            for _, span in ipairs(spans) do
+                table.insert(row, { span[1], span_group(group, span[2]) })
+            end
+            local padding = string.rep(" ", inner - vim.fn.strdisplaywidth(text) + 1)
+            if spans[#spans][2] == nil then
+                row[#row][1] = row[#row][1] .. padding
+            else
+                table.insert(row, { padding, group })
+            end
+        end
+        table.insert(rows, row)
     end
     local blank = { " ", groups.text }
     -- Padded with the text's background, the status at the right.

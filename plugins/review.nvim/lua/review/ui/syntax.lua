@@ -57,8 +57,9 @@ local function parse(text, lang, runs, lines_above, lines_below)
     return { parser = parser, source = source, first_line = first_line, last_line = last_line }
 end
 
--- Stores the tree's captures in the runs, then its injected languages', so theirs win.
-local function capture(text, highlights, parsed, tree, runs)
+-- Stores the tree's captures in the runs, then its injected languages', so theirs win. With stack, outer captures are
+-- kept, joined with "\0", so combined attributes like heading + bold survive.
+local function capture(text, highlights, parsed, tree, runs, stack)
     local lang = tree:lang()
     local query = vim.treesitter.query.get(lang, "highlights")
     -- By region, with gaps for regions outside the parsed range.
@@ -67,14 +68,27 @@ local function capture(text, highlights, parsed, tree, runs)
             local from_row, to_row = run[1] - parsed.first_line, run[2] - parsed.first_line
             for id, node in query:iter_captures(root:root(), parsed.source, from_row, to_row + 1) do
                 local name = query.captures[id]
-                if not name:find("^_") and name ~= "spell" and name ~= "nospell" then
+                if
+                    not name:find("^_")
+                    and name ~= "spell"
+                    and name ~= "nospell"
+                    and (not stack or name ~= "conceal")
+                then
+                    local group = "@" .. name .. "." .. lang
                     local start_row, start_col, end_row, end_col = node:range()
                     for row = math.max(start_row, from_row), math.min(end_row, to_row) do
                         local line = parsed.first_line + row
                         local line_highlights = highlights[line]
                         local last_col = row == end_row and end_col or text:line_length(line)
                         for col = (row == start_row and start_col or 0) + 1, last_col do
-                            line_highlights[col] = "@" .. name .. "." .. lang
+                            local prev = stack and line_highlights[col]
+                            if not prev then
+                                line_highlights[col] = group
+                            elseif
+                                not ("\0" .. prev .. "\0"):find("\0" .. group .. "\0", 1, true)
+                            then
+                                line_highlights[col] = prev .. "\0" .. group
+                            end
                         end
                     end
                 end
@@ -82,7 +96,7 @@ local function capture(text, highlights, parsed, tree, runs)
         end
     end
     for _, child in pairs(tree:children()) do
-        capture(text, highlights, parsed, child, runs)
+        capture(text, highlights, parsed, child, runs, stack)
     end
 end
 
@@ -115,6 +129,31 @@ function M.highlight(text, state, lang, line, lines_above, lines_below)
     end
     capture(text, highlights, parsed, parsed.parser, runs)
     return highlights[line]
+end
+
+-- The highlight groups of each byte of each line of source, stacked with "\0". Empty without a parser.
+function M.highlight_lines(source, lang)
+    local text = require("review.data.text").new(source)
+    local count, highlights = text:line_count(), {}
+    for line = 1, count do
+        highlights[line] = {}
+    end
+    -- Trailing newline so the last line parses like in a buffer, e.g. a closing code fence.
+    local padded = source .. "\n"
+    local ok, parser = pcall(vim.treesitter.get_string_parser, padded, lang)
+    if not ok then
+        return highlights
+    end
+    parser:parse(true)
+    capture(
+        text,
+        highlights,
+        { parser = parser, source = padded, first_line = 1 },
+        parser,
+        { { 1, count } },
+        true
+    )
+    return highlights
 end
 
 return M

@@ -689,6 +689,67 @@ function T.long_headers_fit_a_narrow_window()
     end
 end
 
+-- Comments and drafts render markdown in their virtual lines, wrapped lines and code blocks too, not only when focused.
+function T.comments_render_markdown_when_not_focused()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local wrapped_bold = string.rep("word ", 20) .. "**bold across wrap**"
+    local body = table.concat({
+        "# Title",
+        "Some **bold** and `code`",
+        "```lua",
+        "local x = 1",
+        "```",
+        wrapped_bold,
+    }, "\n")
+    local buf = review({ thread(3, body) })
+    local rows = thread_rows(buf, 3)
+    local function groups_for(row, needle)
+        for _, chunk in ipairs(row) do
+            if chunk[1]:find(needle, 1, true) then
+                return type(chunk[2]) == "table" and chunk[2] or { chunk[2] }
+            end
+        end
+        return {}
+    end
+    local heading = groups_for(rows[2], "# Title")
+    local bold = groups_for(rows[3], "**bold**")
+    local code = groups_for(rows[3], "`code`")
+    local keyword = groups_for(rows[5], "local")
+    local fence = groups_for(rows[6], "```")
+    local wrap_cont = groups_for(rows[8], "wrap**")
+    finish()
+    assert(
+        vim.tbl_contains(heading, "ReviewThreadText")
+            and vim.tbl_contains(heading, "@markup.heading.1.markdown"),
+        vim.inspect(heading)
+    )
+    assert(
+        vim.tbl_contains(bold, "ReviewThreadText")
+            and vim.tbl_contains(bold, "@markup.strong.markdown_inline"),
+        vim.inspect({ rows[3], bold })
+    )
+    assert(
+        vim.tbl_contains(code, "ReviewThreadText")
+            and vim.tbl_contains(code, "@markup.raw.markdown_inline"),
+        vim.inspect({ rows[3], code })
+    )
+    assert(
+        vim.tbl_contains(keyword, "ReviewThreadText")
+            and vim.tbl_contains(keyword, "@keyword.lua"),
+        vim.inspect({ rows[5], keyword })
+    )
+    assert(
+        vim.tbl_contains(fence, "@markup.raw.block.markdown")
+            and not vim.tbl_contains(fence, "@variable.lua"),
+        vim.inspect({ rows[6], fence })
+    )
+    assert(
+        vim.tbl_contains(wrap_cont, "ReviewThreadText")
+            and vim.tbl_contains(wrap_cont, "@markup.strong.markdown_inline"),
+        vim.inspect({ rows[7], rows[8], wrap_cont })
+    )
+end
+
 -- The thread icon is in the names' colour.
 function T.author_names_are_bold_in_open_and_resolved_threads()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

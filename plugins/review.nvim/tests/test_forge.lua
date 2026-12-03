@@ -971,6 +971,26 @@ function T.comments_drop_what_is_after_their_last_rule()
     )
 end
 
+-- Others' comments drop HTML comments, a line of them too, and each of these can be turned off.
+function T.comments_drop_html_comments_unless_turned_off()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local body = "Finding <!-- id: 1 -->here\n<!-- debug\nid: 2 -->\nAfter\n---\nFooter"
+    local buf = review({ thread(3, body) })
+    local shown = marked(buf)[3]
+    config.options.forge.hide_html_comments = false
+    config.options.forge.hide_footers = false
+    require("review.forge").load()
+    vim.wait(1000, function()
+        return #(marked(buf)[3] or {}) > #shown
+    end)
+    local whole = marked(buf)[3]
+    config.options.forge.hide_html_comments = true
+    config.options.forge.hide_footers = true
+    finish()
+    assert(vim.deep_equal(shown, { "reviewer", "Finding here", "After" }), vim.inspect(shown))
+    assert(whole[#whole] == "Footer" and whole[3] == "<!-- debug", vim.inspect(whole))
+end
+
 -- Says which pull request it found and is loading, once, not again on each load of the same one.
 function T.finding_a_pull_request_says_it_is_loading_it()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

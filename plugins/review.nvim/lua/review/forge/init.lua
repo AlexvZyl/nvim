@@ -41,6 +41,15 @@ local function without_footer(body)
     return body
 end
 
+-- The body without HTML comments, like a bot's hidden data, nor the lines only they were on.
+local function without_html_comments(body)
+    local lines = vim.split(body:gsub("<!%-%-.-%-%->", "\0"), "\n", { plain = true })
+    lines = vim.tbl_filter(function(line)
+        return not line:match("^%s*%z[%z%s]*$")
+    end, lines)
+    return vim.trim((table.concat(lines, "\n"):gsub("%z", "")))
+end
+
 -- Loads the threads again, marking them. Calls back with them loaded, before they are drawn, from a load started
 -- after this.
 M.load = guarded(function(on_loaded)
@@ -74,7 +83,13 @@ M.load = guarded(function(on_loaded)
         for _, thread in ipairs(state.threads) do
             for _, comment in ipairs(thread.comments) do
                 if comment.author ~= state.integration.author then
-                    comment.body = without_footer(comment.body)
+                    local options = config.options.forge
+                    if options.hide_html_comments then
+                        comment.body = without_html_comments(comment.body)
+                    end
+                    if options.hide_footers then
+                        comment.body = without_footer(comment.body)
+                    end
                 end
             end
         end

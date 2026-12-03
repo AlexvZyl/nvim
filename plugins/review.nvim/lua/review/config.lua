@@ -28,6 +28,10 @@ local defaults = {
         -- today.
         times = false,
         time_format = "%H:%M",
+        -- In others' comments, whether to hide what is after their last --- line, like a bot's footer, and HTML
+        -- comments.
+        hide_footers = true,
+        hide_html_comments = true,
         -- Whether resolved threads show under their lines and in the threads picker. The quickfix lists them either
         -- way.
         show_resolved = false,

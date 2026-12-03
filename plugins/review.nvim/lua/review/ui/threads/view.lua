@@ -233,7 +233,7 @@ function View:undo_marked(redo)
 end
 
 -- Writes in the editable text nearest the cursor by the key, editing our comment or replying, then comes back.
--- With only_edit, only on our comment's text.
+-- With only_edit, only on our comment's text or a written reply.
 -- Does nothing with the motion of an operator, then puts the operator function back.
 local saved_operatorfunc
 function View.ignore_motion()
@@ -243,7 +243,7 @@ end
 function View:write(key, only_edit)
     local nearest = self:nearest_editable(key)
     -- Quietly, as a warning would get in the way, taking what the key waits for so it does not run on its own.
-    if only_edit and not (nearest.comment and nearest.start.on_text) then
+    if only_edit and not (nearest.start and nearest.start.on_text) then
         local last = key:sub(-1)
         if last == "r" then
             vim.fn.getcharstr()

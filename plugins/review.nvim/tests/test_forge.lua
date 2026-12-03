@@ -1089,6 +1089,23 @@ function T.a_new_thread_has_only_its_reply_under_its_icon()
     assert(vim.deep_equal(rows, { icon, "test", "Reply", "" }), vim.inspect(rows))
 end
 
+-- Normal mode changes on a new thread's draft edit it, like on our comment.
+function T.changes_on_a_new_threads_draft_edit_it()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
+    local buf = review({ thread(8, "Other", { id = 8 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    comment(4, "Looks off\nmore")
+    h.input("<Esc>")
+    h.input("dd")
+    local editing = require("review.forge.state").open_reply ~= nil
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.cmd.stopinsert()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(editing and vim.deep_equal(lines, { "more" }), vim.inspect({ editing, lines }))
+end
+
 -- Esc keeps it, in the thread like after a reply. Left without writing, it goes away. Written, it stays as a draft,
 -- which can be stepped into.
 function T.a_comment_left_empty_goes_away_and_written_stays()

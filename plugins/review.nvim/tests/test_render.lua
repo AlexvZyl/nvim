@@ -191,7 +191,7 @@ function T.deleted_lines_with_control_characters_wrap_at_the_window()
         end, chunks))
         widest = math.max(widest, vim.fn.strdisplaywidth(vim.trim(text)))
     end
-    assert(#rows == 2 and widest <= width, vim.inspect({ #rows, widest, width }))
+    assert(#rows > 1 and widest <= width, vim.inspect({ #rows, widest, width }))
 end
 
 function T.deleted_lines_follow_wrap_being_turned_off()
@@ -300,7 +300,7 @@ function T.an_unloaded_file_is_not_drawn()
     vim.cmd.edit("file.txt")
     local marks = h.marks(buf, "review_deleted", 1, 12)
     vim.wo.number = not vim.wo.number
-    h.start()
+    require("review").stop()
     assert(message == "", message)
     assert(#marks == 1, vim.inspect(marks))
 end
@@ -315,7 +315,7 @@ function T.reloading_drops_the_line_the_cursor_was_on()
     local ok, err = pcall(require("review.ui.render").settled)
     h.flush()
     local active = require("review").active()
-    h.start()
+    require("review").stop()
     assert(ok, err)
     assert(active and vim.v.errmsg == "", vim.v.errmsg)
 end

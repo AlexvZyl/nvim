@@ -128,7 +128,8 @@ function M.start()
         vim.diagnostic.handlers[name] = {
             show = function(ns, bufnr, ...)
                 handler.show(ns, bufnr, ...)
-                M.apply(bufnr)
+                -- Given as 0 too, like vim.diagnostic.set(ns, 0) passes it on.
+                M.apply(bufnr == 0 and vim.api.nvim_get_current_buf() or bufnr)
             end,
             hide = handler.hide,
         }

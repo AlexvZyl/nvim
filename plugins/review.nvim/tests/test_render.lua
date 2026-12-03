@@ -925,6 +925,20 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     end
 end
 
+-- Set for buffer 0, which the handlers get as it is.
+function T.diagnostics_set_for_the_current_buffer_get_the_review_background()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
+    h.review("file.txt")
+    local ns = vim.api.nvim_create_namespace("test_current_buffer")
+    vim.diagnostic.config({ virtual_lines = true, virtual_text = false }, ns)
+    vim.diagnostic.set(ns, 0, { { lnum = 9, col = 0, message = "changed", severity = 1 } })
+    local virt_ns = vim.diagnostic.get_namespace(ns).user_data.virt_lines_ns
+    local mark = vim.api.nvim_buf_get_extmarks(0, virt_ns, 0, -1, { details = true })[1]
+    vim.diagnostic.reset(ns)
+    require("review").stop()
+    assert(mark and mark[4].virt_lines_leftcol, "gutter not drawn in")
+end
+
 function T.binary_files_are_not_rendered()
     h.repo(h.lines(3), h.lines(4))
     h.commit({ ["binary.bin"] = "a\0b" })

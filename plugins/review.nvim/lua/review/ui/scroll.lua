@@ -59,11 +59,17 @@ end
 -- the stale virtual lines have already moved.
 local settled = {}
 
+-- The buffer's change number, lower after an undo.
+local function change_number(winid)
+    return vim.api.nvim_buf_call(vim.api.nvim_win_get_buf(winid), vim.fn.changenr)
+end
+
 -- Called once the screen shows the window rendered for the lines.
 function M.settle(winid, lines)
     local cursor_line, view = vim.api.nvim_win_get_cursor(winid)[1], saved_view(winid)
     settled[winid] = {
         lines = lines,
+        change = change_number(winid),
         cursor_line = cursor_line,
         cursor_row = row_of(winid, cursor_line),
         topline = view.topline,
@@ -117,10 +123,12 @@ function M.keep(bufnr, old_lines, new_lines)
                         topfill = math.max(math.min(topfill, top_virtual_lines), 0),
                     })
                 end
-                -- Deleting upwards, like `dk`, leaves the cursor above the deleted lines.
+                -- Deleting upwards, like `dk`, leaves the cursor above the deleted lines. Not an undo, which puts it
+                -- where the change was.
                 local lines_removed = -line_delta
                 local deleted_upwards = (last.visual_start or line)
-                    == cursor_line + lines_removed - 1
+                        == cursor_line + lines_removed - 1
+                    and change_number(winid) > last.change
                 if lines_removed > 1 and deleted_upwards and cursor_line > 1 then
                     local text =
                         vim.api.nvim_buf_get_lines(bufnr, cursor_line - 2, cursor_line - 1, true)[1]

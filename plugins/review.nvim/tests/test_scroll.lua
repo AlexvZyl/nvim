@@ -327,6 +327,23 @@ function T.pasting_above_keeps_the_screen_above_in_place()
     paste("P", keeps_top)
 end
 
+-- Undoing a paste of lines below puts the cursor where Vim does, not above it like a delete upwards.
+function T.undoing_a_paste_of_lines_keeps_the_cursor_where_vim_puts_it()
+    local buf = setup()
+    vim.cmd("normal! 1G2yy")
+    local function paste_and_undo(line)
+        h.place(line, 5)
+        h.keys("p")
+        h.keys("u")
+        return vim.fn.line(".")
+    end
+    local reviewed = paste_and_undo(70)
+    require("review").stop()
+    vim.api.nvim_set_current_buf(buf)
+    local plain = paste_and_undo(70)
+    assert(reviewed == plain, vim.inspect({ reviewed, plain }))
+end
+
 -- A held repeat key, in a main loop that redraws and scrolls between the keys, never draws the deleted lines out of
 -- the window's gutter.
 function T.repeating_a_delete_keeps_the_deleted_lines_in_the_gutter()

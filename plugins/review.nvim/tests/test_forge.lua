@@ -85,6 +85,11 @@ end
 
 local default_border = vim.deepcopy(config.options.forge.border)
 
+-- Where the current window's text starts on screen, after its columns.
+local function text_left()
+    return vim.fn.win_screenpos(0)[2] + vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
+end
+
 local function finish()
     require("review").stop()
     config.options.forge.enabled = false
@@ -275,7 +280,7 @@ function T.threads_start_at_the_windows_first_cell()
     vim.api.nvim_set_current_win(main)
     h.input("10G")
     h.input("j")
-    local window_col = vim.fn.win_screenpos(0)[2] - vim.fn.win_screenpos(main)[2]
+    local window_col = text_left() - vim.fn.win_screenpos(main)[2]
     local text_col = vim.fn.strdisplaywidth(config.options.forge.rail .. "   ")
     vim.api.nvim_set_current_win(main)
     local textoff = vim.fn.getwininfo(main)[1].textoff
@@ -305,7 +310,7 @@ function T.rail_col_moves_the_rail_right()
     vim.api.nvim_set_current_win(main)
     h.input("10G")
     h.input("j")
-    local window_col = vim.fn.win_screenpos(0)[2] - vim.fn.win_screenpos(main)[2]
+    local window_col = text_left() - vim.fn.win_screenpos(main)[2]
     vim.api.nvim_set_current_win(main)
     finish()
     config.options.forge.rail_col = 0
@@ -1399,7 +1404,7 @@ function T.the_reply_opens_over_the_prompt()
         -- Past the empty first row.
         vim.fn.screenpos(main, 3, 1).row + border_rows("top") + 1 + prompt_row
     -- After the rail and its spaces, from the window's first column.
-    local float_left, prompt_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 4
+    local float_left, prompt_left = text_left(), vim.fn.win_screenpos(main)[2] + 4
     vim.api.nvim_set_current_win(main)
     finish()
     assert(float.relative ~= "", vim.inspect(float))
@@ -1729,7 +1734,7 @@ function T.j_on_a_threads_line_steps_into_its_first_comment_over_its_text()
     local stepped_in, lines, cursor =
         in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false), vim.fn.line(".")
     vim.cmd.redraw()
-    local view_top, view_left = unpack(vim.fn.win_screenpos(0))
+    local view_top, view_left = vim.fn.win_screenpos(0)[1], text_left()
     -- Under the top row and the comment's header, after the rail and its spaces.
     local text_top, text_left = section_top(main, 3, 3), vim.fn.win_screenpos(main)[2] + 4
     vim.api.nvim_set_current_win(main)
@@ -2117,6 +2122,49 @@ function T.ctrl_e_and_ctrl_y_scroll_by_screen_rows()
     assert(up == 1 and up_in, vim.inspect({ up, up_in }))
 end
 
+-- A wrapped comment's rows scroll off the top one by one, leaving its last rows shown, the cursor on the first row
+-- still shown, and smoothscroll's marker before the text rather than over it.
+function T.a_wrapped_comment_scrolls_off_by_rows()
+    local words = {}
+    for i = 1, 60 do
+        table.insert(words, "word" .. i)
+    end
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local buf = review({ thread(50, table.concat(words, " ")) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.api.nvim_win_set_width(main, 60)
+    h.flush()
+    h.input("50G")
+    h.input("zt")
+    local top, left = unpack(vim.fn.win_screenpos(main))
+    local function screen_rows()
+        vim.cmd.redraw()
+        local rows = {}
+        for row = top, top + 8 do
+            local text = ""
+            for col = left, left + 59 do
+                text = text .. vim.fn.screenstring(row, col)
+            end
+            table.insert(rows, vim.trim((text:gsub("[┃󰄴]", ""))))
+        end
+        return rows
+    end
+    -- To the text's first row at the top, then two rows of it off.
+    for _ = 1, 10 do
+        if vim.startswith(screen_rows()[1], "word1 ") then
+            break
+        end
+        h.input("<C-e>")
+    end
+    h.input("2<C-e>")
+    local rows = screen_rows()
+    local cursor_row = vim.fn.screenpos(0, vim.fn.line("."), vim.fn.col(".")).row
+    finish()
+    assert(vim.startswith((rows[1]:gsub("^<<<", "")), "word17 ") and rows[7] == "word59 word60", vim.inspect(rows))
+    assert(cursor_row == top, vim.inspect({ cursor_row, top }))
+end
+
 -- Whether the cursor shows in the window, with the view in it too.
 local function cursor_in_window(main)
     vim.cmd.redraw()
@@ -2417,7 +2465,7 @@ function T.i_on_your_comment_edits_it_over_its_text()
     vim.cmd.redraw()
     local float_top, text_top =
         vim.fn.win_screenpos(0)[1], vim.fn.screenpos(main, 3, 1).row + 6 + border_rows("top")
-    local float_left, text_left = vim.fn.win_screenpos(0)[2], vim.fn.win_screenpos(main)[2] + 4
+    local float_left, text_col = text_left(), vim.fn.win_screenpos(main)[2] + 4
     h.input(" more<Esc>")
     h.input("<CR>")
     vim.wait(1000, function()
@@ -2432,8 +2480,8 @@ function T.i_on_your_comment_edits_it_over_its_text()
     assert(vim.deep_equal(editing, { "Because" }), vim.inspect(editing))
     assert(row == 1, row)
     assert(
-        float_top == text_top and float_left == text_left,
-        vim.inspect({ float_top, text_top, float_left, text_left })
+        float_top == text_top and float_left == text_col,
+        vim.inspect({ float_top, text_top, float_left, text_col })
     )
     assert(#comments == 2 and comments[2].body == "Because more", vim.inspect(comments))
     assert(shown[#shown] == "Because more", vim.inspect(shown))

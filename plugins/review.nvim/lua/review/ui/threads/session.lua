@@ -1,5 +1,6 @@
 -- Session is the thread the cursor is in: a window over one of its sections, a comment or the reply, at a time.
 local Drafts = require("review.forge.drafts")
+local layout = require("review.ui.threads.layout")
 local marks = require("review.ui.threads.marks")
 local screen = require("review.ui.threads.screen")
 local state = require("review.forge.state")
@@ -17,10 +18,13 @@ local state = require("review.forge.state")
 ---@field placeholder string|false? The placeholder shown over its section
 ---@field leave_autocmd integer? Closes it once the cursor leaves it
 local Session = {}
+-- The rail's spaces before a section's text, which its window covers too.
+local gutter = 3
 Session.__index = Session
 
 local augroup = vim.api.nvim_create_augroup("review_thread_session", { clear = true })
 local placeholder_namespace = vim.api.nvim_create_namespace("review_input_placeholder")
+local selected_namespace = vim.api.nvim_create_namespace("review_thread_selected")
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
 local function go_to_line(winid, line)
@@ -154,9 +158,21 @@ function Session:mount(buf)
         breakindent = false,
         scrolloff = 0,
         smoothscroll = true,
-        winhighlight = self.thread.resolved
-                and "Normal:ReviewThreadResolved,NormalFloat:ReviewThreadResolved"
-            or "Normal:ReviewThreadText,NormalFloat:ReviewThreadText",
+        -- The rail's spaces, the selected icon's in the sign column, so smoothscroll's <<< goes there rather than
+        -- over the text.
+        foldcolumn = "1",
+        signcolumn = "yes:1",
+        winhighlight = self.thread.resolved and table.concat({
+            "Normal:ReviewThreadResolved",
+            "NormalFloat:ReviewThreadResolved",
+            "FoldColumn:ReviewThreadResolved",
+            "SignColumn:ReviewThreadResolved",
+        }, ",") or table.concat({
+            "Normal:ReviewThreadText",
+            "NormalFloat:ReviewThreadText",
+            "FoldColumn:ReviewThread",
+            "SignColumn:ReviewThread",
+        }, ","),
     }
     for name, value in pairs(options) do
         vim.wo[self.winid][name] = value
@@ -209,6 +225,32 @@ function Session:changed(always)
 end
 
 -- Shows the window's text from the row, the cursor kept on what shows, as the window is only as high as shows.
+-- The byte the line's wrapped row, from 0, starts at in the window.
+function Session:row_start(lnum, row)
+    local line = vim.api.nvim_buf_get_lines(self.buf, lnum - 1, lnum, false)[1]
+    for _, col in ipairs(vim.str_utf_pos(line)) do
+        local vcol = vim.fn.virtcol({ lnum, col }, false, self.winid)
+        local range = { start_row = lnum - 1, end_row = lnum - 1, end_vcol = vcol }
+        if vim.api.nvim_win_text_height(self.winid, range).all > row then
+            return col - 1
+        end
+    end
+    return #line
+end
+
+-- The selected icon on the first row when it is this section, as the layout draws it under the window.
+function Session:mark_selected()
+    vim.api.nvim_buf_clear_namespace(self.buf, selected_namespace, 0, -1)
+    local active = self:active()
+    if active.selected == active.section then
+        local icon = layout.cell(require("review.config").options.forge.selected_icon)
+        vim.api.nvim_buf_set_extmark(self.buf, selected_namespace, 0, 0, {
+            sign_text = icon,
+            sign_hl_group = "ReviewThreadEditable",
+        })
+    end
+end
+
 function Session:show_from(skipped, height)
     local winid, count = self.winid, vim.api.nvim_buf_line_count(self.buf)
     local function rows_of(lnum)
@@ -218,7 +260,7 @@ function Session:show_from(skipped, height)
     while topline < count and above + rows_of(topline) <= skipped do
         above, topline = above + rows_of(topline), topline + 1
     end
-    local width = vim.api.nvim_win_get_width(winid)
+    local width = vim.api.nvim_win_get_width(winid) - gutter
     local bottom, shown = topline, above + rows_of(topline) - skipped
     while bottom < count and shown + rows_of(bottom + 1) <= height do
         bottom, shown = bottom + 1, shown + rows_of(bottom + 1)
@@ -226,7 +268,15 @@ function Session:show_from(skipped, height)
     local cursor = vim.api.nvim_win_get_cursor(winid)
     local row = math.min(math.max(cursor[1], topline), bottom)
     if row ~= cursor[1] then
-        vim.api.nvim_win_set_cursor(winid, { row, 0 })
+        cursor = { row, 0 }
+        vim.api.nvim_win_set_cursor(winid, cursor)
+    end
+    -- Off the rows scrolled off the top, as Neovim drops skipcol to show the cursor.
+    if row == topline and skipped > above then
+        local first = self:row_start(topline, skipped - above)
+        if cursor[2] < first then
+            vim.api.nvim_win_set_cursor(winid, { row, first })
+        end
     end
     vim.api.nvim_win_call(winid, function()
         vim.fn.winrestview({ topline = topline, skipcol = (skipped - above) * width })
@@ -257,6 +307,7 @@ function Session:place()
         self:mount(buf)
         return self:redraw()
     end
+    self:mark_selected()
     local first = screen.row(self.parent, self.line, text.row)
     local top, bottom = screen.text_rows(self.parent)
     local skipped = first and math.max(top - first, 0) or 0
@@ -264,8 +315,8 @@ function Session:place()
     vim.api.nvim_win_set_config(self.winid, {
         relative = "editor",
         row = shown > 0 and first + skipped or 0,
-        col = vim.fn.win_screenpos(self.parent)[2] - 1 + text.col,
-        width = math.max(text.width, 1),
+        col = vim.fn.win_screenpos(self.parent)[2] - 1 + text.col - gutter,
+        width = math.max(text.width, 1) + gutter,
         height = math.max(shown, 1),
         hide = shown < 1,
     })
@@ -683,7 +734,7 @@ function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
         relative = "editor",
         row = 0,
         col = 0,
-        width = math.max(text.width, 1),
+        width = math.max(text.width, 1) + gutter,
         height = 1,
         style = "minimal",
         -- Over the rail, rather than in 'winborder'.

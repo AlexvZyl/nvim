@@ -157,6 +157,7 @@ M.start = guarded(function()
     end)
     autocmd("CursorMoved", Session.step_in)
     autocmd("OptionSet", Session.option_set)
+    autocmd("BufWinEnter", Session.guard)
     for _, winid in ipairs(vim.api.nvim_list_wins()) do
         remember_cursor(winid)
     end

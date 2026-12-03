@@ -208,6 +208,19 @@ function Session.option_set()
     end
 end
 
+-- Moves a buffer opened in its window, like with Ctrl-o or gf, to the code's window, at the cursor it opened at.
+function Session.guard()
+    local open, bufnr = state.open_thread, vim.api.nvim_get_current_buf()
+    if not open or vim.api.nvim_get_current_win() ~= open.winid or bufnr == open.buf then
+        return
+    end
+    local cursor = vim.api.nvim_win_get_cursor(open.winid)
+    open:close()
+    vim.api.nvim_win_set_buf(open.parent, bufnr)
+    vim.api.nvim_win_set_cursor(open.parent, cursor)
+    go_to_line(open.parent, cursor[1])
+end
+
 -- Drawing
 
 -- Draws the thread again for the window's rows, which change with its width, and places the window.

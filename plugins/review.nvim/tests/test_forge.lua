@@ -666,6 +666,28 @@ function T.moving_left_from_a_thread_goes_left_of_the_code()
     assert(left ~= main and landed == left and not open, vim.inspect({ left, main, landed }))
 end
 
+-- Like :edit, Ctrl-o or gf, which would show the file in the thread's window.
+function T.opening_a_file_from_a_thread_opens_it_in_the_codes_window()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.write("other.txt", h.lines(5))
+    local buf = review({ thread(3, "This") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    require("review").next_thread()
+    local float = vim.api.nvim_get_current_win()
+    vim.cmd("edit +4 other.txt")
+    local landed, line = vim.api.nvim_get_current_win(), vim.fn.line(".")
+    local name = vim.fn.expand("%:t")
+    local open = require("review.forge.state").open_thread
+    local float_gone = not vim.api.nvim_win_is_valid(float)
+    finish()
+    assert(
+        landed == main and name == "other.txt" and line == 4,
+        vim.inspect({ landed, main, name, line })
+    )
+    assert(float_gone and not open, vim.inspect({ float_gone, open }))
+end
+
 -- From line 1 to a thread off screen, which the code scrolls to.
 function T.jumping_to_a_thread_off_screen_shows_it()
     h.repo(h.lines(200), h.edit(h.lines(200), { [150] = "mod 150" }))

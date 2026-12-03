@@ -312,6 +312,7 @@ function T.typing_with_the_completion_menu_open_renders()
     local open, changed = vim.fn.pumvisible(), require("review.ui.render").changed_lines(buf)[2]
     h.input("<C-e><Esc>")
     vim.o.completeopt = completeopt
+    require("review").stop()
     assert(open == 1, "the menu closed")
     assert(changed == "ReviewLocalAdd", vim.inspect(require("review.ui.render").changed_lines(buf)))
 end

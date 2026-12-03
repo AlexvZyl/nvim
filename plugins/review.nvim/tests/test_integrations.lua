@@ -512,4 +512,22 @@ function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
     assert(positions[2].old_line == nil and positions[2].new_line == 2, vim.inspect(positions[2]))
 end
 
+-- A refused thread says where it was sent, as GitLab only says the position is wrong.
+function T.glab_says_where_a_refused_thread_was()
+    local refs = { base_sha = "base1234567", start_sha = "s", head_sha = "head1234567" }
+    local merge = { iid = 5, diff_refs = refs }
+    local glab = faked("glab", { { username = "me" }, { merge }, {}, { nil, "glab failed: 400" } })
+    called(function(callback)
+        glab:threads("feature", "main", callback)
+    end)
+    local thread = { path = "a.lua", line = 3, commit = "head1234567" }
+    local reason = called(function(callback)
+        glab:start("feature", thread, "New", callback)
+    end)[2]
+    assert(
+        reason == "glab failed: 400, at a.lua new line 3, no old line, base base123, head head123",
+        reason
+    )
+end
+
 return T

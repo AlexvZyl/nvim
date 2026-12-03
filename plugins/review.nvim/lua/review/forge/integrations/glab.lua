@@ -125,7 +125,7 @@ function Glab:start(_, thread, body, callback)
         return
     end
     local refs = self.merge.diff_refs or {}
-    local position = vim.json.encode({
+    local position = {
         position_type = "text",
         base_sha = refs.base_sha or "",
         start_sha = refs.start_sha or "",
@@ -134,12 +134,32 @@ function Glab:start(_, thread, body, callback)
         new_path = thread.path,
         new_line = thread.line,
         old_line = refs.base_sha and old_line(refs.base_sha, thread) or nil,
-    })
+    }
+    -- As GitLab only says the position is wrong.
+    local where = (", at %s new line %d, %s, base %s, head %s"):format(
+        thread.path,
+        thread.line,
+        position.old_line and "old line " .. position.old_line or "no old line",
+        position.base_sha:sub(1, 7),
+        position.head_sha:sub(1, 7)
+    )
     self:run(
-        api("-X", "POST", endpoint, "-f", "body=" .. body, "-F", "position=" .. position),
+        api(
+            "-X",
+            "POST",
+            endpoint,
+            "-f",
+            "body=" .. body,
+            "-F",
+            "position=" .. vim.json.encode(position)
+        ),
         function(result, reason)
-            local thread = result and thread_of(result)
-            callback(thread, not thread and (reason or "GitLab gave no line for the thread") or nil)
+            local started = result and thread_of(result)
+            callback(
+                started,
+                not started and (reason and reason .. where or "GitLab gave no line for the thread")
+                    or nil
+            )
         end
     )
 end

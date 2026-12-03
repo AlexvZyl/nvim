@@ -750,6 +750,22 @@ function T.setting_line_numbers_in_a_thread_keeps_its_columns()
 end
 
 -- From the float, wincmd moves to the window under it, the code, rather than the one beside it.
+-- Its column draws the rail and icon over LineNr, which would give them its background.
+function T.a_threads_column_has_the_threads_background()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "This"), thread(3, "Done", { id = 4, resolved = true }) })
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local mapped = {}
+    for _ = 1, 2 do
+        require("review").next_thread()
+        local winhighlight = vim.wo.winhighlight
+        table.insert(mapped, winhighlight:match("LineNr:(%a+)") or winhighlight)
+    end
+    finish()
+    assert(vim.deep_equal(mapped, { "ReviewThread", "ReviewThreadResolved" }), vim.inspect(mapped))
+end
+
 function T.moving_left_from_a_thread_goes_left_of_the_code()
     h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
     local buf = review({ thread(3, "This", { id = 3 }) })

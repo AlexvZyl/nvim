@@ -174,12 +174,15 @@ function Session:mount(buf)
         smoothscroll = true,
         foldcolumn = "0",
         signcolumn = "no",
+        -- LineNr under column(), whose rail and icon have no background of their own.
         winhighlight = self.thread.resolved and table.concat({
             "Normal:ReviewThreadResolved",
             "NormalFloat:ReviewThreadResolved",
+            "LineNr:ReviewThreadResolved",
         }, ",") or table.concat({
             "Normal:ReviewThreadText",
             "NormalFloat:ReviewThreadText",
+            "LineNr:ReviewThread",
         }, ","),
     }
     for name, value in pairs(self.window_options) do

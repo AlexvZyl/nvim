@@ -479,4 +479,37 @@ function T.glab_writes_notes_and_discussions()
     )
 end
 
+-- An unchanged line also has its line in the merge base, as GitLab needs both for it, but an added line does not.
+function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
+    local git, run = require("review.git"), require("review.git").run
+    git.run = function(_, key)
+        return ({ ["base:a.lua"] = "one\ntwo\n", ["head:a.lua"] = "one\nadded\ntwo\n" })[key]
+    end
+    require("review.forge.locate").clear()
+    local merge =
+        { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
+    local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
+    local discussion = { id = "d9", notes = { note } }
+    local glab, commands =
+        faked("glab", { { username = "me" }, { merge }, {}, discussion, discussion })
+    called(function(callback)
+        glab:threads("feature", "main", callback)
+    end)
+    local positions = {}
+    for _, line in ipairs({ 3, 2 }) do
+        called(function(callback)
+            local thread = { path = "a.lua", line = line, commit = "head" }
+            glab:start("feature", thread, "New", callback)
+        end)
+        local position = vim.iter(commands[#commands]):find(function(arg)
+            return arg:match("^position=")
+        end)
+        table.insert(positions, vim.json.decode(position:sub(#"position=" + 1)))
+    end
+    git.run = run
+    require("review.forge.locate").clear()
+    assert(positions[1].old_line == 2 and positions[1].new_line == 3, vim.inspect(positions[1]))
+    assert(positions[2].old_line == nil and positions[2].new_line == 2, vim.inspect(positions[2]))
+end
+
 return T

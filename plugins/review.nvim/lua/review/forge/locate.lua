@@ -14,7 +14,7 @@ function M.clear()
     texts_at = {}
 end
 
-local function text_at(commit, repo_path)
+function M.text_at(commit, repo_path)
     local key = commit .. ":" .. repo_path
     if texts_at[key] == nil then
         local data = git.run("show", key)
@@ -57,7 +57,7 @@ end
 -- so it is at what replaced it. Nil when git has no file at the commit. Diffs are by commit, for threads to share.
 function M.line_in(thread, text, diffs)
     if diffs[thread.commit] == nil then
-        local at_commit = text_at(thread.commit, thread.path)
+        local at_commit = M.text_at(thread.commit, thread.path)
         diffs[thread.commit] = at_commit and Diff.new(at_commit, text) or false
     end
     if diffs[thread.commit] then

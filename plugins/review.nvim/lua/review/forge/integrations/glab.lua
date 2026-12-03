@@ -1,6 +1,7 @@
 -- GitLab merge request threads through glab's REST API.
 ---@class review.Glab: review.Integration
 ---@field merge { iid: integer, diff_refs: table }? The branch's open merge request, as last loaded
+local Diff = require("review.data.diff")
 local Glab = require("review.forge.integrations").extend()
 
 function Glab.new()
@@ -109,7 +110,15 @@ function Glab:reply(thread, body, callback)
     end
 end
 
--- On the line of the merge request's latest version, which the thread's commit should be.
+-- The thread's line in the merge base, nil when added. Nil without the base's file too, as all of it is added.
+local function old_line(base, thread)
+    local locate = require("review.forge.locate")
+    local old, new = locate.text_at(base, thread.path), locate.text_at(thread.commit, thread.path)
+    return old and new and require("review.forge.anchor").old_line(Diff.new(old, new), thread.line)
+end
+
+-- On the line of the merge request's latest version, which the thread's commit should be. Unchanged lines need
+-- their old line too.
 function Glab:start(_, thread, body, callback)
     local endpoint = self:discussions(callback)
     if not endpoint then
@@ -124,6 +133,7 @@ function Glab:start(_, thread, body, callback)
         old_path = thread.path,
         new_path = thread.path,
         new_line = thread.line,
+        old_line = refs.base_sha and old_line(refs.base_sha, thread) or nil,
     })
     self:run(
         api("-X", "POST", endpoint, "-f", "body=" .. body, "-F", "position=" .. position),

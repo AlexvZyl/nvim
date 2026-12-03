@@ -794,6 +794,22 @@ function T.threads_fit_a_narrow_window()
     end
 end
 
+-- Measured without the current window, which pushes a wide character at its edge to the next row.
+function T.wide_characters_keep_the_rail_straight_whatever_window_is_current()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, ("x"):rep(41) .. ("漢"):rep(30)) })
+    vim.cmd("topleft 20vnew")
+    require("review.ui.threads.marks").mark(buf)
+    local widths = vim.tbl_map(function(chunks)
+        return vim.api.nvim_strwidth(rail_row(chunks))
+    end, thread_rows(buf, 3))
+    vim.cmd.close()
+    finish()
+    for _, width in ipairs(widths) do
+        assert(width == widths[1], vim.inspect(widths))
+    end
+end
+
 -- A header wider than the room is cut, as the rows are as wide as the window.
 function T.long_headers_fit_a_narrow_window()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

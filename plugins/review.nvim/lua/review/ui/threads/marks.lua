@@ -21,7 +21,7 @@ local spinner = { frame = 1 }
 local function width_of(chunks)
     local width = 0
     for _, chunk in ipairs(chunks) do
-        width = width + vim.fn.strdisplaywidth(chunk[1])
+        width = width + vim.api.nvim_strwidth(chunk[1])
     end
     return width
 end
@@ -122,12 +122,12 @@ local function draw_line(bufnr, line, threads, id)
             end
             local group = found.thread.resolved and "ReviewThreadResolvedRail" or "ReviewThreadRail"
             local text =
-                string.rep(cell_text, math.floor(thread_width / vim.fn.strdisplaywidth(cell_text)))
+                string.rep(cell_text, math.floor(thread_width / vim.api.nvim_strwidth(cell_text)))
             table.insert(
                 virt_lines,
                 {
                     {
-                        text .. string.rep(" ", thread_width - vim.fn.strdisplaywidth(text)),
+                        text .. string.rep(" ", thread_width - vim.api.nvim_strwidth(text)),
                         { "Normal", group },
                     },
                     first_line[#first_line],
@@ -138,7 +138,7 @@ local function draw_line(bufnr, line, threads, id)
         local options = config.options.forge
         if #rails > 0 and options.border.top == "" and options.border.bottom == "" then
             local rail = options.rail
-            local rail_width = vim.fn.strdisplaywidth(rail.left .. rail.right)
+            local rail_width = vim.api.nvim_strwidth(rail.left .. rail.right)
             local group = found.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
             table.insert(virt_lines, {
                 { rail.left, { group, group .. "Rail" } },

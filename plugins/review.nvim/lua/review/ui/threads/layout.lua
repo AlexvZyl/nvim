@@ -25,7 +25,7 @@ end
 -- The most of the text's characters that fit the width, at least one. By cells, as wide characters take two.
 local function fit(text, width)
     local head = vim.fn.strcharpart(text, 0, width)
-    while vim.fn.strdisplaywidth(head) > width and vim.fn.strchars(head) > 1 do
+    while vim.api.nvim_strwidth(head) > width and vim.fn.strchars(head) > 1 do
         head = vim.fn.strcharpart(head, 0, vim.fn.strchars(head) - 1)
     end
     return head
@@ -105,7 +105,7 @@ local function wrap(text, width, markdown)
     local rows = {}
     for line, paragraph in ipairs(vim.split(expanded, "\n", { plain = true })) do
         local line_hls = highlights and highlights[line]
-        local ranges = vim.fn.strdisplaywidth(paragraph) <= width and { { 1, #paragraph } }
+        local ranges = vim.api.nvim_strwidth(paragraph) <= width and { { 1, #paragraph } }
             or break_rows(paragraph, width)
         for _, range in ipairs(ranges) do
             table.insert(rows, {
@@ -135,7 +135,7 @@ function M.cell(icon)
 end
 
 local function pad(text, width)
-    return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
+    return text .. string.rep(" ", width - vim.api.nvim_strwidth(text))
 end
 
 -- When the comment was written: its time today, else how many days ago.
@@ -187,10 +187,10 @@ function M.rail(thread, layout)
         or { M.cell(options.unsynced_icon), "ReviewThreadUnsynced" }
     -- At the right of a comment's header and of the reply's.
     local statuses = layout.statuses or {}
-    local text_col = vim.fn.strdisplaywidth(rail[1][1] .. rail[2][1])
+    local text_col = vim.api.nvim_strwidth(rail[1][1] .. rail[2][1])
     local text_width = layout.window_width
     -- The rail and its spaces before the text, and the rail after it, which hugs its cell's right edge.
-    local around_text = text_col + vim.fn.strdisplaywidth(right_edge[1])
+    local around_text = text_col + vim.api.nvim_strwidth(right_edge[1])
     local room = text_width - around_text
     -- The text's columns of a thread's width.
     local function columns(width)
@@ -204,7 +204,7 @@ function M.rail(thread, layout)
         or layout.outdated and options.outdated_icon
         or options.thread_icon
     local top = { { icon, groups.header } }
-    local top_width = vim.fn.strdisplaywidth(icon)
+    local top_width = vim.api.nvim_strwidth(icon)
     -- Each comment as its header, then its lines. The section the cursor is in fits its window's rows.
     local active = layout.active or {}
     local full = layout.full_width or active.full
@@ -225,7 +225,7 @@ function M.rail(thread, layout)
         end
         local header_width = 0
         for _, part in ipairs(header) do
-            header_width = header_width + vim.fn.strdisplaywidth(part[1])
+            header_width = header_width + vim.api.nvim_strwidth(part[1])
         end
         -- Room for the statuses, kept so the thread keeps its width, a space after the header.
         local room_width = header_width + 2
@@ -243,7 +243,7 @@ function M.rail(thread, layout)
         }
         widest = math.max(widest, room_width)
         for _, line in ipairs(comments[i].lines) do
-            widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
+            widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
     end
     -- The reply, like a comment: under our name, its draft or a placeholder.
@@ -259,9 +259,9 @@ function M.rail(thread, layout)
             lines = reply_lines,
             group = empty_draft and placeholder_group or groups.text,
         }
-        widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
+        widest = math.max(widest, vim.api.nvim_strwidth(reply.header[1][1]) + 2)
         for _, line in ipairs(reply.lines) do
-            widest = math.max(widest, vim.fn.strdisplaywidth(line.text))
+            widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
     end
     local inner = math.min(widest, max_inner)
@@ -285,7 +285,7 @@ function M.rail(thread, layout)
             for _, span in ipairs(spans) do
                 table.insert(row, { span[1], span_group(group, span[2]) })
             end
-            local padding = string.rep(" ", inner - vim.fn.strdisplaywidth(text))
+            local padding = string.rep(" ", inner - vim.api.nvim_strwidth(text))
             if spans[#spans][2] == nil then
                 row[#row][1] = row[#row][1] .. padding
             else
@@ -304,7 +304,7 @@ function M.rail(thread, layout)
             if used < room then
                 local text = fit(part[1], room - used)
                 table.insert(row, { text, part[2] })
-                used = used + vim.fn.strdisplaywidth(text)
+                used = used + vim.api.nvim_strwidth(text)
             end
         end
         table.insert(row, { string.rep(" ", inner - used - 1), groups.text })
@@ -318,7 +318,7 @@ function M.rail(thread, layout)
     for _, part in ipairs(top) do
         local text = fit(part[1], math.max(inner - used, 0))
         table.insert(top_row, { text, part[2] })
-        used = used + vim.fn.strdisplaywidth(text)
+        used = used + vim.api.nvim_strwidth(text)
     end
     vim.list_extend(top_row, {
         { string.rep(" ", inner + 1 - used), groups.text },

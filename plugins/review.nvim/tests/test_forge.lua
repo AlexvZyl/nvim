@@ -1627,6 +1627,38 @@ function T.jumping_to_thread_ends_goes_to_their_prompts()
     assert(first > 1 and vim.deep_equal(jumped, expected), vim.inspect(jumped))
 end
 
+-- On the prompt, p and a paste from the terminal start a reply with what they paste, like in the reply.
+function T.pasting_on_the_prompt_starts_a_reply()
+    local _, main = review_to_step()
+    local pasted = {}
+    for _, paste in ipairs({
+        function()
+            vim.fn.setreg('"', "From p")
+            h.input("p")
+        end,
+        function()
+            vim.paste({ "From the", "terminal" }, -1)
+            h.input("")
+        end,
+    }) do
+        h.input("3G")
+        h.input("j")
+        vim.api.nvim_win_set_cursor(0, { vim.fn.line("$") - 1, 0 })
+        paste()
+        local reply = require("review.forge.state").open_reply
+        table.insert(pasted, reply and vim.api.nvim_buf_get_lines(reply.input, 0, -1, false))
+        vim.cmd.stopinsert()
+        h.input("<Esc>")
+        require("review.forge.state").drafts:drop(require("review.forge.state").open_view.thread)
+        vim.api.nvim_set_current_win(main)
+    end
+    finish()
+    assert(
+        vim.deep_equal(pasted, { { "From p" }, { "From the", "terminal" } }),
+        vim.inspect(pasted)
+    )
+end
+
 function T.i_in_a_thread_writes_a_reply_on_its_prompt()
     local buf, main = review_to_step()
     h.input("3G")

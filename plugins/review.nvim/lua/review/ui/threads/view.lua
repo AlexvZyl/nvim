@@ -242,6 +242,11 @@ end
 
 function View:write(key, only_edit)
     local nearest = self:nearest_editable(key)
+    -- p on the prompt's placeholder, as there is no text to start in.
+    local on_placeholder = not (nearest.comment or nearest.start) and nearest.distance == 0
+    if on_placeholder and key:match("^%d*[pP]$") then
+        return self:reply(nil, { row = 1, offset = 0, key = key })
+    end
     -- Quietly, as a warning would get in the way, taking what the key waits for so it does not run on its own.
     if only_edit and not (nearest.start and nearest.start.on_text) then
         local last = key:sub(-1)
@@ -255,6 +260,16 @@ function View:write(key, only_edit)
         return
     end
     self:reply(nearest.comment, nearest.start)
+end
+
+-- A paste from the terminal goes where i does, as the thread's rows cannot change.
+local paste = vim.paste
+function vim.paste(lines, phase)
+    local view = state.open_view
+    if view and phase < 2 and vim.api.nvim_get_current_buf() == view.buf then
+        view:write("a")
+    end
+    return paste(lines, phase)
 end
 
 -- Replies to the thread, or edits the comment of the index, then comes back. With a start, from there by its key.

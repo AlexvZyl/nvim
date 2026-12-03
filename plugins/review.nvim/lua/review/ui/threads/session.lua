@@ -695,8 +695,8 @@ for key, down in pairs(screen.half_pages) do
         Session.half_page(down)
     end
 end
--- These move the cursor through the code, so they run there.
-for _, key in ipairs({ "<C-f>", "<C-b>" }) do
+-- These move the cursor through the code, or from its window, as from the float wincmd moves to the code under it.
+for _, key in ipairs({ "<C-f>", "<C-b>", "<C-w>h", "<C-w>j", "<C-w>k", "<C-w>l" }) do
     handlers[key] = function(open)
         local count = vim.v.count > 0 and vim.v.count or ""
         open:close()

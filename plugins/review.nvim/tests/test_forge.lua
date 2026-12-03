@@ -640,6 +640,23 @@ function T.setting_line_numbers_in_a_thread_keeps_its_columns()
     assert(vim.deep_equal(columns, { false, "", textoff }), vim.inspect({ columns, textoff }))
 end
 
+-- From the float, wincmd moves to the window under it, the code, rather than the one beside it.
+function T.moving_left_from_a_thread_goes_left_of_the_code()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "This", { id = 3 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local left = vim.api.nvim_win_call(main, function()
+        return vim.fn.win_getid(vim.fn.winnr("h"))
+    end)
+    require("review").next_thread()
+    vim.cmd("normal " .. vim.keycode("<C-w>h"))
+    local landed, open = vim.api.nvim_get_current_win(), require("review.forge.state").open_thread
+    finish()
+    assert(left ~= main and landed == left and not open, vim.inspect({ left, main, landed }))
+end
+
 -- From line 1 to a thread off screen, which the code scrolls to.
 function T.jumping_to_a_thread_off_screen_shows_it()
     h.repo(h.lines(200), h.edit(h.lines(200), { [150] = "mod 150" }))

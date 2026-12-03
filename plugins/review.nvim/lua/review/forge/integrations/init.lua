@@ -73,7 +73,7 @@ end
 -- Runs the command, calling back with its JSON output decoded, true when it has none, or nil and why it failed.
 -- Tests replace it to answer without the forge.
 function Integration:run(command, callback)
-    vim.system(command, { text = true }, function(result)
+    local started, reason = pcall(vim.system, command, { text = true }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
                 return callback(nil, Integration.failure(command, result))
@@ -90,6 +90,12 @@ function Integration:run(command, callback)
             callback(decoded)
         end)
     end)
+    -- Like the command not installed, said without where it was raised.
+    if not started then
+        vim.schedule(function()
+            callback(nil, command[1] .. " failed: " .. tostring(reason):gsub("^[^:]+:%d+: ", ""))
+        end)
+    end
 end
 
 -- Seconds since the epoch of an ISO 8601 time like forges give, in UTC or with an offset.

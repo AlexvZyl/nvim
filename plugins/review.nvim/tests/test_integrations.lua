@@ -319,6 +319,21 @@ function T.gh_starts_threads_at_the_pull_requests_head()
 end
 
 -- With what the forge said was wrong, not only its status.
+-- Like gh not installed, which vim.system raises.
+function T.a_missing_command_says_so()
+    local got
+    Integration.run({}, { "review-no-such-command" }, function(...)
+        got = { ... }
+    end)
+    vim.wait(1000, function()
+        return got ~= nil
+    end)
+    assert(
+        got and got[1] == nil and got[2]:find("^review%-no%-such%-command failed: "),
+        vim.inspect(got)
+    )
+end
+
 function T.failures_say_what_the_forge_said()
     local reason = Integration.failure({ "gh" }, {
         code = 1,

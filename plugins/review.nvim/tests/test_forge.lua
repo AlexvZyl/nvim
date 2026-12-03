@@ -462,6 +462,20 @@ function T.outdated_threads_show_where_their_line_was_and_say_so()
     )
 end
 
+-- Like after others pushed to the pull request, before a fetch: shown at their line, as outdated.
+function T.threads_at_a_commit_not_fetched_show_at_their_line_as_outdated()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Pushed", { commit = ("f"):rep(40) }) })
+    local shown, top = marked(buf), row_text(top_row(buf, 3))
+    require("review").threads()
+    local listed = vim.fn.getqflist()[1]
+    vim.cmd.cclose()
+    finish()
+    assert(vim.deep_equal(shown, { [3] = { "reviewer", "Pushed" } }), vim.inspect(shown))
+    assert(top == config.options.forge.outdated_icon, top)
+    assert(listed.lnum == 3 and listed.text == "[outdated] reviewer: Pushed", vim.inspect(listed))
+end
+
 -- Not by a pattern, which "e.txt" is of the loaded "file.txt".
 function T.listing_reads_a_file_not_loaded_from_disk_not_a_buffer_its_name_matches()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

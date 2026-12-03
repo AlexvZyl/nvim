@@ -58,18 +58,20 @@ function M.current_text(repo_path)
 end
 
 -- The line the thread is at in the text, and whether it is outdated: its line changed since the thread's commit,
--- so it is at what replaced it. Nil when git has no file at the commit. Diffs are by commit, for threads to share.
+-- so it is at what replaced it. Without the file at the commit, like one not fetched, at its line and outdated.
+-- Diffs are by commit, for threads to share.
 function M.line_in(thread, text, diffs)
     if diffs[thread.commit] == nil then
         local at_commit = M.text_at(thread.commit, thread.path)
         diffs[thread.commit] = at_commit and Diff.new(at_commit, text) or false
     end
+    local line, outdated = thread.line, true
     if diffs[thread.commit] then
-        local line, outdated = anchor.locate(diffs[thread.commit], thread.line)
-        -- Within the text, as forges can give lines outside it. A trailing newline ends the last line.
-        local last_line = text:line_count() - (text.data:sub(-1) == "\n" and 1 or 0)
-        return math.max(math.min(line, last_line), 1), outdated
+        line, outdated = anchor.locate(diffs[thread.commit], thread.line)
     end
+    -- Within the text, as forges can give lines outside it. A trailing newline ends the last line.
+    local last_line = text:line_count() - (text.data:sub(-1) == "\n" and 1 or 0)
+    return math.max(math.min(line, last_line), 1), outdated
 end
 
 return M

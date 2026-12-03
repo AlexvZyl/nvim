@@ -169,7 +169,8 @@ function M.rail(thread, layout)
             header = "ReviewThreadHeader",
             text = "ReviewThreadText",
         }
-    local placeholder_group = "ReviewThreadPlaceholder"
+    -- Over the text's background, which Comment it links to has none of.
+    local placeholder_group = { groups.text, "ReviewThreadPlaceholder" }
     -- The rail's cell, then two spaces, on the threads' background.
     local edge = layout.bare and "" or options.rail.left
     local right_edge = { layout.bare and "" or options.rail.right, { groups.rail, groups.rail_fg } }

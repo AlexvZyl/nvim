@@ -117,6 +117,11 @@ local function is_rail(chunk)
     return false
 end
 
+-- The group over the others of a chunk's stack, like a placeholder's over the thread's text.
+local function top_group(group)
+    return type(group) == "table" and group[#group] or group
+end
+
 -- A rail row's text, without the closing rail and the rest of the row.
 local function rail_row(chunks)
     local rail = vim.tbl_filter(is_rail, chunks)
@@ -600,6 +605,31 @@ function T.threads_have_the_virtual_lines_background_resolved_ones_too()
         rail_hl.bg == 0x111111 and text_hl.bg == 0x111111 and resolved_hl.bg == 0x111111,
         vim.inspect({ rail_hl, text_hl, resolved_hl })
     )
+end
+
+-- Placeholders link to Comment, which has no background, so they go over the threads'.
+function T.placeholders_keep_the_threads_background()
+    vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
+    config.set_highlights()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local backgrounds = {}
+    for _, row in ipairs(h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines) do
+        for _, chunk in ipairs(row) do
+            if vim.startswith(chunk[1], "Reply") then
+                -- The last group with a background gives it.
+                local bg
+                for _, group in ipairs(type(chunk[2]) == "table" and chunk[2] or { chunk[2] }) do
+                    bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg or bg
+                end
+                table.insert(backgrounds, bg or "none")
+            end
+        end
+    end
+    finish()
+    vim.cmd("hi clear DiagnosticVirtualLinesInfo")
+    config.set_highlights()
+    assert(vim.deep_equal(backgrounds, { 0x111111 }), vim.inspect(backgrounds))
 end
 
 function T.every_comment_shows_under_its_author()
@@ -1583,7 +1613,7 @@ function T.threads_end_in_a_reply_under_our_name()
     end
     finish()
     assert(vim.deep_equal(reply, { "test", "Reply" }), vim.inspect(reply))
-    assert(placeholder_group == "ReviewThreadPlaceholder", vim.inspect(rows[#rows]))
+    assert(top_group(placeholder_group) == "ReviewThreadPlaceholder", vim.inspect(rows[#rows]))
 end
 
 function T.the_reply_opens_over_the_prompt()
@@ -3092,7 +3122,7 @@ function T.emptying_a_comment_shows_deleted_while_editing_it()
     local undone = placeholder()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(emptied == "ReviewThreadPlaceholder", vim.inspect(emptied))
+    assert(top_group(emptied) == "ReviewThreadPlaceholder", vim.inspect(emptied))
     assert(undone == nil, vim.inspect(undone))
 end
 
@@ -3111,7 +3141,7 @@ function T.an_emptied_comment_stays_deleted_after_moving_away()
     local text = vim.tbl_filter(function(chunk)
         return vim.trim(chunk[1]) == "Deleted"
     end, rows[5])[1]
-    assert(text and text[2] == "ReviewThreadPlaceholder", vim.inspect(rows[5]))
+    assert(text and top_group(text[2]) == "ReviewThreadPlaceholder", vim.inspect(rows[5]))
     local hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadPlaceholder" })
     assert(hl.link == "Comment", vim.inspect(hl))
 end

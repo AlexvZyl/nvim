@@ -142,7 +142,15 @@ function Session:mark_placeholder()
     vim.api.nvim_buf_clear_namespace(self.buf, placeholder_namespace, 0, -1)
     if placeholder then
         vim.api.nvim_buf_set_extmark(self.buf, placeholder_namespace, 0, 0, {
-            virt_text = { { placeholder, "ReviewThreadPlaceholder" } },
+            virt_text = {
+                {
+                    placeholder,
+                    {
+                        self.thread.resolved and "ReviewThreadResolved" or "ReviewThreadText",
+                        "ReviewThreadPlaceholder",
+                    },
+                },
+            },
             virt_text_pos = "overlay",
         })
     end

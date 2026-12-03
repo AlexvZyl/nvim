@@ -107,19 +107,7 @@ local function is_rail(chunk)
     return false
 end
 
--- A row's chunks before its rail: the gutter.
-local function before_rail(chunks)
-    local before = {}
-    for _, chunk in ipairs(chunks) do
-        if is_rail(chunk) then
-            break
-        end
-        table.insert(before, chunk)
-    end
-    return before
-end
-
--- A rail row's text, without the gutter, the closing rail and the rest of the row.
+-- A rail row's text, without the closing rail and the rest of the row.
 local function rail_row(chunks)
     local rail = vim.tbl_filter(is_rail, chunks)
     table.remove(rail)
@@ -270,44 +258,36 @@ function T.the_sign_runs_down_a_wrapped_line_but_not_its_thread()
     vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
     assert(#signs > line_rows + 1, vim.inspect(signs))
     for i, sign in ipairs(signs) do
-        assert(
-            sign == (i <= line_rows and config.options.signs.committed or " "),
-            vim.inspect(signs)
-        )
+        local committed = config.options.signs.committed
+        assert((sign == committed) == (i <= line_rows), vim.inspect(signs))
     end
 end
 
--- On the statuscolumn's third last cell, with the cells before it and the rail's own blank in Normal's background,
--- on a changed line too.
-function T.the_rail_is_on_the_third_last_cell_of_the_statuscolumn_in_a_blank_gutter()
+-- Left aligned, like GitLab's threads: the rail on the window's first cell, over the statuscolumn, in the threads'
+-- colour, and the section's window with it.
+function T.threads_start_at_the_windows_first_cell()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
-    local statuscolumn, signcolumn = vim.o.statuscolumn, vim.o.signcolumn
-    vim.o.statuscolumn, vim.o.signcolumn = "%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ", "yes"
-    local buf = review({ thread(10, "Changed"), thread(12, "Unchanged", { id = 12 }) })
+    local number, signcolumn = vim.o.number, vim.o.signcolumn
+    vim.o.number, vim.o.signcolumn = true, "yes"
+    local buf = review({ thread(10, "Changed") })
     local main = vim.fn.win_findbuf(buf)[1]
-    require("review.forge").redraw(buf)
-    local changed_row = thread_rows(buf, 10)[1]
-    local plain_row = thread_rows(buf, 12)[1]
-    local changed, plain = before_rail(changed_row), before_rail(plain_row)
-    local changed_rail, plain_rail = changed_row[#changed + 1], plain_row[#plain + 1]
+    local first = thread_rows(buf, 10)[1][1]
+    vim.api.nvim_set_current_win(main)
+    h.input("10G")
+    h.input("j")
+    local window_col = vim.fn.win_screenpos(0)[2] - vim.fn.win_screenpos(main)[2]
+    local text_col = vim.fn.strdisplaywidth(config.options.forge.rail .. "  ")
+    vim.api.nvim_set_current_win(main)
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
-    vim.o.statuscolumn, vim.o.signcolumn = statuscolumn, signcolumn
+    vim.o.number, vim.o.signcolumn = number, signcolumn
     assert(
-        width_of(changed) == textoff - 3 and width_of(plain) == textoff - 3,
-        vim.inspect({ changed, plain, textoff })
+        textoff > 3
+            and first[1] == config.options.forge.rail
+            and vim.deep_equal(first[2], { "Normal", "ReviewThreadRail" }),
+        vim.inspect({ textoff, first })
     )
-    for _, chunk in ipairs(vim.list_extend(vim.deepcopy(changed), plain)) do
-        assert(vim.trim(chunk[1]) == "" and chunk[2] == "Normal", vim.inspect({ changed, plain }))
-    end
-    local rail = config.options.forge.rail
-    for _, rail_chunk in ipairs({ changed_rail, plain_rail }) do
-        assert(
-            rail_chunk[1] == rail
-                and vim.deep_equal(rail_chunk[2], { "Normal", "ReviewThreadRail" }),
-            vim.inspect(rail_chunk)
-        )
-    end
+    assert(window_col == text_col, vim.inspect({ window_col, text_col }))
     local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadRail", link = false })
     local thread_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
     assert(rail_hl.fg == thread_hl.fg and rail_hl.bg == nil, vim.inspect(rail_hl))
@@ -676,7 +656,7 @@ function T.comments_wrap_like_the_window_that_edits_them()
     local mismatches = {}
     for window_width = 30, 100, 7 do
         local thread = { id = 1, comments = { { author = "r", body = table.concat(lines, "\n") } } }
-        local rows, _, texts = layout.rail(thread, { gutter = {}, window_width = window_width })
+        local rows, _, texts = layout.rail(thread, { window_width = window_width })
         local text = texts[1]
         vim.api.nvim_win_set_width(win, text.width)
         local expected = {}
@@ -2728,24 +2708,6 @@ function T.an_emptied_comment_stays_deleted_after_moving_away()
     assert(text and text[2] == "ReviewThreadPlaceholder", vim.inspect(rows[5]))
     local hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadPlaceholder" })
     assert(hl.link == "Comment", vim.inspect(hl))
-end
-
--- Not on the line's sign in the gutter, when the rail looks like it.
-function T.the_editable_mark_is_after_the_rail_when_the_sign_is_the_same()
-    local statuscolumn, rail = vim.o.statuscolumn, config.options.forge.rail
-    vim.o.statuscolumn = "%#LineNr# %*%s%=%{v:lnum}%*  "
-    config.options.forge.rail = config.options.signs.committed
-    local buf, main = step_to_own_comment()
-    local chunks = thread_rows(buf, 3)[5]
-    vim.api.nvim_set_current_win(main)
-    finish()
-    vim.o.statuscolumn, config.options.forge.rail = statuscolumn, rail
-    local after = #before_rail(chunks) + 2
-    assert(
-        chunks[after - 1][1] == config.options.signs.committed
-            and chunks[after][1] == config.options.forge.selected_icon,
-        vim.inspect(chunks)
-    )
 end
 
 -- Like leaving it another way.

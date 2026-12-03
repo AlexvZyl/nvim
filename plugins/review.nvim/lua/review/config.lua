@@ -33,8 +33,8 @@ local defaults = {
         -- Milliseconds the mock takes to reply, edit or delete, like a forge's process.
         mock_delay = 800,
         -- Columns of a thread, rails included, or below 1 a ratio of the window's. Threads also fit the window.
-        min_width = 100,
-        max_width = 100,
+        min_width = 120,
+        max_width = 120,
         -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         rail = "┃",
         -- Repeated across a row above and below each thread, like ━, or "" for none.

@@ -57,14 +57,6 @@ end
 
 -- Marks
 
--- The cells before the rail, all of the statuscolumn but its last three, blank.
-local function gutter_chunks(winid, bufnr)
-    -- Measured like for deleted lines, as textoff can be off until the window draws, like after focus comes back.
-    local buffer = require("review.ui.buffer").get(bufnr)
-    local width =
-        math.max((buffer and buffer.gutter_width or vim.fn.getwininfo(winid)[1].textoff) - 3, 0)
-    return width > 0 and { { string.rep(" ", width), "Normal" } } or {}
-end
 
 -- The threads of the buffer's file by line, with whether each is outdated, and the lines in order.
 local function threads_by_line(bufnr)
@@ -91,14 +83,13 @@ local function threads_by_line(bufnr)
 end
 
 -- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
-local function rail(thread, outdated, winid, bufnr, window_width)
+local function rail(thread, outdated, bufnr, window_width)
     local open = state.open_thread
     -- The section open on this thread.
     local ours = open and open.bufnr == bufnr and open.thread.id == thread.id and open or nil
     return layout.rail(
         thread,
         vim.tbl_extend("force", drafted(thread), {
-            gutter = gutter_chunks(winid, bufnr),
             window_width = window_width,
             outdated = outdated,
             active = ours and ours:active(),
@@ -119,13 +110,10 @@ local function draw_line(bufnr, line, threads, id)
             M.spin()
         end
         local rail_lines, prompt, texts =
-            rail(found.thread, found.outdated, winid, bufnr, window_width)
+            rail(found.thread, found.outdated, bufnr, window_width)
         -- A border row above and below, from rail to rail, unless empty.
-        local gutter = gutter_chunks(winid, bufnr)
         local first_line = rail_lines[1]
-        local thread_width = width_of(first_line)
-            - width_of(gutter)
-            - width_of({ first_line[#first_line] })
+        local thread_width = width_of(first_line) - width_of({ first_line[#first_line] })
         local function add_border(side)
             local cell_text = config.options.forge.border[side]
             if cell_text == "" then
@@ -136,13 +124,13 @@ local function draw_line(bufnr, line, threads, id)
                 string.rep(cell_text, math.floor(thread_width / vim.fn.strdisplaywidth(cell_text)))
             table.insert(
                 virt_lines,
-                vim.list_extend(vim.deepcopy(gutter), {
+                {
                     {
                         text .. string.rep(" ", thread_width - vim.fn.strdisplaywidth(text)),
                         { "Normal", group },
                     },
                     first_line[#first_line],
-                })
+                }
             )
         end
         add_border("top")
@@ -331,7 +319,6 @@ function M.preview(bufnr, winid, found)
     local rows = layout.rail(
         thread,
         vim.tbl_extend("force", drafted(thread), {
-            gutter = {},
             -- Within its text, past line numbers and signs.
             window_width = vim.api.nvim_win_get_width(winid) - vim.fn.getwininfo(winid)[1].textoff,
             full_width = true,

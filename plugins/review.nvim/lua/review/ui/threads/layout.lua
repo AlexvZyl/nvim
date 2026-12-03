@@ -138,7 +138,8 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
--- The thread as virtual lines: the gutter, a rail of its comments under their authors, then the reply under ours.
+-- The thread as virtual lines from the window's first cell: a rail of its comments under their authors, then the
+-- reply under ours.
 -- Also returns where the reply's and each comment's texts are.
 function M.rail(thread, layout)
     local options = require("review.config").options.forge
@@ -171,12 +172,8 @@ function M.rail(thread, layout)
         or { M.cell(options.unsynced_icon), "ReviewThreadUnsynced" }
     -- At the right of a comment's header and of the reply's, before a space.
     local statuses = layout.statuses or {}
-    local text_col = vim.fn.strdisplaywidth(options.rail .. "  ")
-    local gutter_width = 0
-    for _, chunk in ipairs(layout.gutter) do
-        gutter_width = gutter_width + vim.fn.strdisplaywidth(chunk[1])
-    end
-    local text_width = layout.window_width - gutter_width
+    local text_col = vim.fn.strdisplaywidth(rail[1][1] .. rail[2][1])
+    local text_width = layout.window_width
     -- The rail and its spaces before the text, and a space and the rail after it.
     local around_text = text_col + 1 + vim.fn.strdisplaywidth(options.rail)
     local room = text_width - around_text
@@ -319,7 +316,7 @@ function M.rail(thread, layout)
             header_row = #rows + 1,
             row = #rows + 2,
             rows = #comment.lines,
-            col = gutter_width + text_col,
+            col = text_col,
             width = inner,
         }
         add_header(comment.header, statuses[i])
@@ -339,15 +336,15 @@ function M.rail(thread, layout)
     -- And one at the bottom.
     add("", groups.text)
     local right = math.max(room - inner, 0)
-    return vim.tbl_map(function(row)
+    for _, row in ipairs(rows) do
         vim.list_extend(row, { rail[1], { string.rep(" ", right) } })
-        return vim.list_extend({ unpack(layout.gutter) }, row)
-    end, rows),
+    end
+    return rows,
         {
             row = reply_header_row + 1,
             header_row = reply_header_row,
             rows = #reply.lines,
-            col = gutter_width + text_col,
+            col = text_col,
             width = inner,
         },
         texts

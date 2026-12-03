@@ -65,7 +65,11 @@ end
 function M.scroll_to(winid, line, mark_row, window_row)
     local line_rows =
         vim.api.nvim_win_text_height(winid, { start_row = line - 1, end_row = line - 1 })
-    local fill = vim.api.nvim_win_text_height(winid, { start_row = line, end_row = line }).fill
+    local last_line = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid))
+    -- The virtual lines under it, above the next line, or after the last, which count only to the buffer's end.
+    local fill = line < last_line
+            and vim.api.nvim_win_text_height(winid, { start_row = line, end_row = line }).fill
+        or vim.api.nvim_win_text_height(winid, { start_row = line - 1 }).all - line_rows.all
     local line_top = window_row - mark_row - (line_rows.all - line_rows.fill) + 1
     local topfill = window_row - mark_row + 1 + fill
     local height = vim.api.nvim_win_get_height(winid)
@@ -81,7 +85,6 @@ function M.scroll_to(winid, line, mark_row, window_row)
             line_top = 0
         end
     end
-    local last_line = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid))
     vim.api.nvim_win_call(winid, function()
         if line_top >= 0 or line == last_line then
             -- The line shows, the rows above it scrolled in.

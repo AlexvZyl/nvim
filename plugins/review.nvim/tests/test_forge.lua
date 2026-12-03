@@ -2434,6 +2434,20 @@ function T.ctrl_e_and_ctrl_y_scroll_by_screen_rows()
     assert(up == 1 and up_in, vim.inspect({ up, up_in }))
 end
 
+-- With no line after it to measure.
+function T.scrolling_in_a_thread_on_the_last_line_keeps_threads_on()
+    h.repo(h.lines(30), h.edit(h.lines(30), { [30] = "mod 30" }))
+    local buf = review({ thread(30, "Last") })
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    h.input("30G")
+    require("review").next_thread()
+    h.input("<C-y>")
+    h.input("<C-e>")
+    local active = forge().active()
+    finish()
+    assert(active, "threads stopped")
+end
+
 -- A wrapped comment's rows scroll off the top one by one, leaving its last rows shown, the cursor on the first row
 -- still shown, and smoothscroll's marker before the text rather than over it.
 function T.a_wrapped_comment_scrolls_off_by_rows()

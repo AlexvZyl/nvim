@@ -9,7 +9,7 @@
 ---@field shown boolean Toggled off hides the marks. Kept across reviews
 ---@field drafts review.Drafts
 ---@field open_thread review.Session? The thread the cursor is in
----@field cursors table<integer, table> Where the cursor was by window, to step into threads it moves past
+---@field cursors table<integer, table> Where the cursor was by window, and the view, to step into threads it moves past
 ---@field generation integer Bumped on stop, so callbacks of a stopped forge are dropped
 local M = {
     threads = {},
@@ -21,9 +21,15 @@ local M = {
     generation = 0,
 }
 
--- Where the cursor is in the window, to tell how it moved next.
-function M.cursor_at(bufnr, line)
-    return { bufnr = bufnr, line = line, tick = vim.b[bufnr].changedtick }
+-- Where the cursor is in the window, to tell how it moved next, and the window's view then.
+function M.cursor_at(winid, line)
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    return {
+        bufnr = bufnr,
+        line = line,
+        tick = vim.b[bufnr].changedtick,
+        view = vim.api.nvim_win_call(winid, vim.fn.winsaveview),
+    }
 end
 
 function M.warn(message)

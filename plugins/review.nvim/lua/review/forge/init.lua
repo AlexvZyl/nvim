@@ -112,8 +112,7 @@ end
 
 -- Where the cursor starts, as CursorMoved only fires once it moves from where it last fired.
 local function remember_cursor(winid)
-    local bufnr = vim.api.nvim_win_get_buf(winid)
-    state.cursors[winid] = state.cursor_at(bufnr, vim.api.nvim_win_get_cursor(winid)[1])
+    state.cursors[winid] = state.cursor_at(winid, vim.api.nvim_win_get_cursor(winid)[1])
 end
 
 M.start = guarded(function()
@@ -130,6 +129,12 @@ M.start = guarded(function()
         marks.mark(args.buf)
     end)
     autocmd({ "WinScrolled", "WinResized" }, function()
+        -- The view to go back to on stepping into a thread, scrolled since the cursor last moved.
+        local winid = vim.api.nvim_get_current_win()
+        local cursor = state.cursors[winid]
+        if cursor and cursor.line == vim.fn.line(".") then
+            cursor.view = vim.fn.winsaveview()
+        end
         if state.open_thread then
             state.open_thread:place()
         end

@@ -26,9 +26,9 @@ local placeholder_namespace = vim.api.nvim_create_namespace("review_input_placeh
 local function go_to_line(winid, line)
     local bufnr = vim.api.nvim_win_get_buf(winid)
     line = math.max(math.min(line, vim.api.nvim_buf_line_count(bufnr)), 1)
-    state.cursors[winid] = state.cursor_at(bufnr, line)
     vim.api.nvim_set_current_win(winid)
     vim.api.nvim_win_set_cursor(winid, { line, vim.api.nvim_win_get_cursor(winid)[2] })
+    state.cursors[winid] = state.cursor_at(winid, line)
 end
 
 -- The thread's first section: its first comment, or the reply without comments.
@@ -613,10 +613,10 @@ function Session.open(parent, bufnr, line, thread, comment, at_end)
     self:mount(buf)
     -- The code's cursor on the thread's line, for its cursorline, unless scrolled off, as the code would scroll back
     -- to it.
-    state.cursors[parent] = state.cursor_at(bufnr, line)
     if vim.fn.screenpos(parent, line, 1).row ~= 0 then
         vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
     end
+    state.cursors[parent] = state.cursor_at(parent, line)
     self:show_cursor_at(at_end and vim.api.nvim_buf_line_count(buf) or 1)
     if state.open_thread ~= self then
         return
@@ -644,7 +644,7 @@ function Session.step_in()
     local winid, bufnr, line =
         vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
     local before = state.cursors[winid]
-    state.cursors[winid] = state.cursor_at(bufnr, line)
+    state.cursors[winid] = state.cursor_at(winid, line)
     if
         not before
         or before.bufnr ~= bufnr
@@ -659,6 +659,8 @@ function Session.step_in()
         local threads = marks.threads_on(bufnr, down and before.line or line)
         local thread = down and threads[1] or threads[#threads]
         if thread then
+            -- As before the move, which scrolled to the line past the thread, so only the thread scrolls in.
+            vim.fn.winrestview(before.view)
             local comment = down and first_section(thread) or nil
             Session.open(winid, bufnr, down and before.line or line, thread, comment, not down)
         end

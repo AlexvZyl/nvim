@@ -2144,6 +2144,41 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     )
 end
 
+-- Stepping into a thread scrolls only as far as the cursor needs, like j in code, and not at all when it shows.
+function T.stepping_into_a_thread_scrolls_only_as_needed()
+    local _, main = review_tall_thread(5)
+    local top, height = vim.fn.win_screenpos(main)[1], vim.api.nvim_win_get_height(main)
+    local function step_in(view, key)
+        vim.api.nvim_set_current_win(main)
+        -- Through a line two away, as one away would step in.
+        vim.fn.winrestview(vim.tbl_extend("force", view, { lnum = view.lnum + 2 }))
+        h.input("")
+        vim.fn.winrestview(view)
+        h.input("")
+        local before = vim.fn.winsaveview()
+        h.input(key or "j")
+        vim.cmd.redraw()
+        local view = vim.api.nvim_get_current_win()
+        local row = vim.fn.screenpos(view, vim.fn.line("."), 1).row
+        local after = vim.api.nvim_win_call(main, vim.fn.winsaveview)
+        h.input("q")
+        return row, { before.topline, before.topfill }, { after.topline, after.topfill }
+    end
+    -- The thread's line on the window's last row, the thread under it off screen.
+    local bottom_row = step_in({ topline = 50 - height + 1, lnum = 50 })
+    local middle_row, middle_before, middle_after = step_in({ topline = 40, lnum = 50 })
+    -- Up from the line under the thread, at the window's top, onto the reply's row.
+    local up_row = step_in({ topline = 51, topfill = 0, lnum = 51 }, "k")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(bottom_row == top + height - 1, vim.inspect({ bottom_row, top + height - 1 }))
+    assert(up_row == top, vim.inspect({ up_row, top }))
+    assert(
+        middle_row > top and vim.deep_equal(middle_before, middle_after),
+        vim.inspect({ middle_row, middle_before, middle_after })
+    )
+end
+
 -- At the window's bottom, j onto a wrapped line that only partly shows scrolls the code to show it, not stuck above.
 function T.j_onto_a_wrapped_line_at_the_bottom_scrolls_it_into_view()
     h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))

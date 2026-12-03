@@ -357,6 +357,66 @@ function Session:scroll_key(key, count)
     end
 end
 
+-- The section's line on the row of its text, from 0.
+function Session:line_at(offset)
+    local count = vim.api.nvim_buf_line_count(self.buf)
+    for lnum = 1, count do
+        if self:rows_above(lnum + 1) > offset then
+            return lnum
+        end
+    end
+    return count
+end
+
+-- Puts the cursor on what is on the code window's row, from 0: a line, or the section of a thread there, else the
+-- one under it.
+function Session.go_to_row(winid, row)
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    local line, mark_row = screen.at_row(winid, row)
+    if mark_row then
+        for _, rail in ipairs(marks.rails_on(bufnr, line)) do
+            if mark_row < rail.first_row + rail.rows then
+                -- The comments, then the reply.
+                for i = 1, #rail.texts + 1 do
+                    local comment = rail.texts[i] and i or nil
+                    local text = marks.text_of(rail, comment)
+                    if not comment or mark_row < text.row + text.rows then
+                        local offset = math.min(math.max(mark_row - text.row, 0), text.rows - 1)
+                        return Session.open(winid, bufnr, line, rail.thread, comment, false, offset)
+                    end
+                end
+            end
+        end
+        -- Past the threads, like on the deleted lines above the next.
+        line = line + 1
+    end
+    if state.open_thread then
+        state.open_thread:close()
+    end
+    go_to_line(winid, line)
+end
+
+-- Scrolls the code half a window of screen rows down or up, threads' rows too, the cursor keeping its row like
+-- Ctrl-d, in a thread when one is there. A count sets 'scroll', like for Ctrl-d.
+function Session.half_page(down)
+    local open = state.open_thread
+    local winid = open and open.parent or vim.api.nvim_get_current_win()
+    if vim.v.count > 0 then
+        vim.wo[winid].scroll = vim.v.count
+    end
+    local rows, top, bottom = vim.wo[winid].scroll, screen.text_rows(winid)
+    local cursor_row = open and open:cursor_screen_row()
+        or screen.line_row(winid, vim.api.nvim_win_get_cursor(winid)[1])
+    local before = screen.top_row(winid)
+    vim.api.nvim_win_call(winid, function()
+        vim.cmd("normal! " .. rows .. vim.keycode(down and "<C-e>" or "<C-y>"))
+    end)
+    -- Moving the rest at either end, like Ctrl-d.
+    local left = rows - math.abs(screen.top_row(winid) - before)
+    local row = (cursor_row or top) - top + (down and left or -left)
+    Session.go_to_row(winid, math.min(math.max(row, 0), bottom - top))
+end
+
 -- Moving
 
 -- Puts the window on the section, the cursor on its first line or last.
@@ -548,8 +608,13 @@ for _, key in ipairs({ "zz", "zt", "zb", "z<CR>", "z.", "z-", "<C-e>", "<C-y>" }
         open:scroll_key(key)
     end
 end
+for key, down in pairs(screen.half_pages) do
+    handlers[key] = function()
+        Session.half_page(down)
+    end
+end
 -- These move the cursor through the code, so they run there.
-for _, key in ipairs({ "<C-d>", "<C-u>", "<C-f>", "<C-b>" }) do
+for _, key in ipairs({ "<C-f>", "<C-b>" }) do
     handlers[key] = function(open)
         local count = vim.v.count > 0 and vim.v.count or ""
         open:close()
@@ -581,8 +646,8 @@ end
 -- Opening
 
 -- Opens it on the thread under the line of the window, on the comment of the index or the reply, the cursor on its
--- first line or last.
-function Session.open(parent, bufnr, line, thread, comment, at_end)
+-- first line or last, or on the row of its text, from 0.
+function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
     if state.open_thread then
         state.open_thread:close()
     end
@@ -617,7 +682,8 @@ function Session.open(parent, bufnr, line, thread, comment, at_end)
         vim.api.nvim_win_set_cursor(parent, { line, vim.api.nvim_win_get_cursor(parent)[2] })
     end
     state.cursors[parent] = state.cursor_at(parent, line)
-    self:show_cursor_at(at_end and vim.api.nvim_buf_line_count(buf) or 1)
+    local lnum = offset and self:line_at(offset) or at_end and vim.api.nvim_buf_line_count(buf) or 1
+    self:show_cursor_at(lnum)
     if state.open_thread ~= self then
         return
     end

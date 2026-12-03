@@ -95,6 +95,48 @@ function M.scroll_to(winid, line, mark_row, window_row)
     end)
 end
 
+local function height(winid, lnum)
+    return vim.api.nvim_win_text_height(winid, { start_row = lnum - 1, end_row = lnum - 1 })
+end
+
+-- The screen rows from the buffer's start to the window's top, virtual lines too.
+function M.top_row(winid)
+    local view = vim.api.nvim_win_call(winid, vim.fn.winsaveview)
+    local above = view.topline > 1
+            and vim.api.nvim_win_text_height(winid, { start_row = 0, end_row = view.topline - 2 }).all
+        or 0
+    return above + height(winid, view.topline).fill - view.topfill
+end
+
+-- The screen row, from 0, of the line's first row of text.
+function M.line_row(winid, line)
+    local rows = height(winid, line)
+    return M.row(winid, line, 0) - (rows.all - rows.fill - 1)
+end
+
+-- What is on the window's row, from 0: a line, and with a row of its virtual lines, from 1, when on them.
+function M.at_row(winid, row)
+    local view = vim.api.nvim_win_call(winid, vim.fn.winsaveview)
+    -- The virtual lines above the top line still showing are the line before's.
+    if row < view.topfill then
+        return view.topline - 1, height(winid, view.topline).fill - view.topfill + row + 1
+    end
+    local last, at = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(winid)), view.topfill
+    for line = view.topline, last - 1 do
+        local rows = height(winid, line)
+        at = at + rows.all - rows.fill
+        if row < at then
+            return line
+        end
+        local fill = height(winid, line + 1).fill
+        if row < at + fill then
+            return line, row - at + 1
+        end
+        at = at + fill
+    end
+    return last
+end
+
 -- Where these put the cursor's row, like a line's.
 M.places = {
     zz = "middle",
@@ -135,6 +177,9 @@ local function place_cursor(key)
     end
 end
 
+-- Whether each scrolls down, by half a window of screen rows.
+M.half_pages = { ["<C-d>"] = true, ["<C-u>"] = false }
+
 -- Maps the keys in the code's buffer, once.
 function M.map_code_keys(bufnr)
     if vim.b[bufnr].review_place_keys then
@@ -146,12 +191,17 @@ function M.map_code_keys(bufnr)
             place_cursor(key)
         end, { buffer = bufnr })
     end
+    for key, down in pairs(M.half_pages) do
+        vim.keymap.set("n", key, function()
+            require("review.ui.threads.session").half_page(down)
+        end, { buffer = bufnr })
+    end
 end
 
 function M.unmap_code_keys(bufnr)
     if vim.api.nvim_buf_is_valid(bufnr) and vim.b[bufnr].review_place_keys then
         vim.b[bufnr].review_place_keys = nil
-        for key in pairs(M.places) do
+        for key in pairs(vim.tbl_extend("force", {}, M.places, M.half_pages)) do
             pcall(vim.keymap.del, "n", key, { buffer = bufnr })
         end
     end

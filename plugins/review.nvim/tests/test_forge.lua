@@ -2144,6 +2144,46 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     )
 end
 
+-- Ctrl-d and Ctrl-u scroll by screen rows, the threads' rows too, the cursor keeping its row, in a thread when one
+-- is there.
+function T.half_pages_count_the_threads_rows()
+    local _, main = review_tall_thread(20)
+    local function view_top()
+        local view = vim.api.nvim_win_call(main, vim.fn.winsaveview)
+        local above = view.topline > 1
+                and vim.api.nvim_win_text_height(main, { start_row = 0, end_row = view.topline - 2 }).all
+            or 0
+        local fill = vim.api.nvim_win_text_height(
+            main,
+            { start_row = view.topline - 1, end_row = view.topline - 1 }
+        ).fill
+        return above + fill - view.topfill
+    end
+    local function cursor_row()
+        vim.cmd.redraw()
+        local winid = vim.api.nvim_get_current_win()
+        return vim.fn.screenpos(winid, vim.fn.line("."), 1).row - vim.fn.win_screenpos(main)[1]
+    end
+    vim.fn.winrestview({ topline = 40, lnum = 42 })
+    h.input("")
+    local top, row, scroll = view_top(), cursor_row(), vim.wo[main].scroll
+    h.input("<C-d>")
+    local down_top, down_row = view_top(), cursor_row()
+    local in_thread = require("review.forge.state").open_thread ~= nil
+    h.input("<C-u>")
+    local up_top, up_row, up_line = view_top(), cursor_row(), vim.fn.line(".")
+    local in_code = vim.api.nvim_get_current_win() == main
+    finish()
+    assert(
+        down_top == top + scroll and down_row == row and in_thread,
+        vim.inspect({ top, down_top, scroll, row, down_row, in_thread })
+    )
+    assert(
+        up_top == top and up_row == row and in_code and up_line == 42,
+        vim.inspect({ top, up_top, row, up_row, in_code, up_line })
+    )
+end
+
 -- Stepping into a thread scrolls only as far as the cursor needs, like j in code, and not at all when it shows.
 function T.stepping_into_a_thread_scrolls_only_as_needed()
     local _, main = review_tall_thread(5)

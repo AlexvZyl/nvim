@@ -1,6 +1,6 @@
 -- GitLab merge request threads through glab's REST API.
 ---@class review.Glab: review.Integration
----@field merge { iid: integer, diff_refs: table }? The branch's open merge request, as last loaded
+---@field merge { iid: integer }? The branch's open merge request, as last loaded
 local Diff = require("review.data.diff")
 local Glab = require("review.forge.integrations").extend()
 
@@ -60,7 +60,7 @@ function Glab:threads(branch, base, callback, on_found)
                 self.merge = nil
                 return callback(nil, "No merge request from " .. branch .. " into " .. base)
             end
-            self.merge = { iid = merge.iid, diff_refs = merge.diff_refs }
+            self.merge = { iid = merge.iid }
             if on_found then
                 on_found("merge request !" .. merge.iid)
             end
@@ -117,14 +117,22 @@ local function old_line(base, thread)
     return old and new and require("review.forge.anchor").old_line(Diff.new(old, new), thread.line)
 end
 
--- On the line of the merge request's latest version, which the thread's commit should be. Unchanged lines need
--- their old line too.
+-- On the line of the merge request's latest version, which the thread's commit should be, and which only the merge
+-- request gives, not the list of them. Unchanged lines need their old line too.
 function Glab:start(_, thread, body, callback)
     local endpoint = self:discussions(callback)
     if not endpoint then
         return
     end
-    local refs = self.merge.diff_refs or {}
+    self:run(api(("projects/:id/merge_requests/%d"):format(self.merge.iid)), function(merge, reason)
+        if not merge then
+            return callback(nil, reason)
+        end
+        self:start_at(endpoint, merge.diff_refs or {}, thread, body, callback)
+    end)
+end
+
+function Glab:start_at(endpoint, refs, thread, body, callback)
     local position = {
         position_type = "text",
         base_sha = refs.base_sha or "",

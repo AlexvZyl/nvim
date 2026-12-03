@@ -416,16 +416,18 @@ function T.glab_says_when_the_branch_has_no_merge_request()
     )
 end
 
--- Notes on the discussion, and a new discussion at the merge request's latest version.
+-- Notes on the discussion, and a new discussion at the merge request's latest version, which only it gives, not
+-- the list of merge requests.
 function T.glab_writes_notes_and_discussions()
     local merge =
         { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
     local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
     local glab, commands = faked("glab", {
         { username = "me" },
-        { merge },
+        { { iid = 5 } },
         {},
         note,
+        merge,
         { id = "d9", notes = { note } },
         note,
         true,
@@ -452,10 +454,11 @@ function T.glab_writes_notes_and_discussions()
         has(commands[4], discussions .. "/d1/notes") and has(commands[4], "body=Thanks"),
         vim.inspect(commands[4])
     )
-    local position = vim.iter(commands[5]):find(function(arg)
+    assert(has(commands[5], "projects/:id/merge_requests/5"), vim.inspect(commands[5]))
+    local position = vim.iter(commands[6]):find(function(arg)
         return arg:match("^position=")
     end)
-    assert(position, vim.inspect(commands[5]))
+    assert(position, vim.inspect(commands[6]))
     assert(
         vim.deep_equal(vim.json.decode(position:sub(#"position=" + 1)), {
             position_type = "text",
@@ -469,10 +472,10 @@ function T.glab_writes_notes_and_discussions()
         position
     )
     assert(
-        has(commands[6], "PUT") and has(commands[6], discussions .. "/d1/notes/2"),
-        vim.inspect(commands[6])
+        has(commands[7], "PUT") and has(commands[7], discussions .. "/d1/notes/2"),
+        vim.inspect(commands[7])
     )
-    assert(has(commands[7], "DELETE"), vim.inspect(commands[7]))
+    assert(has(commands[8], "DELETE"), vim.inspect(commands[8]))
     assert(
         reply.id == 11 and started.id == "d9" and deleted == true,
         vim.inspect({ reply, started, deleted })
@@ -491,7 +494,7 @@ function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
     local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
     local discussion = { id = "d9", notes = { note } }
     local glab, commands =
-        faked("glab", { { username = "me" }, { merge }, {}, discussion, discussion })
+        faked("glab", { { username = "me" }, { merge }, {}, merge, discussion, merge, discussion })
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)
@@ -516,7 +519,8 @@ end
 function T.glab_says_where_a_refused_thread_was()
     local refs = { base_sha = "base1234567", start_sha = "s", head_sha = "head1234567" }
     local merge = { iid = 5, diff_refs = refs }
-    local glab = faked("glab", { { username = "me" }, { merge }, {}, { nil, "glab failed: 400" } })
+    local glab =
+        faked("glab", { { username = "me" }, { merge }, {}, merge, { nil, "glab failed: 400" } })
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)

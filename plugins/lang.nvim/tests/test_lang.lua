@@ -199,6 +199,15 @@ function T.wide_completion_labels_are_cut_to_the_same_width()
     assert(menu <= 50 and item.menu:find("字…", 1, true), item.menu)
 end
 
+-- Measured without the current window, which pushes a wide character at its edge to the next row.
+function T.wide_completion_labels_line_up_in_a_narrow_window()
+    vim.cmd("20vnew")
+    local item = require("lang.completion").format_item({ label = "a" .. ("字"):rep(30) })
+    vim.cmd.close()
+    local abbr = vim.api.nvim_strwidth(item.abbr)
+    assert(abbr == 50 and item.abbr:find("字…", 1, true), vim.inspect({ abbr, item.abbr }))
+end
+
 -- A popup row shows a line break as ^@.
 function T.multiline_completion_details_show_their_first_line()
     local item =

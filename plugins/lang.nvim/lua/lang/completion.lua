@@ -71,9 +71,10 @@ local kind_hl = {
     TypeParameter = "@type.definition",
 }
 
--- The bytes when ASCII, as most are and strdisplaywidth goes through Vimscript.
+-- The bytes when ASCII, as most are. Not strdisplaywidth, which counts a wide character crossing the current
+-- window's edge as pushed to the next row.
 local function width(text)
-    return text:find("[\128-\255]") and vim.fn.strdisplaywidth(text) or #text
+    return text:find("[\128-\255]") and vim.api.nvim_strwidth(text) or #text
 end
 
 -- By characters, so none is cut in half, with the width it takes.
@@ -87,10 +88,10 @@ local function cut(text, max)
     end
     -- Wide characters take two cells, so fewer of them fit.
     local kept = vim.fn.strcharpart(text, 0, max - 1)
-    while vim.fn.strdisplaywidth(kept) > max - 1 do
+    while width(kept) > max - 1 do
         kept = vim.fn.strcharpart(kept, 0, vim.fn.strchars(kept) - 1)
     end
-    return kept .. "…", vim.fn.strdisplaywidth(kept) + 1
+    return kept .. "…", width(kept) + 1
 end
 
 function M.format_item(item)

@@ -13,7 +13,8 @@ local state = require("review.forge.state")
 ---@field buf integer The section's buffer
 ---@field winid integer
 ---@field drawn_rows integer? The rows its virtual lines keep for the window
----@field statuses table? The thread's statuses last drawn
+---@field dirty boolean? Whether its section was changed when last drawn
+---@field placeholder string|false? The placeholder shown over its section
 ---@field leave_autocmd integer? Closes it once the cursor leaves it
 local Session = {}
 Session.__index = Session
@@ -123,13 +124,17 @@ end
 
 -- Over an empty reply, Reply, and over an emptied comment, Deleted, like the thread shows them.
 function Session:mark_placeholder()
-    vim.api.nvim_buf_clear_namespace(self.buf, placeholder_namespace, 0, -1)
-    if not self:editable(self.comment) then
+    local text = self:editable(self.comment) and self:text()
+    local placeholder = text
+        and (
+            (self.comment and vim.trim(text) == "" and "Deleted")
+            or (not self.comment and text == "" and "Reply")
+        )
+    if placeholder == self.placeholder then
         return
     end
-    local text = self:text()
-    local placeholder = (self.comment and vim.trim(text) == "" and "Deleted")
-        or (not self.comment and text == "" and "Reply")
+    self.placeholder = placeholder
+    vim.api.nvim_buf_clear_namespace(self.buf, placeholder_namespace, 0, -1)
     if placeholder then
         vim.api.nvim_buf_set_extmark(self.buf, placeholder_namespace, 0, 0, {
             virt_text = { { placeholder, "ReviewThreadPlaceholder" } },
@@ -140,7 +145,7 @@ end
 
 -- Shows the section's buffer in the window, with its keys and options.
 function Session:mount(buf)
-    self.buf = buf
+    self.buf, self.placeholder = buf, nil
     vim.api.nvim_win_set_buf(self.winid, buf)
     local options = {
         wrap = true,
@@ -182,7 +187,7 @@ function Session:redraw()
     for _ = 1, 2 do
         local rows = self:rows()
         self.drawn_rows = rows
-        self.statuses = { marks.dirty(self.thread), marks.statuses_of(self.thread) }
+        self.dirty = state.drafts:draft(self.thread, self.comment) ~= nil
         marks.mark_line(self.bufnr, self.line)
         if state.open_thread ~= self or self:rows() == rows then
             return
@@ -190,12 +195,16 @@ function Session:redraw()
     end
 end
 
--- Draws the thread again for the text, while typing only once its rows or a status changed.
+-- Draws the thread again for the text, while typing only once its rows changed or it turned dirty or back, as
+-- typing changes no other section's status.
 function Session:changed(always)
     self:mark_placeholder()
-    local statuses = { marks.dirty(self.thread), marks.statuses_of(self.thread) }
-    if always or self:rows() ~= self.drawn_rows or not vim.deep_equal(statuses, self.statuses) then
+    local dirty = state.drafts:draft(self.thread, self.comment) ~= nil
+    if always or self:rows() ~= self.drawn_rows then
         self:redraw()
+    elseif dirty ~= self.dirty then
+        self.dirty = dirty
+        marks.mark_line(self.bufnr, self.line, true)
     end
 end
 

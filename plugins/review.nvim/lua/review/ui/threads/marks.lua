@@ -28,30 +28,31 @@ end
 
 -- Statuses
 
--- Whether the thread has a draft, or something sending.
-function M.dirty(thread)
-    return state.drafts:any(thread)
-end
-
--- The status at the top right of the thread's comment of the index, or its reply: spinning while sending, dirty
--- while changed and not sent, else none.
-local function status_of(thread, comment)
+-- The status at the top right of a comment or the reply by its key and draft: spinning while sending, dirty while
+-- changed and not sent, else none.
+local function status_of(key, draft)
     local options = config.options.forge
-    if state.drafts:is_sending(require("review.forge.drafts").key(thread, comment)) then
+    if state.drafts:is_sending(key) then
         return { cell(options.sending_icons[spinner.frame] or ""), "ReviewThreadSending" }
     end
-    local draft = state.drafts:draft(thread, comment)
-    local changed = draft ~= nil and (comment ~= nil or draft ~= "")
-    return changed and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
+    return draft and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
 end
 
--- The statuses of the thread's comments by index, and of its reply.
-function M.statuses_of(thread)
-    local statuses = { reply = status_of(thread) }
+-- What the layout of the thread's rail takes from its drafts, each read once, and their statuses.
+local function drafted(thread)
+    local Drafts = require("review.forge.drafts")
+    local draft, edits = state.drafts:draft(thread), state.drafts:edits(thread)
+    local statuses = { reply = status_of(Drafts.key(thread), draft) }
     for i in ipairs(thread.comments) do
-        statuses[i] = status_of(thread, i)
+        statuses[i] = status_of(Drafts.key(thread, i), edits[i])
     end
-    return statuses
+    return {
+        draft = draft or "",
+        edit_drafts = edits,
+        statuses = statuses,
+        synced = not (draft or next(edits) or state.drafts:sending_in(thread)),
+        author = state.integration and state.integration.author,
+    }
 end
 
 -- Marks
@@ -87,17 +88,6 @@ local function threads_by_line(bufnr)
     -- New threads come after the loaded ones.
     table.sort(lines)
     return by_line, lines
-end
-
--- What the layout of the thread's rail takes from its drafts and statuses.
-local function drafted(thread)
-    return {
-        draft = state.drafts:draft(thread) or "",
-        edit_drafts = state.drafts:edits(thread),
-        statuses = M.statuses_of(thread),
-        synced = not M.dirty(thread),
-        author = state.integration and state.integration.author,
-    }
 end
 
 -- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
@@ -208,14 +198,15 @@ function M.mark(bufnr)
     end
 end
 
--- Draws again only the threads under the line, like while writing in one.
-function M.mark_line(bufnr, line)
+-- Draws again only the threads under the line, like while writing in one. With in_place, the open thread stays
+-- where it is, as only a status changed.
+function M.mark_line(bufnr, line, in_place)
     local rails, id = M.rails_on(bufnr, line)
     if not id then
         return M.mark(bufnr)
     end
     draw_line(bufnr, line, rails, id)
-    if state.open_thread and state.open_thread.bufnr == bufnr then
+    if not in_place and state.open_thread and state.open_thread.bufnr == bufnr then
         state.open_thread:place()
     end
 end

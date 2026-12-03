@@ -844,6 +844,19 @@ function Session.step_in()
     end
 end
 
+-- Moves down like j, stepping into the thread under the last line itself, as there j moves no cursor.
+function Session.down()
+    local winid, bufnr, line =
+        vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
+    local thread = vim.v.count1 == 1
+        and line == vim.fn.line("$")
+        and marks.threads_on(bufnr, line)[1]
+    if thread then
+        return Session.open(winid, bufnr, line, thread, first_section(thread))
+    end
+    vim.cmd("normal! " .. vim.v.count1 .. "j")
+end
+
 -- Steps into the thread in the window, at its first section or its reply, else goes to the line, like when threads
 -- are hidden.
 function Session.step_to(winid, thread, line, at_reply)

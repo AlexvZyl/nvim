@@ -13,8 +13,9 @@
   branch's existing pull or merge request.
 - [ ] Threads, open from the editing UI work:
   - [x] Starting a thread on a line without one.
-  - [ ] Stepping into a thread under the last line, and stepping in when typing fast.
-    `vim.on_key` can catch each j and k and discard it, but must tell them from counts and keys like `fj` or `gj`.
+  - [x] Stepping into a thread under the last line.
+  - [ ] Stepping in when typing fast. `vim.on_key` can catch each j and k and discard it, but must tell them from
+    counts and keys like `fj` or `gj`.
   - [x] Long draft lines wrap in the thread but not in the reply or edit float.
   - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
   - [x] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.

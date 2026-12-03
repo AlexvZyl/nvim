@@ -2033,6 +2033,20 @@ function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
     assert(above and above_line == 3, vim.inspect({ above, above_line }))
 end
 
+-- j cannot move off the last line, so it steps into the thread under it itself.
+function T.j_on_the_last_line_steps_into_its_thread()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [5] = "mod 5" }))
+    local buf = review({ thread(5, "Last") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("5G")
+    h.input("j")
+    local stepped_in, lines = in_view(main), vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(stepped_in and vim.deep_equal(lines, { "Last" }), vim.inspect({ stepped_in, lines }))
+end
+
 function T.moving_by_more_than_a_line_skips_threads()
     local _, main = review_to_step()
     h.input("2G")

@@ -177,6 +177,23 @@ function T.long_deleted_lines_wrap_with_the_window()
     assert(text:gsub(" ", "") == long:gsub(" ", ""), text)
 end
 
+-- Control characters show as two cells, like ^A, so fewer of them fit a row.
+function T.deleted_lines_with_control_characters_wrap_at_the_window()
+    local long = ("\1"):rep(150)
+    h.repo({ long, "keep" }, { "keep" })
+    local buf = h.open()
+    local rows = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines
+    local width = vim.api.nvim_win_get_width(0)
+    local widest = 0
+    for _, chunks in ipairs(rows) do
+        local text = table.concat(vim.tbl_map(function(chunk)
+            return chunk[1]
+        end, chunks))
+        widest = math.max(widest, vim.fn.strdisplaywidth(vim.trim(text)))
+    end
+    assert(#rows == 2 and widest <= width, vim.inspect({ #rows, widest, width }))
+end
+
 function T.deleted_lines_follow_wrap_being_turned_off()
     h.repo({ ("word "):rep(100), "keep" }, { "keep" })
     h.review("file.txt")

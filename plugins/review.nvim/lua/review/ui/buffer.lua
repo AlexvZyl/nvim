@@ -190,7 +190,9 @@ local function deleted_text_chunks(text, highlights, uncommitted, leftcol, tabst
         while (text:byte(next_char) or 0) >= 128 and text:byte(next_char) < 192 do
             next_char = next_char + 1
         end
+        -- Control characters show as two, like ^A.
         local cells = code == 9 and tabstop - width % tabstop
+            or (code < 32 or code == 127) and 2
             or code < 128 and 1
             or vim.api.nvim_strwidth(text:sub(byte, next_char - 1))
         -- Goes on the next row when it does not fit, like a wide character at the window's edge.

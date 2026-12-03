@@ -48,7 +48,7 @@ function T.a_file_deleted_locally_has_the_local_style()
     )
     local mark = h.marks(buf, "review", 1, 2)[1]
     assert(vim.bo[buf].filetype == "text", vim.bo[buf].filetype)
-    assert(mark and mark[4].sign_text == "╎ ", vim.inspect(mark))
+    assert(mark and mark[4].sign_text == h.sign_cells(true), vim.inspect(mark))
     assert(
         mark[4].line_hl_group == "ReviewLocalDelete"
             and mark[4].number_hl_group == "ReviewLocalDeleteNr"

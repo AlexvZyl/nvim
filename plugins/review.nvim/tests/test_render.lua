@@ -18,16 +18,20 @@ local function find(buf, namespace, line)
     return h.marks(buf, namespace, line, line)[1]
 end
 
-function T.committed_lines_have_a_solid_sign_and_background()
+function T.committed_lines_have_their_sign_and_background()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     local buf = h.open()
     local mark = find(buf, "review", 10)
     assert(mark, "no mark on the committed line")
-    assert(mark[4].sign_text == "│ ", vim.inspect(mark[4].sign_text))
-    assert(mark[4].line_hl_group == "ReviewAdd" and mark[4].priority == 6, vim.inspect(mark[4]))
+    assert(mark[4].sign_text == h.sign_cells(false), vim.inspect(mark[4].sign_text))
+    assert(
+        mark[4].line_hl_group == "ReviewAdd"
+            and mark[4].priority == require("review.config").options.sign_priority,
+        vim.inspect(mark[4])
+    )
     local deleted = h.virt_lines(find(buf, "review_deleted", 10))
     assert(
-        #deleted == 1 and deleted[1].text == "line 10" and deleted[1].sign == "│",
+        #deleted == 1 and deleted[1].text == "line 10" and deleted[1].sign == h.sign(false),
         vim.inspect(deleted)
     )
     assert(deleted[1].group == "ReviewSignDelete")
@@ -47,7 +51,8 @@ function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     local mark = find(buf, "review", 2)
     vim.wo.statuscolumn = ""
     require("review").stop()
-    assert(vim.deep_equal(signs, { " ", "│", "│" }), vim.inspect(signs))
+    local sign = vim.fn.strcharpart(h.sign_cells(false), 0, 1)
+    assert(vim.deep_equal(signs, { " ", sign, sign }), vim.inspect(signs))
     -- Blank, so the sign column keeps the line's background.
     assert(
         mark[4].sign_text == "  " and mark[4].sign_hl_group == "ReviewAddNr",
@@ -55,11 +60,11 @@ function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     )
 end
 
-function T.uncommitted_lines_have_a_dashed_sign()
+function T.uncommitted_lines_have_their_sign()
     local buf = setup()
     local mark = find(buf, "review", 5)
     assert(mark, "no mark on the uncommitted line")
-    assert(mark[4].sign_text == "╎ ", vim.inspect(mark[4].sign_text))
+    assert(mark[4].sign_text == h.sign_cells(true), vim.inspect(mark[4].sign_text))
     assert(mark[4].sign_hl_group == "ReviewSignLocalAdd")
     assert(mark[4].line_hl_group == "ReviewLocalAdd")
 end
@@ -78,7 +83,7 @@ function T.uncommitted_deletions_are_shown_with_a_dashed_sign()
         by_text["line 5"] and by_text["line 5"].group == "ReviewSignLocalDelete",
         vim.inspect(deleted)
     )
-    assert(by_text["line 7"] and by_text["line 7"].sign == "╎", vim.inspect(deleted))
+    assert(by_text["line 7"] and by_text["line 7"].sign == h.sign(true), vim.inspect(deleted))
     -- Deleting a line added by a commit shows it as deleted locally, under the line it replaced.
     assert(
         by_text["mod 10"] and by_text["mod 10"].group == "ReviewSignLocalDelete",
@@ -116,7 +121,7 @@ function T.saving_keeps_the_deleted_lines()
     end
     require("review").stop()
     assert(vim.deep_equal(texts, { "line 5", "line 10" }), vim.inspect(texts))
-    assert(vim.deep_equal(signs, { "╎", "│" }), vim.inspect(signs))
+    assert(vim.deep_equal(signs, { h.sign(true), h.sign(false) }), vim.inspect(signs))
 end
 
 -- Deleted lines show in the order they were in, wherever they were deleted.
@@ -160,7 +165,7 @@ function T.long_deleted_lines_wrap_with_the_window()
     local buf = h.open()
     local rows = h.virt_lines(h.marks(buf, "review_deleted", 1, 1)[1])
     local text = table.concat(vim.tbl_map(function(row)
-        assert(row.sign == "│", vim.inspect(row))
+        assert(row.sign == h.sign(false), vim.inspect(row))
         return row.text
     end, rows))
     -- What is left of the window after the rows' own gutter, a space and the sign.
@@ -325,7 +330,7 @@ function T.a_file_without_a_line_break_at_the_end_is_unchanged()
     h.commit({ ["file.txt"] = "a\nb\nc" })
     local buf = h.open()
     local mark = h.marks(buf, "review", 3, 3)[1]
-    assert(mark and mark[4].sign_text == "│ ", vim.inspect(mark))
+    assert(mark and mark[4].sign_text == h.sign_cells(false), vim.inspect(mark))
     assert(
         #h.marks(buf, "review_deleted", 1, 3) == 0,
         vim.inspect(h.marks(buf, "review_deleted", 1, 3))
@@ -399,8 +404,8 @@ local function dot_and_number_columns(statuscolumn)
         end
         return found
     end
-    local columns =
-        { last_column(row - 2, "•"), last_column(row - 1, "•"), last_column(row, "%d") }
+    local dot = require("review.config").options.signs.deleted_number
+    local columns = { last_column(row - 2, dot), last_column(row - 1, dot), last_column(row, "%d") }
     local chunks = h.marks(0, "review_deleted", 1, 20)[1][4].virt_lines[1]
     table.insert(columns, chunks[3][2])
     vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = false, "auto", ""
@@ -826,7 +831,10 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     vim.diagnostic.reset(ns)
     assert(leftcol and not stopped_leftcol, "gutter not drawn in")
     for _, line in ipairs(changed) do
-        assert(line[2][1]:match("^│") and line[2][2] == "ReviewSignAdd", vim.inspect(line))
+        assert(
+            vim.startswith(line[2][1], h.sign(false)) and line[2][2] == "ReviewSignAdd",
+            vim.inspect(line)
+        )
         for i = 3, #line do
             local hl = vim.api.nvim_get_hl(0, { name = line[i][2], link = false })
             assert(hl.bg == 0x004400, vim.inspect(changed))
@@ -896,8 +904,9 @@ function T.hunk_jumps_stop_at_the_first_and_last_hunk()
         return vim.fn.line(".")
     end
     vim.cmd("normal! 1G")
+    local next, prev = h.key("next_hunk"), h.key("prev_hunk")
     local lines =
-        { jump("]h"), jump("]h"), jump("]h"), jump("]h"), jump("[h"), jump("[h"), jump("[h") }
+        { jump(next), jump(next), jump(next), jump(next), jump(prev), jump(prev), jump(prev) }
     assert(vim.deep_equal(lines, { 5, 15, 25, 25, 15, 5, 5 }), vim.inspect(lines))
 end
 

@@ -131,10 +131,20 @@ function M.input(keys)
     coroutine.yield()
 end
 
+-- The configured key of the keymap.
+function M.key(name)
+    return require("review.config").options.keymaps[name]
+end
+
+-- Marks the file under the cursor reviewed, like dd.
+function M.mark_reviewed()
+    M.press(M.key("mark_reviewed"):rep(2))
+end
+
 -- Opens the file from the panel, focused, by the end of its name.
 function M.pick(name)
     vim.fn.cursor(vim.fn.search(name .. "$"), 1)
-    M.press("<CR>")
+    M.press(M.key("open"))
 end
 
 -- Runs the scheduled render and redraws, like the main loop between keys.
@@ -182,6 +192,18 @@ function M.marks(buf, namespace, first, last)
         { last - 1, 0 },
         { details = true }
     )
+end
+
+-- The configured sign, as virtual lines show it.
+function M.sign(uncommitted)
+    return require("review.config").options.signs[uncommitted and "uncommitted" or "committed"]
+end
+
+-- The configured sign as the sign column draws it, in two cells.
+function M.sign_cells(uncommitted)
+    local text = M.sign(uncommitted)
+    text = text ~= "" and text or " "
+    return text .. string.rep(" ", 2 - vim.fn.strdisplaywidth(text))
 end
 
 -- The text of the virtual lines of a mark, without the number and sign columns, and the sign of each.

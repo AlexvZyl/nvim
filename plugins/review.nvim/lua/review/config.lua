@@ -8,7 +8,7 @@ local defaults = {
     -- Below diagnostic signs at 10.
     sign_priority = 6,
     -- One or two cells each. deleted_number goes where deleted lines have no number.
-    signs = { committed = "│", uncommitted = "╎", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
     -- Comments on the branch's pull request. Off by default while it is new.
@@ -40,8 +40,8 @@ local defaults = {
         -- Columns of a thread, rails included, or below 1 a ratio of the window's. Threads also fit the window.
         min_width = 120,
         max_width = 120,
-        -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
-        rail = "┃",
+        -- One cell each side, like ▏ ▎ on the left and ▕ 🮇 on the right to hug the thread's edges, or ┃ │ centered.
+        rail = { left = "▏", right = "▕" },
         -- Cells before the rail, like to put it under a statuscolumn's sign.
         rail_col = 0,
         -- Repeated across a row above and below each thread, like ━, or "" for none.

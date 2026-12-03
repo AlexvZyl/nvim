@@ -171,7 +171,8 @@ function M.rail(thread, layout)
         }
     local placeholder_group = "ReviewThreadPlaceholder"
     -- The rail's cell, then three spaces, on the threads' background.
-    local edge = layout.bare and "" or options.rail
+    local edge = layout.bare and "" or options.rail.left
+    local right_edge = { layout.bare and "" or options.rail.right, { groups.rail, groups.rail_fg } }
     local rail = {
         { edge, { groups.rail, groups.rail_fg } },
         { "   ", groups.rail },
@@ -190,7 +191,7 @@ function M.rail(thread, layout)
     local text_col = vim.fn.strdisplaywidth(rail[1][1] .. rail[2][1])
     local text_width = layout.window_width
     -- The rail and its spaces before the text, and a space and the rail after it.
-    local around_text = text_col + 1 + vim.fn.strdisplaywidth(edge)
+    local around_text = text_col + 1 + vim.fn.strdisplaywidth(right_edge[1])
     local room = text_width - around_text
     -- The text's columns of a thread's width.
     local function columns(width)
@@ -358,7 +359,7 @@ function M.rail(thread, layout)
     add("", groups.text)
     local right = math.max(room - inner, 0)
     for _, row in ipairs(rows) do
-        vim.list_extend(row, { rail[1], { string.rep(" ", right) } })
+        vim.list_extend(row, { right_edge, { string.rep(" ", right) } })
     end
     return rows,
         reply and {

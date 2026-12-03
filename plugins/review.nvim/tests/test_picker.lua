@@ -255,7 +255,8 @@ function T.the_threads_picker_previews_the_thread()
     assert(not text:find("mod 3", 1, true) and #highlights > 0, text)
     -- No reply section, and no rail at the sides.
     assert(not text:find("Reply", 1, true), text)
-    assert(not text:find(require("review.config").options.forge.rail, 1, true), text)
+    local rail = require("review.config").options.forge.rail
+    assert(not text:find(rail.left, 1, true) and not text:find(rail.right, 1, true), text)
     -- Across the preview, on the code's background.
     for _, line in ipairs(lines) do
         assert(vim.fn.strdisplaywidth(line) == 80, vim.inspect(lines))

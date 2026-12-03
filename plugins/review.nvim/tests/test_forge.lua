@@ -239,7 +239,10 @@ function T.threads_show_under_their_line()
         vim.inspect(shown)
     )
     -- At the top left, right after the rail.
-    assert(vim.startswith(rail_row(chunks), config.options.forge.rail .. icon), vim.inspect(chunks))
+    assert(
+        vim.startswith(rail_row(chunks), config.options.forge.rail.left .. icon),
+        vim.inspect(chunks)
+    )
 end
 
 -- With review's statuscolumn, the sign runs down the wrapped line's rows but not its thread's.
@@ -281,14 +284,14 @@ function T.threads_start_at_the_windows_first_cell()
     h.input("10G")
     h.input("j")
     local window_col = text_left() - vim.fn.win_screenpos(main)[2]
-    local text_col = vim.fn.strdisplaywidth(config.options.forge.rail .. "   ")
+    local text_col = vim.fn.strdisplaywidth(config.options.forge.rail.left .. "   ")
     vim.api.nvim_set_current_win(main)
     local textoff = vim.fn.getwininfo(main)[1].textoff
     finish()
     vim.o.number, vim.o.signcolumn = number, signcolumn
     assert(
         textoff > 3
-            and first[1] == config.options.forge.rail
+            and first[1] == config.options.forge.rail.left
             and vim.deep_equal(first[2], { "ReviewThread", "ReviewThreadRail" }),
         vim.inspect({ textoff, first })
     )
@@ -318,8 +321,8 @@ function T.rail_col_moves_the_rail_right()
     for _, row in ipairs(rows) do
         assert(vim.deep_equal(row[1], { " ", "Normal" }), vim.inspect(row))
     end
-    assert(rows[2][2][1] == config.options.forge.rail, vim.inspect(rows[2]))
-    local text_col = 1 + vim.fn.strdisplaywidth(config.options.forge.rail .. "   ")
+    assert(rows[2][2][1] == config.options.forge.rail.left, vim.inspect(rows[2]))
+    local text_col = 1 + vim.fn.strdisplaywidth(config.options.forge.rail.left .. "   ")
     assert(window_col == text_col, vim.inspect({ window_col, text_col }))
 end
 
@@ -743,7 +746,8 @@ function T.comments_wrap_like_the_window_that_edits_them()
             local joined = table.concat(vim.tbl_map(function(chunk)
                 return chunk[1]
             end, rows[row]))
-            table.insert(actual, vim.trim((joined:gsub(config.options.forge.rail, ""))))
+            local rail = config.options.forge.rail
+            table.insert(actual, vim.trim((joined:gsub(rail.left, ""):gsub(rail.right, ""))))
         end
         if not vim.deep_equal(actual, expected) then
             table.insert(mismatches, { width = text.width, actual = actual, expected = expected })
@@ -776,7 +780,8 @@ function T.threads_fit_a_narrow_window()
     vim.api.nvim_exec_autocmds("WinResized", { group = "review_forge" })
     local widths = rail_widths(buf, 3)
     -- All but the closing rail.
-    local room = vim.api.nvim_win_get_width(0) - vim.fn.strdisplaywidth(config.options.forge.rail)
+    local room = vim.api.nvim_win_get_width(0)
+        - vim.fn.strdisplaywidth(config.options.forge.rail.right)
     finish()
     for _, width in ipairs(widths) do
         assert(width == room, vim.inspect({ widths, room }))
@@ -794,7 +799,8 @@ function T.long_headers_fit_a_narrow_window()
     vim.api.nvim_exec_autocmds("WinResized", { group = "review_forge" })
     local widths = rail_widths(buf, 3)
     -- All but the closing rail.
-    local room = vim.api.nvim_win_get_width(0) - vim.fn.strdisplaywidth(config.options.forge.rail)
+    local room = vim.api.nvim_win_get_width(0)
+        - vim.fn.strdisplaywidth(config.options.forge.rail.right)
     finish()
     for _, width in ipairs(widths) do
         assert(width == room, vim.inspect({ widths, room }))
@@ -1624,8 +1630,8 @@ function T.empty_icons_and_signs_keep_threads_even()
     local options = config.options
     local saved = vim.deepcopy({ signs = options.signs, forge = options.forge })
     options.signs = { committed = "", uncommitted = "", deleted_number = "" }
+    options.forge.rail = { left = "", right = "" }
     for _, name in ipairs({
-        "rail",
         "selected_icon",
         "thread_icon",
         "synced_icon",
@@ -2224,7 +2230,11 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
             for col = left, left + 59 do
                 text = text .. vim.fn.screenstring(row, col)
             end
-            table.insert(rows, vim.trim((text:gsub("[┃󰄴]", ""))))
+            local forge = config.options.forge
+            for _, cell in ipairs({ forge.rail.left, forge.rail.right, forge.synced_icon }) do
+                text = text:gsub(vim.pesc(cell), "")
+            end
+            table.insert(rows, vim.trim(text))
         end
         return rows
     end
@@ -2442,8 +2452,11 @@ function T.threads_have_the_rail_on_both_sides()
         local closing = vim.tbl_filter(is_rail, row)
         local text = rail_row(row)
         assert(
-            vim.startswith(text, rail)
-                and vim.deep_equal(closing[#closing], { rail, { "ReviewThread", "ReviewThreadRail" } }),
+            vim.startswith(text, rail.left)
+                and vim.deep_equal(
+                    closing[#closing],
+                    { rail.right, { "ReviewThread", "ReviewThreadRail" } }
+                ),
             vim.inspect(row)
         )
         assert(vim.fn.strdisplaywidth(text) == vim.fn.strdisplaywidth(rail_row(rows[1])), text)
@@ -2459,11 +2472,10 @@ function T.touching_threads_have_a_rule_between_them()
     local between = first.first_row + first.rows
     local rule = virt_lines[between]
     finish()
-    local rail = config.options.forge.rail
     local text = rule and rail_row(rule) or ""
     assert(
         second.first_row == between + 1
-            and vim.startswith(text, rail)
+            and vim.startswith(text, config.options.forge.rail.left)
             and vim.fn.strcharpart(text, 1):gsub("─", "") == ""
             and width_of(rule) == width_of(virt_lines[first.first_row]),
         vim.inspect({ between, second.first_row, rule })
@@ -2741,7 +2753,7 @@ end
 local function marks_after_rail(buf, line)
     return vim.tbl_map(function(chunks)
         for i, chunk in ipairs(chunks) do
-            if chunk[1] == config.options.forge.rail then
+            if chunk[1] == config.options.forge.rail.left then
                 return chunks[i + 2]
             end
         end
@@ -2781,7 +2793,7 @@ function T.the_editable_text_i_goes_to_has_the_selected_icon_on_its_first_row()
     -- Spaced like the rows' text, a space on each side.
     local options = config.options.forge
     assert(
-        vim.startswith(prompt_row, options.rail .. " " .. options.selected_icon .. " Reply"),
+        vim.startswith(prompt_row, options.rail.left .. " " .. options.selected_icon .. " Reply"),
         vim.inspect(prompt_row)
     )
     local editable_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadEditable", link = false })

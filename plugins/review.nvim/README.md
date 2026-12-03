@@ -12,7 +12,7 @@ require("review").setup({
     sign_priority = 6, -- Of the diff signs, below diagnostics' 10.
     view = "since_review", -- Changes since each file was marked reviewed, or "all" for every change against the base.
     -- One or two cells each: committed and uncommitted changed lines, and the number column of deleted lines.
-    signs = { committed = "│", uncommitted = "╎", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,
@@ -28,7 +28,7 @@ require("review").setup({
         hide_html_comments = true, -- In others' comments, <!-- -->.
         min_width = 120, -- Columns of a thread, rails included, or below 1 a ratio of the window's. Fits the window.
         max_width = 120,
-        rail = "┃", -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
+        rail = { left = "▏", right = "▕" }, -- One cell each side, like ▏ ▕ hugging the edges, or ┃ │ centered.
         rail_col = 0, -- Cells before the rail, like to put it under a statuscolumn's sign.
         border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.

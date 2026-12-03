@@ -366,6 +366,28 @@ function T.threads_on_the_first_line_of_a_file_with_a_byte_order_mark_are_not_ou
     assert(vim.deep_equal(shown, { [1] = { "reviewer", "Fine" } }), vim.inspect(shown))
 end
 
+-- Reviewing from a directory, threads above it are listed by their path from it.
+function T.listing_threads_from_a_directory_finds_files_outside_it()
+    local root = h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["sub/inner.txt"] = { "a" } })
+    store({ { id = 1, branch = "branch", threads = { thread(3, "Up here") } } })
+    config.options.forge.enabled = true
+    config.options.forge.mock_delay = 0
+    vim.cmd.cd("sub")
+    h.review()
+    wait_for_threads()
+    require("review").threads()
+    local item = vim.fn.getqflist()[1]
+    local listed = item and vim.api.nvim_buf_get_name(item.bufnr)
+    vim.cmd.cclose()
+    finish()
+    vim.cmd.cd(root)
+    assert(
+        listed and vim.uv.fs_realpath(listed) == vim.uv.fs_realpath(root .. "/file.txt"),
+        vim.inspect(listed)
+    )
+end
+
 -- Like when the file got shorter in ways the diff does not tell.
 function T.threads_outside_the_file_show_on_its_first_or_last_line()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

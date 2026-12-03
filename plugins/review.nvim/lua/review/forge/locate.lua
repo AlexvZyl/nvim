@@ -31,9 +31,13 @@ function M.repo_path_of(bufnr)
     return session.cwd_prefix .. vim.fn.fnamemodify(name, ":.")
 end
 
+-- Up from the cwd to the repo root first when outside it.
 function M.cwd_path_of(repo_path)
-    return vim.startswith(repo_path, session.cwd_prefix) and repo_path:sub(#session.cwd_prefix + 1)
-        or repo_path
+    local prefix = session.cwd_prefix
+    if vim.startswith(repo_path, prefix) then
+        return repo_path:sub(#prefix + 1)
+    end
+    return ("../"):rep(select(2, prefix:gsub("/", ""))) .. repo_path
 end
 
 function M.buffer_text(bufnr)

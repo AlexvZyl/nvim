@@ -178,6 +178,7 @@ end
 
 -- Whether each scrolls down, by half a window of screen rows.
 M.half_pages = { ["<C-d>"] = true, ["<C-u>"] = false }
+M.scrolls = { ["<C-e>"] = true, ["<C-y>"] = false }
 
 -- Maps the keys in the code's buffer, once.
 function M.map_code_keys(bufnr)
@@ -195,12 +196,17 @@ function M.map_code_keys(bufnr)
             require("review.ui.threads.session").half_page(down)
         end, { buffer = bufnr })
     end
+    for key, down in pairs(M.scrolls) do
+        vim.keymap.set("n", key, function()
+            require("review.ui.threads.session").scroll_code(down)
+        end, { buffer = bufnr })
+    end
 end
 
 function M.unmap_code_keys(bufnr)
     if vim.api.nvim_buf_is_valid(bufnr) and vim.b[bufnr].review_place_keys then
         vim.b[bufnr].review_place_keys = nil
-        for key in pairs(vim.tbl_extend("force", {}, M.places, M.half_pages)) do
+        for key in pairs(vim.tbl_extend("force", {}, M.places, M.half_pages, M.scrolls)) do
             pcall(vim.keymap.del, "n", key, { buffer = bufnr })
         end
     end

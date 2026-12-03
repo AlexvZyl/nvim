@@ -2086,6 +2086,29 @@ local function review_tall_thread(body_lines)
     return buf, main
 end
 
+-- Ctrl-e and Ctrl-y scroll a screen row each, threads' rows too, and push the cursor off a line scrolled out of the
+-- window onto what is now at its edge, a thread's text when there.
+function T.ctrl_e_and_ctrl_y_scroll_by_screen_rows()
+    local _, main = review_tall_thread(5)
+    local screen = require("review.ui.threads.screen")
+    h.input("50G")
+    h.input("zt")
+    local before = screen.top_row(main)
+    h.input("<C-e>")
+    local down, down_in = screen.top_row(main) - before, in_view(main)
+    h.input("q")
+    vim.api.nvim_set_current_win(main)
+    h.input("70G")
+    h.input("51G")
+    h.input("zb")
+    before = screen.top_row(main)
+    h.input("<C-y>")
+    local up, up_in = before - screen.top_row(main), in_view(main)
+    finish()
+    assert(down == 1 and down_in, vim.inspect({ down, down_in }))
+    assert(up == 1 and up_in, vim.inspect({ up, up_in }))
+end
+
 -- Whether the cursor shows in the window, with the view in it too.
 local function cursor_in_window(main)
     vim.cmd.redraw()

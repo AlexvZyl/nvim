@@ -417,6 +417,21 @@ function Session.half_page(down)
     Session.go_to_row(winid, math.min(math.max(row, 0), bottom - top))
 end
 
+-- Scrolls the code a screen row down or up, or the count, like Ctrl-e and Ctrl-y. A line scrolled out of the window
+-- pushes the cursor onto what is at its edge then, a thread's text when there.
+function Session.scroll_code(down)
+    local winid, count = vim.api.nvim_get_current_win(), vim.v.count1
+    local line = vim.fn.line(".")
+    vim.cmd("normal! " .. count .. vim.keycode(down and "<C-e>" or "<C-y>"))
+    if vim.fn.line(".") == line then
+        return
+    end
+    local top, bottom = screen.text_rows(winid)
+    local scrolloff = vim.wo[winid].scrolloff
+    scrolloff = math.min(scrolloff < 0 and vim.go.scrolloff or scrolloff, math.floor((bottom - top) / 2))
+    Session.go_to_row(winid, down and scrolloff or bottom - top - scrolloff)
+end
+
 -- Moving
 
 -- Puts the window on the section, the cursor on its first line or last.

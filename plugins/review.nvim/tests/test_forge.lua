@@ -2047,6 +2047,24 @@ function T.j_on_the_last_line_steps_into_its_thread()
     assert(stepped_in and vim.deep_equal(lines, { "Last" }), vim.inspect({ stepped_in, lines }))
 end
 
+-- CursorMoved does not fire when the cursor goes where it last fired in the window, here in another file.
+function T.j_steps_in_after_a_move_without_cursor_moved()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.write("other.txt", h.lines(5))
+    local buf = review({ thread(3, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.edit("other.txt")
+    h.input("3G")
+    vim.cmd.buffer(buf)
+    vim.cmd("normal! 3G")
+    h.input("j")
+    local stepped_in = in_view(main)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(stepped_in, "not in the thread")
+end
+
 function T.moving_by_more_than_a_line_skips_threads()
     local _, main = review_to_step()
     h.input("2G")

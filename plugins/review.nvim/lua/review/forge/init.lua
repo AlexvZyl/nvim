@@ -165,6 +165,19 @@ M.start = guarded(function()
     autocmd({ "WinEnter", "BufEnter" }, function()
         remember_cursor(vim.api.nvim_get_current_win())
     end)
+    -- Also where CursorMoved did not fire, as it does not when the cursor goes where it last fired in the window, even
+    -- in another buffer.
+    autocmd("SafeState", function()
+        local winid = vim.api.nvim_get_current_win()
+        local cursor = state.cursors[winid]
+        if
+            not cursor
+            or cursor.line ~= vim.fn.line(".")
+            or cursor.bufnr ~= vim.api.nvim_get_current_buf()
+        then
+            remember_cursor(winid)
+        end
+    end)
     -- Threads fit their window, like when the panel opens next to it.
     autocmd("WinResized", marks.fit_windows)
     -- For comments others post.

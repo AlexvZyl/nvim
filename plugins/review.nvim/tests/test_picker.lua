@@ -296,11 +296,11 @@ function T.picking_a_thread_steps_into_it()
     vim.cmd.enew()
     telescope.selected = spec.finder.entry_maker(spec.finder.results[1])
     replacement.action()
-    local view = require("review.forge.state").open_view
-    local parent, row = view and view.parent, vim.fn.line(".")
+    local open = require("review.forge.state").open_thread
+    local parent, row = open and open.parent, vim.fn.line(".")
     local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main))
     finish_threads()
-    assert(view and parent == main and row == 2, vim.inspect({ parent, main, row }))
+    assert(open and parent == main and row == 1, vim.inspect({ parent, main, row }))
     assert(vim.endswith(name, "file.txt"), name)
 end
 

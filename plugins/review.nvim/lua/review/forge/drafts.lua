@@ -1,14 +1,17 @@
--- Drafts is what is written in threads and not sent yet: replies, edits of our comments, their undo, and sends.
+-- Drafts is what is written in threads and not sent yet, each in its own buffer, kept hidden for its undo. Comments of
+-- others have one too, unchanging, as making one each time is slow.
+---@class review.Draft
+---@field buf integer
+---@field original string The text it started from, or was last sent as
+
 ---@class review.Drafts
----@field replies table<any, string> By thread id
----@field edits table<any, table<integer, string>> By comment index, by thread id
+---@field entries table<string, review.Draft> By key
 ---@field sending table<string, integer> Replies, edits and deletes sent and not done, by key
----@field buffers table<string, integer> The buffers texts are written in, kept hidden for their undo, by key
 local Drafts = {}
 Drafts.__index = Drafts
 
 function Drafts.new()
-    return setmetatable({ replies = {}, edits = {}, sending = {}, buffers = {} }, Drafts)
+    return setmetatable({ entries = {}, sending = {} }, Drafts)
 end
 
 -- The key of the thread's comment of the index, or of its reply.
@@ -16,53 +19,132 @@ function Drafts.key(thread, comment)
     return thread.id .. ":" .. (comment or "reply")
 end
 
--- The draft of the thread's comment of the index, or of its reply.
-function Drafts:get(thread, comment)
-    if comment then
-        return (self.edits[thread.id] or {})[comment]
-    end
-    return self.replies[thread.id]
+local function lines_of(buf)
+    return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
 end
 
--- Keeps the text as the draft. An edit's is not kept unchanged past spaces, and emptied it deletes the comment.
-function Drafts:keep(thread, comment, text)
-    if not comment then
-        self.replies[thread.id] = text ~= "" and text or nil
+-- Sets the buffer's text, also when not modifiable.
+local function set_text(buf, text)
+    local modifiable = vim.bo[buf].modifiable
+    vim.bo[buf].modifiable = true
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n"))
+    vim.bo[buf].modifiable = modifiable
+end
+
+function Drafts:entry(thread, comment)
+    local entry = self.entries[Drafts.key(thread, comment)]
+    return entry and vim.api.nvim_buf_is_valid(entry.buf) and entry or nil
+end
+
+-- The buffer to write the thread's comment of the index in, or its reply, or to read it in. Unchanged, it follows
+-- the comment. Its first text is no change to undo.
+function Drafts:buffer(thread, comment, read_only)
+    local original = comment and thread.comments[comment].body or ""
+    local entry = self:entry(thread, comment)
+    if entry then
+        if entry.original ~= original and not self:draft(thread, comment) then
+            set_text(entry.buf, original)
+            entry.original = original
+        end
+        vim.bo[entry.buf].modifiable = not read_only
+        return entry.buf
+    end
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[buf].bufhidden = "hide"
+    vim.bo[buf].filetype = "markdown"
+    local undolevels = vim.bo[buf].undolevels
+    vim.bo[buf].undolevels = -1
+    set_text(buf, original)
+    vim.bo[buf].undolevels = undolevels
+    vim.bo[buf].modifiable = not read_only
+    self.entries[Drafts.key(thread, comment)] = { buf = buf, original = original }
+    return buf
+end
+
+-- The text written, nil before anything was.
+function Drafts:text(thread, comment)
+    local entry = self:entry(thread, comment)
+    return entry and lines_of(entry.buf)
+end
+
+-- The text while it changes what it started from, else nil.
+function Drafts:draft(thread, comment)
+    local entry, text = self:entry(thread, comment), self:text(thread, comment)
+    return entry and text ~= entry.original and text or nil
+end
+
+-- The edits of the thread's comments by index.
+function Drafts:edits(thread)
+    local edits = {}
+    for comment in ipairs(thread.comments) do
+        edits[comment] = self:draft(thread, comment)
+    end
+    return edits
+end
+
+-- Whether it changes the original past spaces around it, which forges drop, so is worth sending.
+function Drafts:has_sendable_change(thread, comment)
+    local entry = self:entry(thread, comment)
+    return entry ~= nil and vim.trim(lines_of(entry.buf)) ~= vim.trim(entry.original)
+end
+
+-- Back to the original, as a change to undo.
+function Drafts:revert(thread, comment)
+    local entry = self:entry(thread, comment)
+    if entry and lines_of(entry.buf) ~= entry.original then
+        set_text(entry.buf, entry.original)
+    end
+end
+
+-- Sent as the text, so undo brings back what it was as a draft.
+function Drafts:saved(thread, comment, text)
+    local entry = self:entry(thread, comment)
+    if entry then
+        entry.original = text
+    end
+end
+
+-- Deletes the buffer, or once no window shows it, as a section can be on it.
+local function free(buf)
+    if not vim.api.nvim_buf_is_valid(buf) then
         return
     end
-    local edits = self.edits[thread.id] or {}
-    local trimmed = vim.trim(text)
-    edits[comment] = trimmed ~= vim.trim(thread.comments[comment].body)
-            and (trimmed == "" and "" or text)
-        or nil
-    self.edits[thread.id] = edits
+    if #vim.fn.win_findbuf(buf) > 0 then
+        vim.bo[buf].bufhidden = "wipe"
+    else
+        vim.api.nvim_buf_delete(buf, { force = true })
+    end
 end
 
 function Drafts:drop(thread, comment)
-    if comment then
-        (self.edits[thread.id] or {})[comment] = nil
-    else
-        self.replies[thread.id] = nil
+    local key = Drafts.key(thread, comment)
+    if self.entries[key] then
+        free(self.entries[key].buf)
+        self.entries[key] = nil
     end
+end
+
+-- Moves the reply to another thread, like one started in place of a deleted one.
+function Drafts:move(from, to)
+    self.entries[Drafts.key(to)] = self.entries[Drafts.key(from)]
+    self.entries[Drafts.key(from)] = nil
 end
 
 -- After the comment was deleted, the comments after it moved up, their drafts with them.
 function Drafts:deleted(thread, comment)
-    self:drop_buffers(thread)
-    local moved = {}
-    for index, draft in pairs(self.edits[thread.id] or {}) do
-        if index ~= comment then
-            moved[index > comment and index - 1 or index] = draft
-        end
+    self:drop(thread, comment)
+    for index = comment + 1, #thread.comments do
+        self.entries[Drafts.key(thread, index - 1)] = self.entries[Drafts.key(thread, index)]
+        self.entries[Drafts.key(thread, index)] = nil
     end
-    self.edits[thread.id] = moved
 end
 
 -- Whether the thread has a draft, or something sending.
 function Drafts:any(thread)
-    return (self.replies[thread.id] or "") ~= ""
-        or next(self.edits[thread.id] or {}) ~= nil
-        or self:sending_in(thread)
+    if self:draft(thread) or self:sending_in(thread) then
+        return true
+    end
+    return next(self:edits(thread)) ~= nil
 end
 
 -- Sending
@@ -91,62 +173,22 @@ end
 -- Whether each of the thread's comments is being deleted, which deletes the thread.
 function Drafts:deleting_all(thread)
     for comment in ipairs(thread.comments) do
-        if self:get(thread, comment) ~= "" or not self:is_sending(Drafts.key(thread, comment)) then
+        if
+            vim.trim(self:text(thread, comment) or "x") ~= ""
+            or not self:is_sending(Drafts.key(thread, comment))
+        then
             return false
         end
     end
     return #thread.comments > 0
 end
 
--- Buffers
-
--- The buffer to write the thread's comment of the index in, or its reply, with the text. Its first text is not a
--- change to undo, and later texts are.
-function Drafts:buffer(thread, comment, text)
-    local key, lines = Drafts.key(thread, comment), vim.split(text, "\n")
-    local buf = self.buffers[key]
-    if buf and vim.api.nvim_buf_is_valid(buf) then
-        if not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines) then
-            vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-        end
-        return buf
-    end
-    buf = vim.api.nvim_create_buf(false, true)
-    vim.bo[buf].bufhidden = "hide"
-    vim.bo[buf].filetype = "markdown"
-    local undolevels = vim.bo[buf].undolevels
-    vim.bo[buf].undolevels = -1
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.bo[buf].undolevels = undolevels
-    self.buffers[key] = buf
-    return buf
-end
-
--- The buffer written in already, nil when none.
-function Drafts:existing_buffer(thread, comment)
-    local buf = self.buffers[Drafts.key(thread, comment)]
-    return buf and vim.api.nvim_buf_is_valid(buf) and buf or nil
-end
-
--- Drops the buffers of the thread's texts, or of the one by its key, with their undo.
-function Drafts:drop_buffers(thread, key)
-    for found, buf in pairs(self.buffers) do
-        if (key and found == key) or (not key and vim.startswith(found, thread.id .. ":")) then
-            self.buffers[found] = nil
-            if vim.api.nvim_buf_is_valid(buf) then
-                vim.api.nvim_buf_delete(buf, { force = true })
-            end
-        end
-    end
-end
-
 -- Deletes the buffers, as the drafts are dropped.
 function Drafts:wipe()
-    for _, buf in pairs(self.buffers) do
-        if vim.api.nvim_buf_is_valid(buf) then
-            vim.api.nvim_buf_delete(buf, { force = true })
-        end
+    for _, entry in pairs(self.entries) do
+        free(entry.buf)
     end
+    self.entries = {}
 end
 
 return Drafts

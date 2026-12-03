@@ -333,7 +333,7 @@ local thread_buf = vim.api.nvim_win_get_buf(thread_win)
 vim.api.nvim_set_current_win(thread_win)
 vim.cmd("normal! 1500Gzz")
 local marks = require("review.ui.threads.marks")
-local View = require("review.ui.threads.view")
+local Session = require("review.ui.threads.session")
 bench("threads mark", 20, function()
     marks.mark(thread_buf)
 end)
@@ -347,7 +347,7 @@ bench("threads move", 200, function()
     vim.cmd("normal! j")
     vim.api.nvim_exec_autocmds("CursorMoved", {})
 end)
-assert(require("review.forge.state").open_view == nil, "stepped into a thread")
+assert(require("review.forge.state").open_thread == nil, "stepped into a thread")
 vim.cmd("normal! 1500Gzz")
 bench("threads list", 10, function()
     forge.list()
@@ -363,24 +363,24 @@ for line = thread_line, 3000 do
 end
 vim.cmd("normal! " .. thread_line .. "Gzz")
 bench("threads step in", 20, function()
-    View.open(
+    Session.open(
         thread_win,
         thread_buf,
         thread_line,
         marks.threads_on(thread_buf, thread_line)[1],
-        false
+        1
     )
     vim.cmd("redraw")
-    require("review.forge.state").open_view:close()
+    require("review.forge.state").open_thread:close()
 end)
 -- Scrolling the code from a thread, which follows it.
-View.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], false)
-local view = assert(require("review.forge.state").open_view)
+Session.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1], 1)
+local open = assert(require("review.forge.state").open_thread)
 bench("threads scroll", 20, function()
-    view:scroll_key("<C-e>")
-    view:scroll_key("<C-y>")
+    open:scroll_key("<C-e>")
+    open:scroll_key("<C-y>")
 end)
-view:close()
+open:close()
 -- A key typed in a reply, which draws the thread again once its status changes or it grows.
 vim.api.nvim_set_current_win(thread_win)
 vim.cmd("normal! " .. thread_line .. "G")
@@ -390,15 +390,13 @@ local typed = 0
 bench("threads type", 20, function()
     typed = typed + 1
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { string.rep("x", typed % 3) })
-    require("review.forge.state").open_reply:changed()
+    require("review.forge.state").open_thread:changed()
 end)
-require("review.forge.state").open_reply:close()
--- Opening a reply on a thread and leaving it, keeping its draft.
-local Reply = require("review.ui.threads.reply")
+require("review.forge.state").open_thread:close()
+-- Opening a thread on its reply and leaving it, keeping its draft.
 bench("threads write", 20, function()
-    Reply.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1])
-    vim.cmd.stopinsert()
-    require("review.forge.state").open_reply:leave()
+    Session.open(thread_win, thread_buf, thread_line, marks.threads_on(thread_buf, thread_line)[1])
+    require("review.forge.state").open_thread:close()
 end)
 review.stop()
 config.options.forge.enabled = false

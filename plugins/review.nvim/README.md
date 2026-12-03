@@ -59,8 +59,8 @@ require("review").setup({
 | `:ReviewReset` | `require("review").reset()` | Forgets which files were reviewed. |
 | `:ReviewThread` | `require("review").thread()` | Shows the thread the cursor is in or on the line of. |
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
-| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter posts it, Esc or q keeps the draft. |
-| `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter posts it, Esc or q keeps the draft, or drops it when empty. |
+| `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter in normal mode posts it, q keeps the draft. |
+| `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter in normal mode posts it, q keeps the draft, or drops it when empty. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps into the next or previous thread, also from inside one. |
 | - | `require("review").next_thread_end()` / `prev_thread_end()` | Steps to the end of the next or previous thread, like `]M`, first the one the cursor is in. |

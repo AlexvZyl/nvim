@@ -3,10 +3,9 @@ local config = require("review.config")
 local Drafts = require("review.forge.drafts")
 local locate = require("review.forge.locate")
 local marks = require("review.ui.threads.marks")
-local Reply = require("review.ui.threads.reply")
 local session = require("review.session")
+local Session = require("review.ui.threads.session")
 local state = require("review.forge.state")
-local View = require("review.ui.threads.view")
 
 -- Reads the state, like M.threads and M.shown.
 local M = setmetatable({}, { __index = state })
@@ -101,14 +100,11 @@ M.start = guarded(function()
         marks.mark(args.buf)
     end)
     autocmd({ "WinScrolled", "WinResized" }, function()
-        if state.open_reply then
-            state.open_reply:place()
-        end
-        if state.open_view then
-            state.open_view:refresh()
+        if state.open_thread then
+            state.open_thread:place()
         end
     end)
-    autocmd("CursorMoved", View.step_in)
+    autocmd("CursorMoved", Session.step_in)
     for _, winid in ipairs(vim.api.nvim_list_wins()) do
         remember_cursor(winid)
     end
@@ -127,11 +123,8 @@ M.start = guarded(function()
 end)
 
 function M.stop()
-    if state.open_reply then
-        state.open_reply:close()
-    end
-    if state.open_view then
-        state.open_view:close()
+    if state.open_thread then
+        state.open_thread:close()
     end
     state.generation = state.generation + 1
     load_again, on_next_load = false, {}
@@ -154,19 +147,15 @@ end
 -- Draws the buffer's threads again, like after its gutter changed width.
 M.redraw = guarded(marks.redraw)
 
-M.jump = guarded(View.jump)
+M.jump = guarded(Session.jump)
 
 -- Shows or hides the marks.
 M.toggle = guarded(function()
     state.shown = not state.shown
     if not state.shown then
-        local parent = (state.open_reply or state.open_view or {}).parent
-        -- The reply kept as its draft, like on leaving it.
-        if state.open_reply then
-            state.open_reply:leave()
-        end
-        if state.open_view then
-            state.open_view:close()
+        local parent = (state.open_thread or {}).parent
+        if state.open_thread then
+            state.open_thread:close()
         end
         if parent and vim.api.nvim_win_is_valid(parent) then
             vim.api.nvim_set_current_win(parent)
@@ -177,9 +166,9 @@ end)
 
 -- The thread the cursor is in, else the first under its line, or warns why there is none.
 local function thread_on_cursor_line()
-    local view = state.open_view
-    if view and vim.api.nvim_get_current_win() == view.winid then
-        return view.thread
+    local open = state.open_thread
+    if open and vim.api.nvim_get_current_win() == open.winid then
+        return open.thread
     end
     local thread = marks.threads_on(vim.api.nvim_get_current_buf(), vim.fn.line("."))[1]
     if not thread then
@@ -196,20 +185,23 @@ M.show = guarded(function()
     end
 end)
 
--- Opens a float over the prompt of the thread the cursor is in, or else on its line, to write a reply in.
+-- Writes the reply of the thread the cursor is in, or else on its line.
 M.reply = guarded(function()
-    local view = state.open_view
-    if view and vim.api.nvim_get_current_win() == view.winid then
-        return view:reply()
-    end
-    local thread = thread_on_cursor_line()
-    if thread then
+    local open = state.open_thread
+    if open and vim.api.nvim_get_current_win() == open.winid then
+        open:focus(nil, true)
+    else
+        local thread = thread_on_cursor_line()
+        if not thread then
+            return
+        end
         local winid, bufnr = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
-        Reply.open(winid, bufnr, vim.fn.line("."), thread)
+        Session.open(winid, bufnr, vim.fn.line("."), thread, nil, true)
     end
+    vim.cmd.startinsert({ bang = true })
 end)
 
--- Opens a float on a new thread under the cursor line to write its first comment in, at the line in HEAD, as forges
+-- Starts a new thread under the cursor line, writing its first comment, at the line in HEAD, as forges
 -- place threads at a commit. Left empty, the thread goes away.
 M.comment = guarded(function()
     local winid, bufnr, line =
@@ -238,11 +230,8 @@ M.comment = guarded(function()
         table.insert(state.new_threads, thread)
         marks.mark(bufnr)
     end
-    thread = existing or thread
-    -- Esc goes into the thread, like after a reply in it.
-    Reply.open(winid, bufnr, line, thread, function(cursor, now_line)
-        View.open(winid, bufnr, now_line, thread, true, cursor)
-    end)
+    Session.open(winid, bufnr, line, existing or thread, nil, true)
+    vim.cmd.startinsert({ bang = true })
 end)
 
 -- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.
@@ -288,7 +277,7 @@ end)
 -- Opens the thread's file in the window and steps into the thread, or goes to its line when threads are hidden.
 M.open = guarded(function(found)
     vim.cmd.edit(vim.fn.fnameescape(found.path))
-    View.step_to(vim.api.nvim_get_current_win(), found.thread, found.line)
+    Session.step_to(vim.api.nvim_get_current_win(), found.thread, found.line)
 end)
 
 return M

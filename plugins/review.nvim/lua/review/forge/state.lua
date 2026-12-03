@@ -7,8 +7,7 @@
 ---@field open_counts table<string, integer> Unresolved threads by repo path, outdated ones too, for the panel
 ---@field shown boolean Toggled off hides the marks. Kept across reviews
 ---@field drafts review.Drafts
----@field open_reply review.Reply? The reply or edit open
----@field open_view review.View? The thread the cursor stepped into
+---@field open_thread review.Session? The thread the cursor is in
 ---@field cursors table<integer, table> Where the cursor was by window, to step into threads it moves past
 ---@field generation integer Bumped on stop, so callbacks of a stopped forge are dropped
 local M = {

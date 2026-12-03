@@ -4,7 +4,7 @@ local M = {}
 -- Rail
 
 -- The most of the text's characters that fit the width, at least one. By cells, as wide characters take two.
-function M.fit(text, width)
+local function fit(text, width)
     local head = vim.fn.strcharpart(text, 0, width)
     while vim.fn.strdisplaywidth(head) > width and vim.fn.strchars(head) > 1 do
         head = vim.fn.strcharpart(head, 0, vim.fn.strchars(head) - 1)
@@ -12,29 +12,28 @@ function M.fit(text, width)
     return head
 end
 
--- The text split into rows of at most the width, at words, with where each row starts: its line, and the bytes and
--- cells before it there. Lines that fit stay as they are, keeping code aligned.
+-- The text split into rows of at most the width, at words, like 'linebreak', which keeps the space after a word on
+-- its row. Lines that fit stay as they are, keeping code aligned.
 local function wrap(text, width)
-    local rows, starts = {}, {}
-    for line, paragraph in ipairs(vim.split((text:gsub("\t", "    ")), "\n")) do
+    local rows = {}
+    for _, paragraph in ipairs(vim.split((text:gsub("\t", "    ")), "\n")) do
         local count = #rows
         local function add(first, last)
             table.insert(rows, paragraph:sub(first, last))
-            local before = vim.fn.strdisplaywidth(paragraph:sub(1, first - 1))
-            table.insert(starts, { line = line, col = first - 1, vcol = before })
         end
         if vim.fn.strdisplaywidth(paragraph) <= width then
             add(1, #paragraph)
         else
             local first, last
             for word_start, word_end in paragraph:gmatch("()%S+()") do
-                if first and vim.fn.strdisplaywidth(paragraph:sub(first, word_end - 1)) > width then
+                local spaced = paragraph:sub(first or word_start, word_end)
+                if first and vim.fn.strdisplaywidth(spaced) > width then
                     add(first, last)
                     first = nil
                 end
                 first = first or word_start
                 while vim.fn.strdisplaywidth(paragraph:sub(first, word_end - 1)) > width do
-                    local head = M.fit(paragraph:sub(first, word_end - 1), width)
+                    local head = fit(paragraph:sub(first, word_end - 1), width)
                     add(first, first + #head - 1)
                     first = first + #head
                 end
@@ -48,20 +47,19 @@ local function wrap(text, width)
             add(1, 0)
         end
     end
-    return rows, starts
+    return rows
 end
 
--- The rows of the text written in a float over them, which wraps it itself, as many as it shows.
-local function fit_rows(rows, starts, count)
+-- The rows of the text under its section's window, which wraps it itself, as many as the window shows.
+local function fit_rows(rows, count)
     if not count then
-        return rows, starts
+        return rows
     end
-    rows, starts = vim.list_slice(rows, 1, count), vim.list_slice(starts, 1, count)
+    rows = vim.list_slice(rows, 1, count)
     for _ = #rows + 1, count do
         table.insert(rows, "")
-        table.insert(starts, starts[#starts])
     end
-    return rows, starts
+    return rows
 end
 
 -- An icon of one cell, a space when empty.
@@ -128,9 +126,9 @@ function M.rail(thread, layout)
         or options.thread_icon
     local top = { { icon, groups.header } }
     local top_width = vim.fn.strdisplaywidth(icon)
-    -- Each comment as its header, then its lines.
-    local editing = layout.editing or {}
-    local full = layout.full_width or layout.replying or layout.editing ~= nil
+    -- Each comment as its header, then its lines. The section the cursor is in fits its window's rows.
+    local active = layout.active or {}
+    local full = layout.full_width or active.full
     local comments, widest =
         {}, math.max(
             full and max_inner or math.min(columns(options.min_width), max_inner),
@@ -152,18 +150,16 @@ function M.rail(thread, layout)
         end
         -- Room for the statuses, kept so the thread keeps its width, a space after the header.
         local room_width = header_width + 2
-        local draft = editing.index ~= i and (layout.edit_drafts or {})[i]
-        local body = editing.index == i and editing.body or draft or comment.body
+        local body = (layout.edit_drafts or {})[i] or comment.body
         -- Emptied, it is to be deleted.
         local deleted = vim.trim(body) == ""
-        local lines, starts = wrap(deleted and "Deleted" or body, max_inner)
-        if editing.index == i then
-            lines, starts = fit_rows(lines, starts, layout.open_rows)
+        local lines = wrap(deleted and "Deleted" or body, max_inner)
+        if active.section == i then
+            lines = fit_rows(lines, layout.open_rows)
         end
         comments[i] = {
             header = header,
             lines = lines,
-            starts = starts,
             group = deleted and placeholder_group or groups.text,
         }
         widest = math.max(widest, room_width)
@@ -173,14 +169,13 @@ function M.rail(thread, layout)
     end
     -- The reply, like a comment: under our name, its draft or a placeholder.
     local empty_draft = (layout.draft or "") == ""
-    local reply_lines, reply_starts = wrap(empty_draft and "Reply" or layout.draft, max_inner)
-    if layout.replying then
-        reply_lines, reply_starts = fit_rows(reply_lines, reply_starts, layout.open_rows)
+    local reply_lines = wrap(empty_draft and "Reply" or layout.draft, max_inner)
+    if active.section == "reply" then
+        reply_lines = fit_rows(reply_lines, layout.open_rows)
     end
     local reply = {
         header = { { layout.author or "you", groups.header } },
         lines = reply_lines,
-        starts = reply_starts,
         group = empty_draft and placeholder_group or groups.text,
     }
     widest = math.max(widest, vim.fn.strdisplaywidth(reply.header[1][1]) + 2)
@@ -206,7 +201,7 @@ function M.rail(thread, layout)
         local room, used = inner - 2, 0
         for _, part in ipairs(header) do
             if used < room then
-                local text = M.fit(part[1], room - used)
+                local text = fit(part[1], room - used)
                 table.insert(row, { text, part[2] })
                 used = used + vim.fn.strdisplaywidth(text)
             end
@@ -220,7 +215,7 @@ function M.rail(thread, layout)
     local texts = {}
     local top_row, used = { rail[1] }, 0
     for _, part in ipairs(top) do
-        local text = M.fit(part[1], math.max(inner - used, 0))
+        local text = fit(part[1], math.max(inner - used, 0))
         table.insert(top_row, { text, part[2] })
         used = used + vim.fn.strdisplaywidth(text)
     end
@@ -238,13 +233,12 @@ function M.rail(thread, layout)
             header_row = #rows + 1,
             row = #rows + 2,
             rows = #comment.lines,
-            starts = comment.starts,
             col = gutter_width + text_col,
             width = inner,
         }
         add_header(comment.header, statuses[i])
         for row, line in ipairs(comment.lines) do
-            add(line, comment.group, row == 1 and editing.index == i)
+            add(line, comment.group, row == 1 and active.selected == i)
         end
     end
     -- A row between the comments and the reply, when there are comments.
@@ -254,7 +248,7 @@ function M.rail(thread, layout)
     local reply_header_row = #rows + 1
     add_header(reply.header, statuses.reply)
     for row, line in ipairs(reply.lines) do
-        add(line, reply.group, row == 1 and layout.replying)
+        add(line, reply.group, row == 1 and active.selected == "reply")
     end
     -- And one at the bottom.
     add("", groups.text)
@@ -266,24 +260,19 @@ function M.rail(thread, layout)
         {
             row = reply_header_row + 1,
             header_row = reply_header_row,
-            starts = reply.starts,
+            rows = #reply.lines,
             col = gutter_width + text_col,
             width = inner,
         },
         texts
 end
 
--- Writes the rows of chunks into the buffer as its lines, highlighted in the namespace. Returns where each row's
--- rail ends, found by its highlight, as the gutter's sign can look the same.
+-- Writes the rows of chunks into the buffer as its lines, highlighted in the namespace.
 function M.write(bufnr, namespace, rows)
-    local lines, highlights, rail_ends = {}, {}, {}
+    local lines, highlights = {}, {}
     for row, chunks in ipairs(rows) do
         local text = ""
         for _, chunk in ipairs(chunks) do
-            local group = type(chunk[2]) == "table" and chunk[2][2]
-            if not rail_ends[row] and type(group) == "string" and group:match("Rail$") then
-                rail_ends[row] = #text + #chunk[1]
-            end
             if chunk[2] then
                 table.insert(highlights, { row - 1, #text, #text + #chunk[1], chunk[2] })
             end
@@ -306,7 +295,6 @@ function M.write(bufnr, namespace, rows)
             { end_col = last, hl_group = group }
         )
     end
-    return rail_ends
 end
 
 -- Float

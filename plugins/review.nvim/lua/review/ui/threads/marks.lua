@@ -28,19 +28,9 @@ end
 
 -- Statuses
 
--- Whether the open reply edits the thread's comment, changed from what it was.
-local function editing(thread, comment)
-    local reply = state.open_reply
-    return reply ~= nil
-        and reply.thread.id == thread.id
-        and reply.comment ~= nil
-        and (comment == nil or reply.comment == comment)
-        and reply.body ~= reply.original
-end
-
--- Whether the thread has a draft, an open edit that changed it, or something sending.
+-- Whether the thread has a draft, or something sending.
 function M.dirty(thread)
-    return editing(thread) or state.drafts:any(thread)
+    return state.drafts:any(thread)
 end
 
 -- The status at the top right of the thread's comment of the index, or its reply: spinning while sending, dirty
@@ -50,9 +40,8 @@ local function status_of(thread, comment)
     if state.drafts:is_sending(require("review.forge.drafts").key(thread, comment)) then
         return { cell(options.sending_icons[spinner.frame] or ""), "ReviewThreadSending" }
     end
-    local changed = comment
-            and (state.drafts:get(thread, comment) ~= nil or editing(thread, comment))
-        or not comment and (state.drafts:get(thread) or "") ~= ""
+    local draft = state.drafts:draft(thread, comment)
+    local changed = draft ~= nil and (comment ~= nil or draft ~= "")
     return changed and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
 end
 
@@ -100,24 +89,32 @@ local function threads_by_line(bufnr)
     return by_line, lines
 end
 
--- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
-local function rail(thread, outdated, winid, bufnr, window_width)
-    local reply = state.open_reply
-    -- The reply or edit open on this thread.
-    local ours = reply and reply.bufnr == bufnr and reply.thread.id == thread.id and reply or nil
-    return layout.rail(thread, {
-        gutter = gutter_chunks(winid, bufnr),
-        window_width = window_width,
-        outdated = outdated,
-        draft = state.drafts:get(thread),
-        edit_drafts = state.drafts.edits[thread.id],
+-- What the layout of the thread's rail takes from its drafts and statuses.
+local function drafted(thread)
+    return {
+        draft = state.drafts:draft(thread) or "",
+        edit_drafts = state.drafts:edits(thread),
         statuses = M.statuses_of(thread),
         synced = not M.dirty(thread),
         author = state.integration and state.integration.author,
-        replying = ours ~= nil and not ours.comment,
-        editing = ours and ours.comment and { index = ours.comment, body = ours.body } or nil,
-        open_rows = ours and ours:rows(),
-    })
+    }
+end
+
+-- The thread's rail as virtual lines, with where its prompt's and comments' texts are.
+local function rail(thread, outdated, winid, bufnr, window_width)
+    local open = state.open_thread
+    -- The section open on this thread.
+    local ours = open and open.bufnr == bufnr and open.thread.id == thread.id and open or nil
+    return layout.rail(
+        thread,
+        vim.tbl_extend("force", drafted(thread), {
+            gutter = gutter_chunks(winid, bufnr),
+            window_width = window_width,
+            outdated = outdated,
+            active = ours and ours:active(),
+            open_rows = ours and ours:rows(),
+        })
+    )
 end
 
 -- Draws the threads, each with whether it is outdated, under the line in one mark, or again in the mark of the id.
@@ -199,22 +196,15 @@ function M.mark(bufnr)
     if #lines > 0 then
         screen.map_code_keys(bufnr)
     end
-    -- The reply and view open follow their thread, which an edit or a reload can move to another line.
-    for _, open in ipairs({ { state.open_reply }, { state.open_view } }) do
-        local ui = open[1]
-        if ui and ui.bufnr == bufnr then
-            for _, line in ipairs(lines) do
-                if M.rail_of(bufnr, line, ui.thread) then
-                    ui.line = line
-                end
+    -- The thread open follows its thread, which an edit or a reload can move to another line.
+    local open = state.open_thread
+    if open and open.bufnr == bufnr then
+        for _, line in ipairs(lines) do
+            if M.rail_of(bufnr, line, open.thread) then
+                open.line = line
             end
         end
-    end
-    if state.open_reply and state.open_reply.bufnr == bufnr then
-        state.open_reply:place()
-    end
-    if state.open_view and state.open_view.bufnr == bufnr then
-        state.open_view:refresh()
+        open:place()
     end
 end
 
@@ -225,8 +215,8 @@ function M.mark_line(bufnr, line)
         return M.mark(bufnr)
     end
     draw_line(bufnr, line, rails, id)
-    if state.open_view and state.open_view.bufnr == bufnr then
-        state.open_view:refresh()
+    if state.open_thread and state.open_thread.bufnr == bufnr then
+        state.open_thread:place()
     end
 end
 
@@ -347,18 +337,16 @@ end
 function M.preview(bufnr, winid, found)
     on_normal_background(winid)
     local thread = found.thread
-    local rows = layout.rail(thread, {
-        gutter = {},
-        -- Within its text, past line numbers and signs.
-        window_width = vim.api.nvim_win_get_width(winid) - vim.fn.getwininfo(winid)[1].textoff,
-        full_width = true,
-        outdated = found.outdated,
-        draft = state.drafts:get(thread),
-        edit_drafts = state.drafts.edits[thread.id],
-        statuses = M.statuses_of(thread),
-        synced = not M.dirty(thread),
-        author = state.integration and state.integration.author,
-    })
+    local rows = layout.rail(
+        thread,
+        vim.tbl_extend("force", drafted(thread), {
+            gutter = {},
+            -- Within its text, past line numbers and signs.
+            window_width = vim.api.nvim_win_get_width(winid) - vim.fn.getwininfo(winid)[1].textoff,
+            full_width = true,
+            outdated = found.outdated,
+        })
+    )
     layout.write(bufnr, preview_namespace, rows)
 end
 
@@ -393,8 +381,8 @@ local function next_frame()
                 end
             end
         end
-        if state.open_view and state.open_view.bufnr == bufnr and spinning then
-            state.open_view:refresh()
+        if state.open_thread and state.open_thread.bufnr == bufnr and spinning then
+            state.open_thread:place()
         end
     end
     if not spinning and spinner.timer then

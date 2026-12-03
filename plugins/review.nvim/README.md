@@ -6,24 +6,25 @@ Review the current branch against a base ref, in place.
 
 ```lua
 require("review").setup({
-    base = "dev",
-    width = 60, -- Or below 1 as a ratio of the editor's width, like 0.25.
-    depth = 2,
-    sign_priority = 6,
-    view = "since_review", -- Or "all" for every change against the base.
+    base = "dev", -- Ref :Review compares the branch against without one, from their merge base.
+    width = 60, -- Panel columns, or below 1 a ratio of the editor's, like 0.25.
+    depth = 2, -- Directory levels the panel groups files under: lua/review/ui/panel.lua under lua/review.
+    sign_priority = 6, -- Of the diff signs, below diagnostics' 10.
+    view = "since_review", -- Changes since each file was marked reviewed, or "all" for every change against the base.
+    -- One or two cells each: committed and uncommitted changed lines, and the number column of deleted lines.
     signs = { committed = "│", uncommitted = "╎", deleted_number = "•" },
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,
-        integration = "mock", -- "gh", "glab", or a class extending review.forge.integrations. opencode, claude to come.
+        integration = "mock", -- "gh", "glab", or a class extending review.forge.integrations. "mock" keeps threads in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
-        comment_mode = "direct", -- Or "review" to add comments to your pending review, started when none. GitHub only.
-        refresh_interval = 60, -- Seconds between loading threads again, 0 to only load on refresh.
+        comment_mode = "direct", -- Posts at once, or "review" to add to your pending review, started when none. GitHub only.
+        refresh_interval = 60, -- Seconds between loading threads again, for others' comments. 0 to only load on refresh.
         show_resolved = false, -- Resolved threads under their lines and in the picker. The quickfix lists them either way.
         times = false, -- When each comment was written, as "time author".
         time_format = "%H:%M", -- For os.date, like "%Y-%m-%d %H:%M" with the date.
-        min_width = 100, -- Columns of a thread, rails included, or below 1 a ratio of the window's.
+        min_width = 100, -- Columns of a thread, rails included, or below 1 a ratio of the window's. Fits the window.
         max_width = 100,
         rail = "┃", -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
@@ -34,14 +35,15 @@ require("review").setup({
         dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
-        outdated_icon = "\u{f41f}", -- Then on outdated ones.
+        outdated_icon = "\u{f41f}", -- Then on outdated ones, whose line changed since.
     },
+    -- False to unmap one.
     keymaps = {
-        open = "<CR>",
-        mark_reviewed = "d",
-        undo = "u",
+        open = "<CR>", -- In the panel: opens the file.
+        mark_reviewed = "d", -- In the panel: an operator marking files reviewed, like dd or dj, and in visual mode.
+        undo = "u", -- In the panel: undoes and redoes marking.
         redo = "<C-r>",
-        next_hunk = "]h",
+        next_hunk = "]h", -- In reviewed buffers.
         prev_hunk = "[h",
     },
 })

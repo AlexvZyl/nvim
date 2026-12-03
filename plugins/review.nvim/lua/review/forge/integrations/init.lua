@@ -31,8 +31,8 @@ end
 Integration.new = not_implemented("new")
 
 -- Calls back with the threads of the open pull request from the branch into the base branch, or nil and why there
--- are none.
----@type fun(self: review.Integration, branch: string, base: string, callback: fun(threads: review.Thread[]?, reason: string?))
+-- are none. Calls on_found with the request's name, like "merge request !12", once found and before its threads load.
+---@type fun(self: review.Integration, branch: string, base: string, callback: fun(threads: review.Thread[]?, reason: string?), on_found: fun(name: string)?)
 Integration.threads = not_implemented("threads")
 
 -- Adds the reply to the thread, calling back with the comment, or nil and why.

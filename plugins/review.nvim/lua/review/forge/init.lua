@@ -58,6 +58,9 @@ M.load = guarded(function(on_loaded)
             warn(reason)
         end
         state.threads, state.missing_reason, state.open_counts = threads or {}, reason, {}
+        if reason then
+            state.found = nil
+        end
         for _, thread in ipairs(state.threads) do
             if not thread.resolved then
                 state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1
@@ -73,7 +76,14 @@ M.load = guarded(function(on_loaded)
     if not base then
         return loaded(nil, "Threads need a branch to review against, not " .. session.base_ref)
     end
-    state.integration:threads(session.branch, base, loaded)
+    -- Once, not on every load of the same one.
+    local found = guarded(function(name)
+        if loading == state.generation and name ~= state.found then
+            state.found = name
+            vim.notify("Loading threads of " .. name, vim.log.levels.INFO)
+        end
+    end)
+    state.integration:threads(session.branch, base, loaded, found)
 end)
 
 local function autocmd(events, callback)
@@ -137,6 +147,7 @@ function M.stop()
     locate.clear()
     state.drafts:wipe()
     state.integration, state.threads, state.missing_reason, state.open_counts = nil, {}, nil, {}
+    state.found = nil
     state.drafts, state.cursors, state.new_threads = Drafts.new(), {}, {}
 end
 

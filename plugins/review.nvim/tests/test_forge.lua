@@ -940,6 +940,22 @@ local function notified(fn)
     return messages
 end
 
+-- Says which pull request it found and is loading, once, not again on each load of the same one.
+function T.finding_a_pull_request_says_it_is_loading_it()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local messages = notified(function()
+        review({ thread(3, "Why?") })
+        require("review.forge").load()
+        wait_for_threads()
+        vim.wait(100)
+    end)
+    finish()
+    local loading = vim.tbl_filter(function(message)
+        return message.message == "Loading threads of pull request 1"
+    end, messages)
+    assert(#loading == 1 and loading[1].level == vim.log.levels.INFO, vim.inspect(messages))
+end
+
 -- Once on starting, not again on each load that finds none.
 function T.starting_without_a_pull_request_warns_once()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

@@ -82,7 +82,7 @@ local function thread_of(node, head)
     }
 end
 
-function Gh:threads(branch, base, callback)
+function Gh:threads(branch, base, callback, on_found)
     local command = api(
         "graphql",
         "-f",
@@ -108,6 +108,10 @@ function Gh:threads(branch, base, callback)
             return callback(nil, "No pull request from " .. branch .. " into " .. base)
         end
         self.pull = { id = pull.id, number = pull.number, head = pull.headRefOid }
+        -- With its threads in the same query.
+        if on_found then
+            on_found("pull request #" .. pull.number)
+        end
         local threads = {}
         for _, node in ipairs(pull.reviewThreads.nodes) do
             local thread = thread_of(node, pull.headRefOid)

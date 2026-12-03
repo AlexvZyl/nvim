@@ -4,6 +4,7 @@
 ---@field threads review.Thread[] Of the pull request, as last loaded
 ---@field new_threads review.Thread[] Started here and not sent yet, without comments
 ---@field missing_reason string? Why there are no threads, like no pull request
+---@field found string? The name of the pull request last found, said once
 ---@field open_counts table<string, integer> Unresolved threads by repo path, outdated ones too, for the panel
 ---@field shown boolean Toggled off hides the marks. Kept across reviews
 ---@field drafts review.Drafts

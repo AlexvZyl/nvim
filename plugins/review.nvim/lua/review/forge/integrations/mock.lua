@@ -61,7 +61,7 @@ end
 
 -- Calls back with the threads of the pull request from the branch into the base, or nil and why there are none.
 -- Requests without a base are into any.
-function Mock:threads(branch, base, callback)
+function Mock:threads(branch, base, callback, on_found)
     local state, unreadable = Mock.read(self.file)
     if unreadable then
         vim.notify(unreadable, vim.log.levels.WARN)
@@ -69,6 +69,9 @@ function Mock:threads(branch, base, callback)
     for _, request in ipairs(state.requests) do
         if request.branch == branch and (request.base == nil or request.base == base) then
             self.request_id = request.id
+            if on_found then
+                on_found("pull request " .. request.id)
+            end
             return later(callback, request.threads)
         end
     end

@@ -23,6 +23,8 @@
   with 900 deleted lines takes 235ms to attach, 175ms after a substitute over the file and 33ms per sideways scroll.
   Most of it is treesitter and setting the marks; joining spaces into chunks cut them 30% but saved only 2ms.
   Off-screen marks need their height so scrolling stays right.
+- [ ] The first file opened in a review is very slow. Find what the first attach does once, like loading modules,
+  starting git's reader or treesitter, and benchmark it.
 - [ ] Fallbacks for the icons without a Nerd Font, like plain characters, and how to tell when one is missing:
   an option, or checking the font.
 - [ ] Highlights that set a look instead of linking, against the rule in AGENTS.md: the thread groups derived in

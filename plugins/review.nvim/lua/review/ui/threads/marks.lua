@@ -336,7 +336,7 @@ end
 -- Shows the thread located in the buffer of the window, like under its line.
 function M.preview(bufnr, winid, found)
     on_normal_background(winid)
-    local window = vim.wo[winid]
+    local window = vim.wo[winid][0]
     window.number, window.relativenumber, window.signcolumn = false, false, "no"
     window.foldcolumn, window.statuscolumn = "0", ""
     local thread = found.thread

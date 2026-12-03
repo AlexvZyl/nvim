@@ -1817,6 +1817,26 @@ function T.j_on_a_threads_line_steps_into_its_first_comment_over_its_text()
     )
 end
 
+-- Its window's options are its own, so windows opened later keep the user's.
+function T.stepping_into_a_thread_keeps_the_global_options()
+    local global = { scrolloff = 7, number = true, wrap = false, statuscolumn = "" }
+    for name, value in pairs(global) do
+        vim.go[name] = value
+    end
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    local stepped_in, after = in_view(main), {}
+    for name in pairs(global) do
+        after[name] = vim.go[name]
+    end
+    vim.api.nvim_set_current_win(main)
+    finish()
+    vim.go.scrolloff, vim.go.number, vim.go.wrap = 0, false, true
+    assert(stepped_in, "not in the thread")
+    assert(vim.deep_equal(after, global), vim.inspect(after))
+end
+
 -- Through its comment and its reply.
 function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
     local _, main = review_to_step()

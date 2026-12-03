@@ -175,7 +175,7 @@ function Session:mount(buf)
         }, ","),
     }
     for name, value in pairs(self.window_options) do
-        vim.wo[self.winid][name] = value
+        vim.wo[self.winid][0][name] = value
     end
     -- Once, as the buffers are kept.
     if not vim.b[buf].review_thread_keys then
@@ -204,7 +204,7 @@ function Session.option_set()
         and vim.api.nvim_get_current_win() == open.winid
         and open.window_options[option] ~= nil
     then
-        vim.wo[open.winid][option] = open.window_options[option]
+        vim.wo[open.winid][0][option] = open.window_options[option]
     end
 end
 

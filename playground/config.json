@@ -1,0 +1,23 @@
+{
+  "shop": {
+    "name": "Playground Supplies",
+    "currency": "ZAR",
+    "tax_rate": 0.15,
+    "open": true
+  },
+  "shipping": {
+    "free_over": 500,
+    "flat_rate": 60,
+    "regions": ["Gauteng", "Western Cape", "KwaZulu-Natal"]
+  },
+  "discounts": {
+    "WELCOME10": { "kind": "percent", "value": 0.1 },
+    "SUMMER": { "kind": "percent", "value": 0.25 },
+    "FIVER": { "kind": "fixed", "value": 5 }
+  },
+  "warehouse": {
+    "sync_at": "02:00",
+    "retries": 3,
+    "endpoint": "https://warehouse.example.com/api/v2/stock/counts?include=reserved&format=json&page_size=500"
+  }
+}

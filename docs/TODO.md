@@ -3,12 +3,12 @@
 ## review.nvim
 
 - [x] Review against a commit SHA, not only a ref.
-- [ ] Re-review `Buffer`.
+- [x] Re-review `Buffer`.
+- [ ] Re-review `Session`, the thread window, now that it holds its own options.
 - [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
 - [ ] Threads once the diff changed: outdated threads only say so and sit at what replaced their line. Decide
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the
   code they were on, and whether the panel counts them apart.
-- [ ] opencode and Claude as integrations, to talk to agents from threads.
 - [ ] Starting a review: how to tell which integration to use, like from the remote's host, and how to find the
   branch's existing pull or merge request.
 - [ ] Threads, open from the editing UI work:
@@ -16,7 +16,7 @@
   - [ ] Stepping into a thread under the last line, and stepping in when typing fast.
     `vim.on_key` can catch each j and k and discard it, but must tell them from counts and keys like `fj` or `gj`.
   - [x] Long draft lines wrap in the thread but not in the reply or edit float.
-  - [ ] Unverified: the thread rail shifting a cell after switching tmux windows.
+  - [x] The thread rail shifting a cell after switching tmux windows: it was the statuscolumn toggle.
   - [x] Real integrations need `edit` and `delete` like the mock's, besides `threads` and `reply`.
   - [ ] Comments on a whole file have no line, which would stop the threads. The integrations should skip or place them.
 - [ ] Draw and highlight only the deleted lines near the view. Every one is drawn up front, which on a 6000-line file
@@ -25,8 +25,7 @@
   Off-screen marks need their height so scrolling stays right.
 - [ ] The first file opened in a review is very slow. Find what the first attach does once, like loading modules,
   starting git's reader or treesitter, and benchmark it.
-- [ ] Fallbacks for the icons without a Nerd Font, like plain characters, and how to tell when one is missing:
-  an option, or checking the font.
+- [ ] Fallbacks for the icons without a Nerd Font. Plain characters by default, with an option to opt in.
 - [ ] Highlights that set a look instead of linking, against the rule in AGENTS.md: the thread groups derived in
   `config.lua` (the text, headers, statuses and rails on the threads' background), the `*CursorNr` and
   `*DeleteBackground` groups, `ReviewPanelDeleted`'s strikethrough, the preview float's, and diagnostics combined

@@ -1,0 +1,32 @@
+/* The shop's receipt page. */
+:root {
+  --paper: #fdfaf3;
+  --ink: #2b2b2b;
+  --accent: #d9480f;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Mono", monospace;
+}
+
+.receipt {
+  max-width: 40ch;
+  margin: 2rem auto;
+  padding: 1rem 1.5rem;
+  border-top: 2px dashed var(--ink);
+  border-bottom: 2px dashed var(--ink);
+}
+
+.receipt .total {
+  font-weight: bold;
+  color: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1e1e1e;
+    --ink: #e8e6e3;
+  }
+}

@@ -10,18 +10,18 @@ local bench = require("shared.bench")
 -- Review's, for its repo and review.
 local h = dofile(plugins .. "/review.nvim/tests/helpers.lua")
 
--- A full redraw of a window of 50 rows, which draws the column on every row.
+-- A full redraw of 50 rows, the column drawn on each.
 vim.o.lines, vim.o.columns = 52, 120
 local function redraw(name)
-    bench.run(name, 500, function()
+    bench.run(name, 1000, function()
         vim.cmd("redraw!")
     end, "us")
 end
 
--- Every 3rd line changed, and every 5th long enough to wrap twice.
+-- Every 3rd line changed and every 5th wrapping twice, so wrapped rows get signs too.
 local lines = {}
 for i = 1, 200 do
-    lines[i] = i % 5 == 0 and ("word "):rep(60) or "line " .. i
+    lines[i] = i % 5 == 0 and ("word "):rep(60) or ("line %03d"):format(i)
 end
 local committed = vim.deepcopy(lines)
 for i = 1, #committed, 3 do
@@ -33,14 +33,14 @@ local file = vim.api.nvim_get_current_buf()
 
 vim.o.statuscolumn = ""
 vim.o.number = true
-redraw("redraw without the column")
+redraw("redraw, plain numbers")
 require("alex.native.statuscolumn")
-redraw("redraw")
+redraw("redraw, statuscolumn")
 require("review").setup({ view = "all" })
 require("review").start("dev")
 -- Without the panel it opens.
 vim.cmd("only")
 vim.api.nvim_set_current_buf(file)
 assert(vim.wo.statuscolumn ~= "" and vim.b.review_attached ~= false)
-redraw("redraw in a review")
+redraw("redraw, statuscolumn in a review")
 bench.finish()

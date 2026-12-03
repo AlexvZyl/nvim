@@ -36,9 +36,9 @@ local function bench(name, count, fn)
     require("shared.bench").run(name, count, fn, "ms")
 end
 
--- Lua lines, with every 7th changed and every 11th deleted by commits, then every 13th changed and every 17th
--- deleted locally.
-local n = tonumber(os.getenv("N")) or 6000
+-- Lua lines: commits change every 7th and delete every 11th, then local edits change every 13th and delete every
+-- 17th, so all three kinds of hunk are spread through the file.
+local n = tonumber(os.getenv("N")) or 10000
 local base, committed, working = {}, {}, {}
 for i = 1, n do
     base[i] = ("local x%d = vim.fn.call(%d, 'str', { a = %d }) -- comment"):format(i, i, i)
@@ -76,19 +76,7 @@ bench("type", 20, function()
     vim.cmd("normal! Ax")
     render.update(buf)
 end)
-bench("delete", 10, function()
-    vim.cmd("normal! dd")
-    render.update(buf)
-    vim.cmd("silent normal! u")
-    render.update(buf)
-end)
-bench("delete visual", 10, function()
-    vim.cmd("normal! Vjd")
-    render.update(buf)
-    vim.cmd("silent normal! u")
-    render.update(buf)
-end)
--- Every line changed by one edit, like a substitute over the file or a formatter, is one hunk of all of them.
+-- One edit over every line, like a formatter, turns the file into a single hunk.
 bench("substitute", 5, function()
     vim.cmd("silent %s/local/LOCAL/")
     render.update(buf)
@@ -97,18 +85,18 @@ bench("substitute", 5, function()
 end)
 vim.cmd("normal! " .. math.floor(n / 2) .. "G")
 vim.cmd("normal! dd")
-bench("repeat", 20, function()
+bench("held dot", 20, function()
     vim.cmd("normal! .")
     render.update(buf)
 end)
--- A held repeat key deleting at the top, where the deleted lines pile up above the first line.
+-- The same at the top, where deleted lines pile up above line 1.
 vim.cmd("normal! ggdd")
-bench("repeat at top", 100, function()
+bench("held dot at top", 100, function()
     vim.cmd("normal! .")
     render.update(buf)
 end)
 vim.cmd("normal! " .. math.floor(n / 2) .. "G")
--- Every deleted line is drawn again for the new leftcol.
+-- Sideways scrolling redraws every deleted line at the new leftcol.
 bench("scroll", 10, function()
     vim.cmd("normal! zl")
     render.settled()

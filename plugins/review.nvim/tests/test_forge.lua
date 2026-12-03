@@ -651,8 +651,9 @@ function T.comments_wrap_like_the_window_that_edits_them()
         "*Posted by [Example Bot]"
             .. "(https://example.com/some-group/sub-project/review-tool) "
             .. "a1b2c3d4 using model-name-1-2 at e5f6a7b8*",
-        "    indented, then a long tail of words that has to wrap somewhere along the way, at some point",
-        "a-b/c.d e,f;g:h?i!j@k*l+m n--o//p..q a-b/c.d e,f;g:h?i!j@k*l+m n--o//p..q a-b/c.d e,f;g:h?i!j",
+        "    indented, then a long tail of words that has to wrap somewhere along the way, "
+            .. "at some point",
+        ("a-b/c.d e,f;g:h?i!j@k*l+m n--o//p..q "):rep(3),
         "漢字 " .. ("漢"):rep(30) .. " end, with words after the wide ones",
     }
     local layout = require("review.ui.threads.layout")
@@ -668,7 +669,8 @@ function T.comments_wrap_like_the_window_that_edits_them()
         height = 10,
         style = "minimal",
     })
-    for name, value in pairs({ wrap = true, linebreak = true, showbreak = "NONE", breakindent = false }) do
+    local options = { wrap = true, linebreak = true, showbreak = "NONE", breakindent = false }
+    for name, value in pairs(options) do
         vim.wo[win][name] = value
     end
     local mismatches = {}
@@ -681,7 +683,8 @@ function T.comments_wrap_like_the_window_that_edits_them()
         for lnum, line in ipairs(lines) do
             local by_row, last = {}, -1
             for col, char in line:gmatch("()([%z\1-\127\194-\244][\128-\191]*)") do
-                local row = math.floor((vim.fn.virtcol({ lnum, col }, true, win)[1] - 1) / text.width)
+                local vcol = vim.fn.virtcol({ lnum, col }, true, win)[1]
+                local row = math.floor((vcol - 1) / text.width)
                 by_row[row] = (by_row[row] or "") .. char
                 last = math.max(last, row)
             end
@@ -950,7 +953,10 @@ function T.comments_drop_what_is_after_their_last_rule()
     local shown = marked(buf)[3]
     finish()
     assert(
-        vim.deep_equal(shown, { "reviewer", "Finding", "---", "Not this", "test", "Mine", "---", "kept" }),
+        vim.deep_equal(
+            shown,
+            { "reviewer", "Finding", "---", "Not this", "test", "Mine", "---", "kept" }
+        ),
         vim.inspect(shown)
     )
 end
@@ -2150,9 +2156,8 @@ function T.half_pages_count_the_threads_rows()
     local _, main = review_tall_thread(20)
     local function view_top()
         local view = vim.api.nvim_win_call(main, vim.fn.winsaveview)
-        local above = view.topline > 1
-                and vim.api.nvim_win_text_height(main, { start_row = 0, end_row = view.topline - 2 }).all
-            or 0
+        local before = { start_row = 0, end_row = view.topline - 2 }
+        local above = view.topline > 1 and vim.api.nvim_win_text_height(main, before).all or 0
         local fill = vim.api.nvim_win_text_height(
             main,
             { start_row = view.topline - 1, end_row = view.topline - 1 }

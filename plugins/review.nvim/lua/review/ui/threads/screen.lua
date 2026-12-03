@@ -102,9 +102,8 @@ end
 -- The screen rows from the buffer's start to the window's top, virtual lines too.
 function M.top_row(winid)
     local view = vim.api.nvim_win_call(winid, vim.fn.winsaveview)
-    local above = view.topline > 1
-            and vim.api.nvim_win_text_height(winid, { start_row = 0, end_row = view.topline - 2 }).all
-        or 0
+    local before = { start_row = 0, end_row = view.topline - 2 }
+    local above = view.topline > 1 and vim.api.nvim_win_text_height(winid, before).all or 0
     return above + height(winid, view.topline).fill - view.topfill
 end
 

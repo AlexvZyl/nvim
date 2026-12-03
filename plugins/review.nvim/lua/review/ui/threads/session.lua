@@ -676,33 +676,41 @@ function Session.step_to(winid, thread, line, at_reply)
     go_to_line(winid, line)
 end
 
--- Steps into the next or previous thread from the thread it is in or the cursor's line, like the hunk jumps.
--- Threads under a line are after it. With to_end at its reply, forward first the open thread's.
+-- Steps to the next or previous thread start, or with to_end end, like ]m and ]M. Starts and ends are in the order
+-- they show, a thread's start at 2i and end at 2i + 1, the cursor between them. Threads under a line are after it.
 function Session.jump(forward, to_end)
     local open = state.open_thread
-    if to_end and forward and open and open.comment then
-        return open:focus(nil)
-    end
     local winid = open and open.parent or vim.api.nvim_get_current_win()
     local bufnr, cursor_line = vim.api.nvim_win_get_buf(winid), vim.fn.line(".", winid)
-    local threads, target = marks.threads_in(bufnr), nil
+    local threads = marks.threads_in(bufnr)
+    -- Where the cursor is, from first to last, as a thread without comments starts and ends on its reply.
+    local first, last = 2 * #threads + 1.5, 2 * #threads + 1.5
     for i, found in ipairs(threads) do
         if open and found.thread.id == open.thread.id then
-            target = threads[i + (forward and 1 or -1)]
+            local start = open.comment == first_section(found.thread)
+            first = 2 * i + (start and 0 or open.comment and 0.5 or 1)
+            last = open.comment == nil and 2 * i + 1 or first
             break
-        elseif not open and forward and found.line >= cursor_line then
-            target = found
+        elseif not open and found.line >= cursor_line then
+            first, last = 2 * i - 0.5, 2 * i - 0.5
             break
-        elseif not open and not forward and found.line < cursor_line then
-            target = found
         end
     end
-    if target then
-        if open then
-            open:close()
-        end
-        Session.step_to(winid, target.thread, target.line, to_end)
+    -- The thread the cursor is in or after, by its start or end when that is on the way, else the next or previous.
+    local own = math.floor((forward and last or first) / 2)
+    local point = 2 * own + (to_end and 1 or 0)
+    local on_the_way = forward and point > last or not forward and point < first
+    local target = threads[on_the_way and own or own + (forward and 1 or -1)]
+    if not target then
+        return
     end
+    if open and target.thread.id == open.thread.id then
+        return open:focus(not to_end and first_section(open.thread) or nil, false)
+    end
+    if open then
+        open:close()
+    end
+    Session.step_to(winid, target.thread, target.line, to_end)
 end
 
 return Session

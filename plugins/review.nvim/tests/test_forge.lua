@@ -1632,6 +1632,24 @@ function T.jumping_to_thread_ends_goes_to_their_replies()
     assert(vim.deep_equal(jumped, expected), vim.inspect(jumped))
 end
 
+-- Starts and ends in the order they show, like ]m and ]M: back from an end to its own thread's start, and on from a
+-- start to its own end.
+function T.jumping_to_starts_and_ends_goes_to_the_nearest_in_order()
+    review_to_step()
+    h.input("1G")
+    local review_api, jumped = require("review"), {}
+    local jumps =
+        { "next_thread_end", "prev_thread", "next_thread_end", "next_thread", "prev_thread_end" }
+    for _, jump in ipairs(jumps) do
+        review_api[jump]()
+        local open = require("review.forge.state").open_thread
+        table.insert(jumped, { open and open.thread.id, open and open.comment == nil })
+    end
+    finish()
+    local expected = { { 3, true }, { 3, false }, { 3, true }, { 5, false }, { 3, true } }
+    assert(vim.deep_equal(jumped, expected), vim.inspect(jumped))
+end
+
 -- On the reply, p and a paste from the terminal write what they paste.
 function T.pasting_on_the_reply_writes_it()
     local _, main = review_to_step()

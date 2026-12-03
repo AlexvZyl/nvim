@@ -219,6 +219,14 @@ M.toggle = guarded(function()
     marks.mark_all()
 end)
 
+-- Shown again to write in one, as hidden threads have no window to write in.
+local function show_hidden()
+    if not state.shown then
+        state.shown = true
+        marks.mark_all()
+    end
+end
+
 -- The thread the cursor is in, else the first under its line, or warns why there is none.
 local function thread_on_cursor_line()
     local open = state.open_thread
@@ -242,6 +250,7 @@ end)
 
 -- Writes the reply of the thread the cursor is in, or else on its line.
 M.reply = guarded(function()
+    show_hidden()
     local open = state.open_thread
     if open and vim.api.nvim_get_current_win() == open.winid then
         open:focus(nil, true)
@@ -253,7 +262,10 @@ M.reply = guarded(function()
         local winid, bufnr = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
         Session.open(winid, bufnr, vim.fn.line("."), thread, nil, true)
     end
-    vim.cmd.startinsert({ bang = true })
+    -- Not in the code, when no thread opened.
+    if state.open_thread then
+        vim.cmd.startinsert({ bang = true })
+    end
 end)
 
 -- Starts a new thread under the cursor line, writing its first comment, at the line in HEAD, as forges
@@ -269,6 +281,7 @@ M.comment = guarded(function()
     if not head_line then
         return warn("Commit the line to comment on it")
     end
+    show_hidden()
     local thread = {
         id = "new:" .. repo_path .. ":" .. head_line,
         path = repo_path,
@@ -286,7 +299,10 @@ M.comment = guarded(function()
         marks.mark(bufnr)
     end
     Session.open(winid, bufnr, line, existing or thread, nil, true)
-    vim.cmd.startinsert({ bang = true })
+    -- Not in the code, when no thread opened.
+    if state.open_thread then
+        vim.cmd.startinsert({ bang = true })
+    end
 end)
 
 -- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.

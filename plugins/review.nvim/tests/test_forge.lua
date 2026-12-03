@@ -2173,6 +2173,20 @@ function T.hiding_threads_closes_the_reply_and_the_thread()
     assert(#floats == 0 and current == main, vim.inspect({ floats, current, main }))
 end
 
+-- Commenting shows the threads again, rather than typing into the code.
+function T.commenting_while_threads_are_hidden_shows_them()
+    local buf, main = review_to_step()
+    require("review").toggle_threads()
+    h.input("2G")
+    h.input("<Cmd>lua require('review').comment()<CR>Hidden<Esc>")
+    local code, shown =
+        vim.api.nvim_buf_get_lines(buf, 1, 2, false)[1], require("review").threads_shown()
+    local draft = vim.api.nvim_get_current_buf() ~= buf and vim.api.nvim_get_current_line()
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(code == "line 2" and shown and draft == "Hidden", vim.inspect({ code, shown, draft }))
+end
+
 -- Toggling the view, which changes the rows above a thread, moves the window of the thread's section with it.
 function T.toggling_the_view_moves_the_threads_window()
     h.repo(h.lines(12), h.edit(h.lines(12), { [3] = "mod 3" }))

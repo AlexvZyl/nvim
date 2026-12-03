@@ -6,7 +6,7 @@ local TAX_RATE = 0.15
 
 -- Codes by name, as a fraction off or a fixed amount.
 local DISCOUNTS = {
-    WELCOME10 = { kind = "percent", value = 0.10 },
+    WELCOME10 = { kind = "percent", value = 0.1 },
     SUMMER = { kind = "percent", value = 0.25 },
     FIVER = { kind = "fixed", value = 5 },
 }
@@ -50,7 +50,7 @@ function Cart:total()
     if discount and discount.kind == "percent" then
         subtotal = subtotal * (1 - discount.value)
     elseif discount then
-        subtotal = subtotal - discount.value
+        subtotal = math.max(subtotal - discount.value, 0)
     end
     return math.floor(subtotal * (1 + TAX_RATE) * 100) / 100
 end

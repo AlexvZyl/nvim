@@ -1,7 +1,5 @@
 # default.nvim
 
-The default Neovim theme, slightly improved.
-
 ## Setup
 
 ```lua
@@ -16,3 +14,4 @@ require("default").load({
 | Command | Function | Does |
 |:---:|---|---|
 | `:colorscheme default` | `require("default").load(opts)` | Loads the theme. |
+| - | `require("default").palette()` | The theme's colours by name. |

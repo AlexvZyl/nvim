@@ -1,4 +1,4 @@
--- nvim --clean --headless -c "luafile tests/bench.lua", rendering with N diagnostics in the buffer, with FILTER=text
+-- nvim --clean --headless -c "luafile tests/bench.lua", rendering with N diagnostics (100 by default) in the buffer, with FILTER=text
 -- to run the benchmarks with it in their name.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 vim.opt.rtp:prepend(root)
@@ -82,3 +82,4 @@ require("statusline.config").options.toggles =
     vim.list_extend(vim.deepcopy(toggles), vim.deepcopy(toggles))
 bench("render toggles", 5000, statusline.render)
 require("shared.bench").finish()
+print("statusline benchmarks done")

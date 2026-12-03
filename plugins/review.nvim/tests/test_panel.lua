@@ -355,6 +355,20 @@ function T.files_are_grouped_by_directory_whatever_their_names()
 end
 
 -- Right aligned, what each file added in green and removed in red, and nothing for a binary file.
+-- The selected file's line highlight goes under its counts and dot too.
+function T.the_selected_files_counts_keep_its_highlight()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [2] = "mod 2" }))
+    local _, _, panel_buf = h.review("file.txt")
+    local modes = {}
+    for _, mark in ipairs(h.marks(panel_buf, "review_panel", 1, 1)) do
+        if mark[4].virt_text then
+            table.insert(modes, mark[4].hl_mode)
+        end
+    end
+    teardown()
+    assert(vim.deep_equal(modes, { "combine" }), vim.inspect(modes))
+end
+
 function T.files_show_the_lines_they_added_and_removed()
     h.repo(h.lines(5), h.edit(h.lines(5), { [2] = "mod 2", [4] = false }))
     h.commit({ ["added.txt"] = { "a", "b", "c" }, ["binary.bin"] = "a\0b" })

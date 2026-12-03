@@ -126,6 +126,8 @@ local function extmarks(file, text, header)
                 end_col = file_layout.icon_end,
                 hl_group = file_layout.icon_hl,
                 virt_text = dot and { { " ●", dot } } or nil,
+                -- Over the selected file's line highlight.
+                hl_mode = "combine",
                 virt_lines = header
                         and {
                             {
@@ -149,7 +151,10 @@ local function extmarks(file, text, header)
     end
     local counts = count_chunks(file)
     if #counts > 0 then
-        table.insert(found, { 0, { virt_text = counts, virt_text_pos = "right_align" } })
+        table.insert(
+            found,
+            { 0, { virt_text = counts, virt_text_pos = "right_align", hl_mode = "combine" } }
+        )
     end
     return found
 end

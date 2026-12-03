@@ -186,12 +186,12 @@ function M.rail(thread, layout)
     }
     local thread_status = layout.synced and { M.cell(options.synced_icon), "ReviewThreadSynced" }
         or { M.cell(options.unsynced_icon), "ReviewThreadUnsynced" }
-    -- At the right of a comment's header and of the reply's, before a space.
+    -- At the right of a comment's header and of the reply's.
     local statuses = layout.statuses or {}
     local text_col = vim.fn.strdisplaywidth(rail[1][1] .. rail[2][1])
     local text_width = layout.window_width
-    -- The rail and its spaces before the text, and a space and the rail after it.
-    local around_text = text_col + 1 + vim.fn.strdisplaywidth(right_edge[1])
+    -- The rail and its spaces before the text, and the rail after it, which hugs its cell's right edge.
+    local around_text = text_col + vim.fn.strdisplaywidth(right_edge[1])
     local room = text_width - around_text
     -- The text's columns of a thread's width.
     local function columns(width)
@@ -212,7 +212,7 @@ function M.rail(thread, layout)
     local comments, widest =
         {}, math.max(
             full and max_inner or math.min(columns(options.min_width), max_inner),
-            -- Right after the rail, two cells before a header's text, with a space and the status.
+            -- Right after the rail, two cells before a header's text, with the status.
             top_width
         )
     for i, comment in ipairs(thread.comments) do
@@ -281,12 +281,12 @@ function M.rail(thread, layout)
         local text = type(line) == "table" and line.text or line
         local spans = type(line) == "table" and line.spans
         if not spans then
-            table.insert(row, { pad(text, inner) .. " ", group })
+            table.insert(row, { pad(text, inner), group })
         else
             for _, span in ipairs(spans) do
                 table.insert(row, { span[1], span_group(group, span[2]) })
             end
-            local padding = string.rep(" ", inner - vim.fn.strdisplaywidth(text) + 1)
+            local padding = string.rep(" ", inner - vim.fn.strdisplaywidth(text))
             if spans[#spans][2] == nil then
                 row[#row][1] = row[#row][1] .. padding
             else
@@ -309,7 +309,7 @@ function M.rail(thread, layout)
             end
         end
         table.insert(row, { string.rep(" ", inner - used - 1), groups.text })
-        vim.list_extend(row, { status or blank, blank })
+        table.insert(row, status or blank)
         table.insert(rows, row)
     end
     -- Where each comment's text is, under a row with the thread's icon right after the rail and its status at its
@@ -324,7 +324,6 @@ function M.rail(thread, layout)
     vim.list_extend(top_row, {
         { string.rep(" ", inner + 2 - used), groups.text },
         thread_status,
-        blank,
     })
     table.insert(rows, top_row)
     for i, comment in ipairs(comments) do

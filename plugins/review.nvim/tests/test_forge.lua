@@ -1570,10 +1570,10 @@ function T.threads_say_at_the_top_right_whether_all_of_them_is_synced()
         vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }),
         vim.inspect(unsynced)
     )
-    -- Last but for the space after the text and the closing rail.
+    -- Last, against the closing rail.
     assert(
-        synced_row[#synced_row - 3][2] == "ReviewThreadSynced"
-            and synced_row[#synced_row - 2][1] == " ",
+        synced_row[#synced_row - 2][2] == "ReviewThreadSynced"
+            and synced_row[#synced_row - 1][1] == config.options.forge.rail.right,
         vim.inspect(synced_row)
     )
     local synced_hl, added_hl =
@@ -3260,7 +3260,7 @@ function T.a_reply_spins_until_loaded_with_it()
     assert(rows[#rows] == "Reply" and vim.tbl_contains(rows, "Sent"), vim.inspect(rows))
 end
 
--- In the last cell, but for the space after the text, but on the first row, left of the thread's.
+-- In the last cell, against the right rail, but on the first row, left of the thread's.
 function T.comment_and_reply_statuses_are_right_aligned()
     local buf, main = step_to_own_comment()
     h.input("A")
@@ -3273,7 +3273,11 @@ function T.comment_and_reply_statuses_are_right_aligned()
     finish()
     local dirty = { config.options.forge.dirty_icon, "ReviewThreadDirty" }
     for _, row in ipairs({ rows[4], rows[7] }) do
-        assert(vim.deep_equal(row[#row - 3], dirty) and row[#row - 2][1] == " ", vim.inspect(row))
+        assert(
+            vim.deep_equal(row[#row - 2], dirty)
+                and row[#row - 1][1] == config.options.forge.rail.right,
+            vim.inspect(row)
+        )
     end
 end
 

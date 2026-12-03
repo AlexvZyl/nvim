@@ -138,6 +138,19 @@ local function pad(text, width)
     return text .. string.rep(" ", width - vim.fn.strdisplaywidth(text))
 end
 
+-- When the comment was written: its time today, else how many days ago.
+local function when(time, format)
+    local function day(at)
+        local date = os.date("*t", at)
+        return os.time({ year = date.year, month = date.month, day = date.day, hour = 12 })
+    end
+    local days = math.floor((day(os.time()) - day(time)) / 86400 + 0.5)
+    if days < 1 then
+        return os.date(format, time)
+    end
+    return days .. (days == 1 and " day ago" or " days ago")
+end
+
 -- The thread as virtual lines from the window's first cell: a rail of its comments under their authors, then the
 -- reply under ours.
 -- Also returns where the reply's and each comment's texts are.
@@ -205,7 +218,7 @@ function M.rail(thread, layout)
         local header = { { comment.author, groups.header } }
         if options.times and comment.time then
             table.insert(header, 1, {
-                os.date(options.time_format, comment.time) .. " ",
+                when(comment.time, options.time_format) .. " ",
                 { groups.text, "ReviewThreadTime" },
             })
         end

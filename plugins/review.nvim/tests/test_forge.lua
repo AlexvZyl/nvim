@@ -1335,8 +1335,14 @@ end
 function T.comment_times_show_before_their_authors()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local timed = thread(3, "Why?")
-    timed.comments[1].time = os.time({ year = 2026, month = 3, day = 4, hour = 5, min = 6 })
+    local today = os.date("*t")
+    local function at(days_ago)
+        return os.time({ year = today.year, month = today.month, day = today.day - days_ago, hour = 5, min = 6 })
+    end
+    timed.comments[1].time = at(0)
     table.insert(timed.comments, { author = "you", body = "Because" })
+    table.insert(timed.comments, { author = "other", body = "Yes", time = at(1) })
+    table.insert(timed.comments, { author = "other", body = "No", time = at(3) })
     config.options.forge.times = true
     local buf = review({ timed })
     local shown = marked(buf)[3]
@@ -1346,11 +1352,13 @@ function T.comment_times_show_before_their_authors()
     reply(3, "Later")
     h.input("<CR>")
     vim.wait(1000, function()
-        return #stored_comments() == 3
+        return #stored_comments() == 5
     end)
-    local stored = stored_comments()[3]
+    local stored = stored_comments()[5]
     finish()
+    -- Not from today, how many days ago instead.
     assert(shown[1] == "05:06 reviewer", vim.inspect(shown))
+    assert(shown[5] == "1 day ago other" and shown[7] == "3 days ago other", vim.inspect(shown))
     local time_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadTime" })
     assert(time_hl.link == "Comment", vim.inspect(time_hl))
     assert(shown[3] == "you", vim.inspect(shown))

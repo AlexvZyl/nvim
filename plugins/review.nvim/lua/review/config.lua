@@ -24,7 +24,8 @@ local defaults = {
         comment_mode = "direct",
         -- Seconds between loading the threads again, for comments others post. 0 to only load on refresh.
         refresh_interval = 60,
-        -- Whether comments show when they were written, as "time author", in os.date's format.
+        -- Whether comments show when they were written, as "time author", in os.date's format, or days ago when not
+        -- today.
         times = false,
         time_format = "%H:%M",
         -- Whether resolved threads show under their lines and in the threads picker. The quickfix lists them either

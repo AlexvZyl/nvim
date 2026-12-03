@@ -344,6 +344,32 @@ function T.undoing_a_paste_of_lines_keeps_the_cursor_where_vim_puts_it()
     assert(reviewed == plain, vim.inspect({ reviewed, plain }))
 end
 
+-- Neovim kept where the window ended from before deleted lines changed, so G went to a line it took as shown.
+function T.g_after_an_undo_shows_the_last_line()
+    local committed = h.edit(h.lines(120), {
+        [20] = false,
+        [21] = false,
+        [31] = "mod 31",
+        [40] = { "line 40", "a", "b" },
+        [60] = false,
+        [61] = false,
+        [62] = false,
+        [90] = ("long "):rep(60),
+    })
+    h.repo(h.lines(120), committed)
+    h.open()
+    vim.wo.wrap = true
+    -- Each settled but the two typed fast.
+    local steps = { "j", "dk", "\4", "5j", "Vjjd", "5j", "dd", "Vkkd", "Vkkd", "G", "u", "G" }
+    for i, keys in ipairs(steps) do
+        h.keys(keys, i ~= 6 and i ~= 7)
+    end
+    vim.cmd("redraw")
+    local row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
+    require("review").stop()
+    assert(row > 0, "the cursor's line is off screen")
+end
+
 -- A held repeat key, in a main loop that redraws and scrolls between the keys, never draws the deleted lines out of
 -- the window's gutter.
 function T.repeating_a_delete_keeps_the_deleted_lines_in_the_gutter()

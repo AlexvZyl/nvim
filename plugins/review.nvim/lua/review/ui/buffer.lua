@@ -676,12 +676,18 @@ function Buffer:draw_deleted_lines()
         end
         drawn[id] = content
     end
+    local removed = false
     for id in pairs(self.deleted_marks) do
         if not drawn[id] then
             vim.api.nvim_buf_del_extmark(bufnr, deleted_namespace, id)
+            removed = true
         end
     end
     self.deleted_marks = drawn
+    -- Neovim can keep where the window ended from before virtual lines went, so G stopped short of the cursor.
+    if removed then
+        vim.api.nvim__redraw({ buf = bufnr, valid = false })
+    end
 end
 
 -- The count-th hunk start after or before the cursor, else the last there is.

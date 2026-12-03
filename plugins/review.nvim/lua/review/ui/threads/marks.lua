@@ -293,6 +293,16 @@ function M.threads_on(bufnr, line)
     end, M.rails_on(bufnr, line))
 end
 
+-- The threads at the line, also while hidden, which leaves no rails.
+function M.threads_at(bufnr, line)
+    if state.shown then
+        return M.threads_on(bufnr, line)
+    end
+    return vim.tbl_map(function(found)
+        return found.thread
+    end, threads_by_line(bufnr)[line] or {})
+end
+
 -- Where the text written in the rail is: the comment's of the index, else the prompt's.
 function M.text_of(found, comment)
     return found and (comment and found.texts[comment] or found.prompt)

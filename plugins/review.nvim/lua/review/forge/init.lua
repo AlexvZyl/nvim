@@ -233,7 +233,7 @@ local function thread_on_cursor_line()
     if open and vim.api.nvim_get_current_win() == open.winid then
         return open.thread
     end
-    local thread = marks.threads_on(vim.api.nvim_get_current_buf(), vim.fn.line("."))[1]
+    local thread = marks.threads_at(vim.api.nvim_get_current_buf(), vim.fn.line("."))[1]
     if not thread then
         warn(state.missing_reason or "No thread on this line")
     end

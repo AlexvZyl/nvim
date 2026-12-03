@@ -1081,6 +1081,23 @@ function T.a_thread_opens_in_a_float_with_its_comments()
     assert(closed, "q did not close it")
 end
 
+-- Hidden, the thread under the line still opens in a float.
+function T.a_hidden_thread_opens_in_a_float()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    require("review").toggle_threads()
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    require("review").thread()
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    local float = vim.api.nvim_win_get_config(0).relative ~= ""
+    if float then
+        h.press("q")
+    end
+    require("review").toggle_threads()
+    finish()
+    assert(float and vim.deep_equal(lines, { "reviewer", "Why?" }), vim.inspect(lines))
+end
+
 function T.lines_without_a_thread_say_so()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     review({ thread(3, "Why?") })

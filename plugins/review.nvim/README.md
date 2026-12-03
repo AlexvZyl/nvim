@@ -27,6 +27,7 @@ require("review").setup({
         min_width = 120, -- Columns of a thread, rails included, or below 1 a ratio of the window's. Fits the window.
         max_width = 120,
         rail = "┃", -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
+        rail_col = 0, -- Cells before the rail, like to put it under a statuscolumn's sign.
         border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.
         thread_icon = "󰅺",

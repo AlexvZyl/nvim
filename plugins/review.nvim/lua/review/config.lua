@@ -37,6 +37,8 @@ local defaults = {
         max_width = 120,
         -- One cell, like ┃ │ centered, 🮇 ▕ on the right, or ▏ ▎ ▍ ▌ on the left.
         rail = "┃",
+        -- Cells before the rail, like to put it under a statuscolumn's sign.
+        rail_col = 0,
         -- Repeated across a row above and below each thread, like ━, or "" for none.
         border = { top = "", bottom = "" },
         -- Against the rail on the text i goes to in a thread, one cell.

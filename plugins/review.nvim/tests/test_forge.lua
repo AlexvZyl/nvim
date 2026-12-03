@@ -293,6 +293,31 @@ function T.threads_start_at_the_windows_first_cell()
     assert(rail_hl.fg == thread_hl.fg and rail_hl.bg == nil, vim.inspect(rail_hl))
 end
 
+-- With rail_col, the rail moves right by that many cells, like to a statuscolumn's sign, and the section's window
+-- with it.
+function T.rail_col_moves_the_rail_right()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
+    config.options.forge.rail_col = 1
+    config.options.forge.border = { top = "━", bottom = "" }
+    local buf = review({ thread(10, "Changed") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    local rows = h.marks(buf, "review_threads", 10, 10)[1][4].virt_lines
+    vim.api.nvim_set_current_win(main)
+    h.input("10G")
+    h.input("j")
+    local window_col = vim.fn.win_screenpos(0)[2] - vim.fn.win_screenpos(main)[2]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    config.options.forge.rail_col = 0
+    config.options.forge.border = { top = "", bottom = "" }
+    for _, row in ipairs(rows) do
+        assert(vim.deep_equal(row[1], { " ", "Normal" }), vim.inspect(row))
+    end
+    assert(rows[2][2][1] == config.options.forge.rail, vim.inspect(rows[2]))
+    local text_col = 1 + vim.fn.strdisplaywidth(config.options.forge.rail .. "   ")
+    assert(window_col == text_col, vim.inspect({ window_col, text_col }))
+end
+
 -- Like git's blobs, without carriage returns, as the buffer has none.
 function T.threads_on_a_file_with_carriage_returns_are_not_outdated()
     local crlf = table.concat(h.lines(5), "\r\n") .. "\r\n"

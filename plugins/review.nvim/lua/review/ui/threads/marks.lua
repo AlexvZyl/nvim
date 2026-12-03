@@ -104,13 +104,14 @@ local function draw_line(bufnr, line, threads, id)
     local window_width = vim.api.nvim_win_get_width(winid)
     drawn_widths[bufnr] = window_width
     local virt_lines, rails = {}, {}
+    local rail_col = config.options.forge.rail_col
     for _, found in ipairs(threads) do
         -- Spinning again once shown, as hidden threads stop it.
         if state.drafts:sending_in(found.thread) then
             M.spin()
         end
         local rail_lines, prompt, texts =
-            rail(found.thread, found.outdated, bufnr, window_width)
+            rail(found.thread, found.outdated, bufnr, window_width - rail_col)
         -- A border row above and below, from rail to rail, unless empty.
         local first_line = rail_lines[1]
         local thread_width = width_of(first_line) - width_of({ first_line[#first_line] })
@@ -138,6 +139,7 @@ local function draw_line(bufnr, line, threads, id)
         vim.list_extend(virt_lines, rail_lines)
         add_border("bottom")
         for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
+            text.col = text.col + rail_col
             text.row = first_row + text.row - 1
             text.header_row = text.header_row and first_row + text.header_row - 1
         end
@@ -149,6 +151,12 @@ local function draw_line(bufnr, line, threads, id)
             prompt = prompt,
             texts = texts,
         })
+    end
+    if rail_col > 0 then
+        local lead = { string.rep(" ", rail_col), "Normal" }
+        for _, row in ipairs(virt_lines) do
+            table.insert(row, 1, lead)
+        end
     end
     id = vim.api.nvim_buf_set_extmark(
         bufnr,

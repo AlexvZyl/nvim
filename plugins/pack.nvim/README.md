@@ -16,7 +16,7 @@ require("pack").setup({
     -- A share of the editor width, columns when above 1, or nil to fit the content.
     width = 0.3,
     -- A share of the editor height, lines when above 1, or nil to fit the content.
-    height = 0.6,
+    height = nil,
     -- Shown before each plugin (up to date, has updates, local / unchecked) and section title.
     icons = {
         clean = "\u{f111}",

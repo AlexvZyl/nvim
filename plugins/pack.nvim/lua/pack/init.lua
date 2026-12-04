@@ -7,6 +7,7 @@ local groups = {
     PackDim = "Comment",
     PackSeparator = "FloatBorder",
     PackValue = "Comment",
+    PackStartupValue = "NormalFloat",
     PackUpToDate = "DiagnosticOk",
     PackUpdate = "DiagnosticWarn",
 }

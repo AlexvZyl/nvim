@@ -648,7 +648,7 @@ function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
     )
 end
 
-function T.load_times_and_totals_are_highlighted_as_values_but_not_startup()
+function T.load_times_totals_and_startup_values_have_their_groups()
     local loads = require("pack.add").loads
     loads.current = { time = 1.5, deferred = false }
     startup.times = { VimEnter = 12.34 }
@@ -658,24 +658,33 @@ function T.load_times_and_totals_are_highlighted_as_values_but_not_startup()
     local namespace = vim.api.nvim_create_namespace("pack")
     local highlighted = {}
     for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, namespace, 0, -1, { details = true })) do
-        if mark[4].hl_group == "PackValue" then
-            local text = vim.api.nvim_buf_get_text(
-                buf,
-                mark[2],
-                mark[3],
-                mark[4].end_row,
-                mark[4].end_col,
-                {}
-            )[1]
+        if mark[4].hl_group then
+            local text = mark[4].hl_group
+                .. " "
+                .. vim.api.nvim_buf_get_text(
+                    buf,
+                    mark[2],
+                    mark[3],
+                    mark[4].end_row,
+                    mark[4].end_col,
+                    {}
+                )[1]
             highlighted[text] = (highlighted[text] or 0) + 1
         end
     end
     vim.api.nvim_win_close(win, true)
     restore()
     loads.current = nil
-    local link = vim.api.nvim_get_hl(0, { name = "PackValue", link = true }).link
-    assert(link == "Comment", link)
-    assert(highlighted["12.3 ms"] == nil and highlighted["1.5 ms"] == 2, vim.inspect(highlighted))
+    local value_link = vim.api.nvim_get_hl(0, { name = "PackValue", link = true }).link
+    local startup_link = vim.api.nvim_get_hl(0, { name = "PackStartupValue", link = true }).link
+    assert(
+        value_link == "Comment" and startup_link == "NormalFloat",
+        vim.inspect({ value_link, startup_link })
+    )
+    assert(
+        highlighted["PackStartupValue 12.3 ms"] == 1 and highlighted["PackValue 1.5 ms"] == 2,
+        vim.inspect(highlighted)
+    )
 end
 
 function T.nothing_behind_shows_no_update_count()

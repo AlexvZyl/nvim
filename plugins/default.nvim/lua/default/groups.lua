@@ -103,6 +103,7 @@ return {
     PackTitle = { fg = P.orange, bold = true },
     PackUpToDate = { fg = P.green },
     PackUpdate = { fg = P.yellow },
+    PackStartupValue = { fg = P.fg, italic = true },
 
     -- Todo comments
     TodoFgTODO = { fg = P.cyan, bold = true },

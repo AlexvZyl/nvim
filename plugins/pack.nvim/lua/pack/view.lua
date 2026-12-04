@@ -89,6 +89,8 @@ local function startup_grid()
             value_width = math.max(value_width, #cells[column][2])
         end
         for _, cells in ipairs(grid) do
+            cells.spans = cells.spans or {}
+            table.insert(cells.spans, { cells[column][2], "PackStartupValue" })
             cells[column] = ("%-" .. label_width + 2 .. "s%" .. value_width .. "s"):format(
                 unpack(cells[column])
             )
@@ -116,7 +118,7 @@ local function content(list, results, checking, locals, updating)
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
     for _, cells in ipairs(startup_grid()) do
-        add(cells)
+        add(cells, nil, nil, cells.spans)
     end
     separate()
     -- Local plugins as entries like the downloaded ones, without a revision.

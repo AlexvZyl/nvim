@@ -37,7 +37,26 @@ My config:
 git clone https://github.com/AlexvZyl/nvim ~/.config/nvim
 ```
 
-Only the plugins, with lazy. Keep the ones you want (shared.nvim is added for you):
+Only the plugins, with `vim.pack` (Neovim 0.12+). Keep the ones you want (`shared.nvim` is added for you):
+
+```lua
+vim.pack.add({
+    "https://github.com/nvim-tree/nvim-web-devicons",
+    "https://github.com/nvim-telescope/telescope.nvim",
+    "https://github.com/AlexvZyl/nvim",
+})
+
+require("alexvzyl").load({ "default", "lang", "pack", "review", "statusline", "ui", "winbar" })
+require("default").load()
+require("lang").setup()
+require("pack").setup()
+require("review").setup()
+require("statusline").setup()
+require("ui").setup()
+require("winbar").setup()
+```
+
+Or with `lazy.nvim`:
 
 ```lua
 {

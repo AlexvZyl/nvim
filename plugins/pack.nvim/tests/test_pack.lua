@@ -889,7 +889,7 @@ function T.dependencies_are_listed_apart_from_direct_plugins()
     assert(text:find("\u{f192} plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 
-function T.a_rule_across_the_window_separates_each_section()
+function T.a_rule_across_the_window_separates_startup_plugins_and_local()
     local restore = fake_plugins({
         plugin("direct", repo().clone, true),
         plugin("plenary", repo().clone, true, { dep = true }),
@@ -905,7 +905,7 @@ function T.a_rule_across_the_window_separates_each_section()
             table.insert(titles, (lines[i + 1]:match("%a+")))
         end
     end
-    assert(vim.deep_equal(titles, { "Downloaded", "Dependencies", "Local" }), vim.inspect(lines))
+    assert(vim.deep_equal(titles, { "Downloaded", "Local" }), vim.inspect(lines))
 end
 
 function T.without_dependencies_the_section_is_hidden()

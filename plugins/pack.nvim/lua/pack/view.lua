@@ -133,7 +133,7 @@ local function content(list, results, checking, locals, updating)
     end
     add_section(icons.downloaded, "Downloaded", direct)
     if #deps > 0 then
-        add(rule, "PackSeparator")
+        add("")
         add_section(icons.dependencies, "Dependencies", deps)
     end
     add(rule, "PackSeparator")

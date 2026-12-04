@@ -37,7 +37,10 @@ My config:
 git clone https://github.com/AlexvZyl/nvim ~/.config/nvim
 ```
 
-Only the plugins, with `vim.pack` (Neovim 0.12+). Keep the ones you want (`shared.nvim` is added for you):
+Only the plugins (keep the ones you want; `shared.nvim` is added for you):
+
+<details>
+<summary>vim.pack (Neovim 0.12+)</summary>
 
 ```lua
 vim.pack.add({
@@ -56,7 +59,38 @@ require("ui").setup()
 require("winbar").setup()
 ```
 
-Or with `lazy.nvim`:
+</details>
+
+<details>
+<summary>pack.nvim</summary>
+
+```lua
+vim.pack.add({ "https://github.com/AlexvZyl/nvim" })
+local alexvzyl = require("alexvzyl")
+alexvzyl.load({ "pack" })
+
+local pack = require("pack")
+pack.setup({ local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) } })
+
+pack.add_remote({
+    "nvim-tree/nvim-web-devicons",
+    "nvim-telescope/telescope.nvim",
+})
+
+pack.add_local({
+    { "default", config = function() require("default").load() end },
+    { "lang", config = function() require("lang").setup() end },
+    { "review", config = function() require("review").setup() end },
+    { "statusline", config = function() require("statusline").setup() end },
+    { "ui", config = function() require("ui").setup() end },
+    { "winbar", config = function() require("winbar").setup() end },
+})
+```
+
+</details>
+
+<details>
+<summary>lazy.nvim</summary>
 
 ```lua
 {
@@ -77,6 +111,8 @@ Or with `lazy.nvim`:
     end,
 },
 ```
+
+</details>
 
 ---
 

@@ -87,8 +87,8 @@ local function patch_cmdline(ui2)
     local cmdline_show = cmdline.cmdline_show
     cmdline.cmdline_show = function(content, pos, firstc, ...)
         local options = config.options.cmdline
-        local icon = firstc == ":" and options.icon
-        cmdline_show(content, pos, icon and ": " or firstc, ...)
+        local icon = options.icons and options.icons[firstc]
+        cmdline_show(content, pos, icon and (firstc .. " ") or firstc, ...)
         vim.api.nvim_buf_clear_namespace(ui2.bufs.cmd, icon_namespace, 0, -1)
         if icon then
             vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {

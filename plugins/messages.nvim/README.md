@@ -15,8 +15,12 @@ require("messages").setup({
         offset = 0,
         -- Columns before and after the text.
         padding = { left = 2, right = 2 },
-        -- Shown instead of the ':', or false to keep it.
-        icon = "\u{eb70}",
+        -- Shown instead of each prompt character, or false to keep it.
+        icons = {
+            [":"] = "\u{eb70}",
+            ["/"] = "\u{eb6e}",
+            ["?"] = "\u{eb71}",
+        },
     },
 })
 ```

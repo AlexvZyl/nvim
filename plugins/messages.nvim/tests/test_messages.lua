@@ -128,11 +128,34 @@ function T.the_cmdline_colon_is_concealed_as_the_icon_followed_by_a_space()
     )
 end
 
+function T.search_prompts_are_concealed_as_their_icons()
+    for firstc, expected in pairs({ ["/"] = "\u{eb6e}", ["?"] = "\u{eb71}" }) do
+        show_cmdline(firstc, "foo")
+        local line = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
+        local marks = vim.api.nvim_buf_get_extmarks(ui2.bufs.cmd, -1, 0, -1, { details = true })
+        hide_cmdline()
+        local details
+        for _, mark in ipairs(marks) do
+            if mark[4].conceal then
+                details = mark[4]
+            end
+        end
+        assert(
+            line:sub(1, 5) == firstc .. " foo"
+                and details
+                and details.conceal == expected
+                and details.end_col == 1
+                and details.hl_group == "MessagesCmdlineIcon",
+            vim.inspect({ firstc, line, marks })
+        )
+    end
+end
+
 function T.other_prompts_keep_their_character()
-    show_cmdline("/", "foo")
+    show_cmdline("=", "foo")
     local line = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
     hide_cmdline()
-    assert(line:find("^/foo"), line)
+    assert(line:find("^=foo"), line)
 end
 
 function T.the_cmdline_window_is_padded_and_conceals()

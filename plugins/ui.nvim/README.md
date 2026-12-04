@@ -1,11 +1,11 @@
-# messages.nvim
+# ui.nvim
 
-Messages above the statusline and the cmdline over it.
+Minimal ui2 cmdline and messages.
 
 ## Setup
 
 ```lua
-require("messages").setup({
+require("ui").setup({
     -- Milliseconds a message stays.
     timeout = 4000,
     cmdline = {
@@ -29,4 +29,4 @@ require("messages").setup({
 
 | Command | Function | Does |
 |:---:|---|---|
-| - | `require("messages").setup(opts)` | Hides the cmdline and shows messages and the cmdline with ui2. |
+| - | `require("ui").setup(opts)` | Hides the cmdline and shows messages and the cmdline with ui2. |

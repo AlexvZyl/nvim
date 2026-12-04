@@ -1,13 +1,13 @@
-local config = require("messages.config")
+local config = require("ui.config")
 
 local M = {}
 
 local groups = {
-    MessagesCmdlineIcon = "Special",
-    MessagesMsg = "NormalFloat",
+    UiCmdlineIcon = "Special",
+    UiMsg = "NormalFloat",
 }
 
-local icon_namespace = vim.api.nvim_create_namespace("messages_cmdline_icon")
+local icon_namespace = vim.api.nvim_create_namespace("ui_cmdline_icon")
 local patched = false
 local filler = { buf = -1, win = -1 }
 
@@ -19,9 +19,9 @@ end
 local function style_message(win)
     local row = vim.api.nvim_win_get_config(win).row
     vim.api.nvim_win_set_config(win, { relative = "laststatus", anchor = "SW", row = row, col = 0, border = "none" })
-    if not vim.wo[win].winhighlight:find("MessagesMsg", 1, true) then
+    if not vim.wo[win].winhighlight:find("UiMsg", 1, true) then
         vim._with({ win = win }, function()
-            vim.opt_local.winhighlight:append("Normal:MessagesMsg,NormalFloat:MessagesMsg")
+            vim.opt_local.winhighlight:append("Normal:UiMsg,NormalFloat:UiMsg")
         end)
     end
 end
@@ -94,7 +94,7 @@ local function patch_cmdline(ui2)
             vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {
                 end_col = 1,
                 conceal = icon,
-                hl_group = "MessagesCmdlineIcon",
+                hl_group = "UiCmdlineIcon",
             })
         end
         vim._with({ noautocmd = true, o = { splitkeep = "screen" } }, function()

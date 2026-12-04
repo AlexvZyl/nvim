@@ -1,4 +1,4 @@
-require("messages").setup({
+require("ui").setup({
     cmdline = {
         offset = function()
             return require("statusline").mode_width()

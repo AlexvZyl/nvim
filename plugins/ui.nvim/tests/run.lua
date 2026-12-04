@@ -12,7 +12,7 @@ local list_uis = vim.api.nvim_list_uis
 vim.api.nvim_list_uis = function()
     return { {} }
 end
-require("messages").setup({ timeout = 200, cmdline = { offset = 10 } })
+require("ui").setup({ timeout = 200, cmdline = { offset = 10 } })
 vim.api.nvim_list_uis = list_uis
 
 require("shared.test").run(root)

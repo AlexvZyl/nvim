@@ -1,6 +1,6 @@
 # winbar.nvim
 
-A minimal winbar.
+A minimal local winbar.
 
 ## Setup
 

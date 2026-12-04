@@ -20,7 +20,7 @@ pack.add_local({
     { "default", config = config("default") },
     { "lang", config = config("lang") },
     { "statusline", config = config("statusline") },
-    { "messages", config = config("messages") },
+    { "ui", config = config("ui") },
     { "winbar", config = config("winbar") },
 })
 

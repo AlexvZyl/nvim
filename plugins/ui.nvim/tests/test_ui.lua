@@ -82,7 +82,7 @@ function T.the_right_padding_is_a_window_beside_the_cmdline_until_it_closes()
 end
 
 function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_function()
-    local options = require("messages.config").options.cmdline
+    local options = require("ui.config").options.cmdline
     local original = vim.deepcopy(options)
     options.width, options.offset = 200, function()
         return 70
@@ -97,7 +97,7 @@ function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_fun
 end
 
 function T.no_right_padding_has_no_window_beside_the_cmdline()
-    local options = require("messages.config").options.cmdline
+    local options = require("ui.config").options.cmdline
     options.padding.right = 0
     show_cmdline("/", "x")
     local config = vim.api.nvim_win_get_config(ui2.wins.cmd)
@@ -123,7 +123,7 @@ function T.the_cmdline_colon_is_concealed_as_the_icon_followed_by_a_space()
             and details
             and details.conceal == "\u{eb70}"
             and details.end_col == 1
-            and details.hl_group == "MessagesCmdlineIcon",
+            and details.hl_group == "UiCmdlineIcon",
         vim.inspect({ line, marks })
     )
 end
@@ -145,7 +145,7 @@ function T.search_prompts_are_concealed_as_their_icons()
                 and details
                 and details.conceal == expected
                 and details.end_col == 1
-                and details.hl_group == "MessagesCmdlineIcon",
+                and details.hl_group == "UiCmdlineIcon",
             vim.inspect({ firstc, line, marks })
         )
     end
@@ -170,18 +170,18 @@ function T.the_cmdline_window_is_padded_and_conceals()
 end
 
 function T.the_icon_highlight_links_to_special()
-    local hl = vim.api.nvim_get_hl(0, { name = "MessagesCmdlineIcon" })
+    local hl = vim.api.nvim_get_hl(0, { name = "UiCmdlineIcon" })
     assert(hl.link == "Special", vim.inspect(hl))
 end
 
 function T.messages_highlight_links_to_normal_float_and_applies_to_the_msg_window()
-    local hl = vim.api.nvim_get_hl(0, { name = "MessagesMsg" })
+    local hl = vim.api.nvim_get_hl(0, { name = "UiMsg" })
     vim.notify("styled")
     vim.wait(1000, function()
         return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "styled"
     end, 1)
     local winhl = vim.wo[ui2.wins.msg].winhighlight
-    assert(hl.link == "NormalFloat" and winhl:find("NormalFloat:MessagesMsg", 1, true), vim.inspect({ hl, winhl }))
+    assert(hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true), vim.inspect({ hl, winhl }))
 end
 
 function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype()
@@ -205,7 +205,7 @@ function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype(
     end, 1)
     local cfg = vim.api.nvim_win_get_config(ui2.wins.msg)
     local winhl = vim.wo[ui2.wins.msg].winhighlight
-    assert(cfg.border == "none" and winhl:find("MessagesMsg", 1, true), vim.inspect({ cfg.border, winhl }))
+    assert(cfg.border == "none" and winhl:find("UiMsg", 1, true), vim.inspect({ cfg.border, winhl }))
 end
 
 return T

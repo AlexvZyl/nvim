@@ -6,7 +6,8 @@ Startup time, the downloaded and local plugins and the updates available for `vi
 
 ```lua
 require("pack").setup({
-    -- Makes :Pack update and :Pack apply refuse, to not update by accident. Checking still works.
+    -- Makes :Pack update and :Pack apply refuse, to not update by accident, or a function giving whether it does. Checking
+    -- still works.
     disable_updates = false,
     -- Directories of plugins that are not downloaded: the ones of them on the runtimepath are listed as local.
     local_dirs = {},
@@ -49,7 +50,8 @@ Call it early, as the startup time is measured from here to `VimEnter` and `UIEn
 | - | `require("pack").flush()` | Runs any queued `defer` callbacks synchronously. |
 | - | `require("pack").setup(opts)` | Defines `:Pack` and starts measuring the startup time. |
 
-With `disable_updates`, `:Pack update`, `:Pack apply` and their functions error, and nothing is fetched or checked out by them.
+With `disable_updates`, `:Pack update`, `:Pack apply` and their functions error. Updates run unreviewed code, so they
+can be limited to a deliberate step, like only headless, where `:Pack apply` pins commits that were reviewed first.
 
 Updates are found by fetching every plugin and counting the commits it is behind the branch or tag it follows. Plugins
 following a version range are not checked. The dashboard updates nothing.

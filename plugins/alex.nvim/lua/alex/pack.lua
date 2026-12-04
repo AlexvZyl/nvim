@@ -3,7 +3,10 @@ alexvzyl.load({ "pack" })
 
 local pack = require("pack")
 pack.setup({
-    disable_updates = true,
+    -- Only headless updates, after a review, so none happen by accident.
+    disable_updates = function()
+        return #vim.api.nvim_list_uis() > 0
+    end,
     local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) },
 })
 

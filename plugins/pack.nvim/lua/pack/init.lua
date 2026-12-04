@@ -38,7 +38,11 @@ function M.open()
 end
 
 local function ensure_updates_enabled()
-    if config.options.disable_updates then
+    local disabled = config.options.disable_updates
+    if type(disabled) == "function" then
+        disabled = disabled()
+    end
+    if disabled then
         error("Pack: updates are disabled", 0)
     end
 end

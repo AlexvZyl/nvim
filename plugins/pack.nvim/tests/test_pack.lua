@@ -148,6 +148,21 @@ function T.disabled_updates_refuse_update_and_apply_without_touching_anything()
     assert(#vim.api.nvim_list_wins() == 1, "opened a window")
 end
 
+function T.disable_updates_can_be_a_function_asked_each_time()
+    local options = require("pack.config").options
+    local disabled = true
+    options.disable_updates = function()
+        return disabled
+    end
+    local first = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    disabled = false
+    local second, err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    options.disable_updates = false
+    assert(not first, "applied while disabled")
+    assert(not tostring(err):find("updates are disabled", 1, true), err)
+    assert(not second, "unknown commit should still fail on its own")
+end
+
 function T.pack_update_with_names_updates_those()
     local current = repo()
     local restore = fake_plugins({ plugin("oil.nvim", current.clone, true) })

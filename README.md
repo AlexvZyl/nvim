@@ -74,16 +74,22 @@ pack.setup({ local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) } })
 
 pack.add_remote({
     "nvim-tree/nvim-web-devicons",
+})
+
+pack.defer_remote({
     "nvim-telescope/telescope.nvim",
 })
 
 pack.add_local({
     { "default", config = function() require("default").load() end },
     { "lang", config = function() require("lang").setup() end },
-    { "review", config = function() require("review").setup() end },
     { "statusline", config = function() require("statusline").setup() end },
     { "ui", config = function() require("ui").setup() end },
     { "winbar", config = function() require("winbar").setup() end },
+})
+
+pack.defer_local({
+    { "review", config = function() require("review").setup() end },
 })
 ```
 

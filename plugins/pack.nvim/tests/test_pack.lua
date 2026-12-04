@@ -846,8 +846,8 @@ function T.startup_shows_times_and_plugin_counts_in_three_columns()
     for name, load in pairs(saved) do
         loads[name] = load
     end
-    assert(text:find("VimEnter%s+12%.3 ms%s+UIEnter%s+20%.0 ms%s+Loaded%s+30%.0 ms\n"), text)
-    assert(text:find("Plugins%s+2%s+Eager%s+1%s+Deferred%s+1\n"), text)
+    assert(text:find("VimEnter%s+12%.3 ms%s+Loaded%s+30%.0 ms%s+Eager%s+1\n"), text)
+    assert(text:find("UIEnter%s+20%.0 ms%s+Plugins%s+2%s+Deferred%s+1\n"), text)
     assert(text:find("current%s+1%.5 ms%s+abcdef0"), text)
 end
 

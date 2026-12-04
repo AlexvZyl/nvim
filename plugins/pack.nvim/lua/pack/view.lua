@@ -62,7 +62,7 @@ local function load_time(name, width)
     return ("%" .. width .. "s"):format(load and milliseconds(load.time) or "")
 end
 
--- The startup times above the plugin counts, as rows of cells in three aligned columns.
+-- The startup times, then the plugin counts with eager over deferred, as rows of cells in three aligned columns.
 local function startup_grid()
     local plugins_count, deferred_count = 0, 0
     for _, load in pairs(require("pack.add").loads) do
@@ -73,12 +73,12 @@ local function startup_grid()
     local grid = {
         {
             { "VimEnter", milliseconds(times.VimEnter) },
-            { "UIEnter", milliseconds(times.UIEnter) },
             { "Loaded", milliseconds(times.Loaded) },
+            { "Eager", tostring(plugins_count - deferred_count) },
         },
         {
+            { "UIEnter", milliseconds(times.UIEnter) },
             { "Plugins", tostring(plugins_count) },
-            { "Eager", tostring(plugins_count - deferred_count) },
             { "Deferred", tostring(deferred_count) },
         },
     }

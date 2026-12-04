@@ -57,24 +57,20 @@ local function heading(icon, text)
     return icon and icon ~= "" and (icon .. " " .. text) or text
 end
 
--- The lines, and where each highlight goes as { line, group }, over the whole line.
+-- The rows as { left, right, group }, the right part aligned to the edge and the group over the whole line.
 local function content(list, results, checking, locals, updating)
-    local lines, marks = {}, {}
-    local function add(text, group)
-        table.insert(lines, text)
-        if group then
-            table.insert(marks, { #lines - 1, group })
-        end
+    local rows = {}
+    local function add(left, group, right)
+        table.insert(rows, { left, right or "", group })
     end
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
-    add(("  VimEnter  %s"):format(milliseconds(startup.times.VimEnter)))
-    add(("  UIEnter   %s"):format(milliseconds(startup.times.UIEnter)))
+    add("  VimEnter", nil, milliseconds(startup.times.VimEnter))
+    add("  UIEnter", nil, milliseconds(startup.times.UIEnter))
     add("")
     local direct, deps = {}, {}
-    local name_width, version_width = 0, 0
+    local version_width = 0
     for _, plugin in ipairs(list) do
-        name_width = math.max(name_width, #plugin.spec.name)
         version_width = math.max(version_width, #version(plugin))
         table.insert(is_dep(plugin) and deps or direct, plugin)
     end
@@ -95,15 +91,14 @@ local function content(list, results, checking, locals, updating)
                 end
             end
         end
-        local suffix = checking and "  checking..."
-            or (is_updating and "  updating...")
-            or (updates_count > 0 and ("  %d update%s"):format(
+        local suffix = checking and "checking..."
+            or (is_updating and "updating...")
+            or (updates_count > 0 and ("%d update%s"):format(
                 updates_count,
                 updates_count == 1 and "" or "s"
             ))
-            or (updated_count > 0 and ("  %d updated"):format(updated_count))
-            or ""
-        add(heading(section_icon, ("%s (%d)%s"):format(title, #items, suffix)), "PackTitle")
+            or (updated_count > 0 and ("%d updated"):format(updated_count))
+        add(heading(section_icon, ("%s (%d)"):format(title, #items)), "PackTitle", suffix)
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
             local rev = short_rev(plugin.rev)
@@ -127,17 +122,10 @@ local function content(list, results, checking, locals, updating)
                 group = "PackDim"
                 status = result
             end
-            local ver = version(plugin)
-            local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver)
+            local ver = version_width > 0
+                    and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
-            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(
-                icon,
-                name,
-                rev,
-                ver_part,
-                status
-            )
-            add((text:gsub("%s+$", "")), group)
+            add(("  %s %s"):format(icon, name), group, { ver .. rev, status })
         end
     end
     add_section(icons.downloaded, "Downloaded", direct)
@@ -150,16 +138,48 @@ local function content(list, results, checking, locals, updating)
     for _, name in ipairs(locals) do
         add(("  %s %s"):format(icons.empty, name))
     end
-    return lines, marks
+    return rows
 end
 
-local function pad(lines)
-    local padded = vim.tbl_map(function(line)
-        return "  " .. line
-    end, lines)
-    table.insert(padded, 1, "")
-    table.insert(padded, "")
-    return padded
+-- Joins the plugin columns, the last one right-justified so the ones before it line up.
+local function right_parts(rows)
+    local last_width = 0
+    for _, row in ipairs(rows) do
+        if type(row[2]) == "table" then
+            last_width = math.max(last_width, vim.fn.strdisplaywidth(row[2][2]))
+        end
+    end
+    for _, row in ipairs(rows) do
+        if type(row[2]) == "table" then
+            local columns, padding = row[2], last_width - vim.fn.strdisplaywidth(row[2][2])
+            row[2] = last_width == 0 and columns[1]
+                or (columns[1] .. "  " .. (" "):rep(padding) .. columns[2])
+        end
+    end
+    return rows
+end
+
+-- The width the rows need with two spaces between the parts.
+local function natural_width(rows)
+    local width = 0
+    for _, row in ipairs(rows) do
+        local right = row[2] == "" and 0 or 2 + vim.fn.strdisplaywidth(row[2])
+        width = math.max(width, vim.fn.strdisplaywidth(row[1]) + right)
+    end
+    return width
+end
+
+-- The buffer lines in a window that wide, with two columns of padding around them.
+local function lines_of(rows, width)
+    local lines = { "" }
+    for _, row in ipairs(rows) do
+        local left, right = row[1], row[2]
+        local gap = right == "" and 0
+            or math.max(width - 4 - vim.fn.strdisplaywidth(left) - vim.fn.strdisplaywidth(right), 2)
+        table.insert(lines, "  " .. left .. (" "):rep(gap) .. right)
+    end
+    table.insert(lines, "")
+    return lines
 end
 
 local function size(wanted, total, fallback)
@@ -167,13 +187,9 @@ local function size(wanted, total, fallback)
     return math.max(math.min(math.floor(raw), total - 4), 1)
 end
 
-local function layout(lines)
-    local content_width = 0
-    for _, line in ipairs(lines) do
-        content_width = math.max(content_width, vim.fn.strdisplaywidth(line))
-    end
-    local width = size(config.options.width, vim.o.columns, content_width + 2)
-    local height = size(config.options.height, vim.o.lines, #lines)
+local function layout(rows)
+    local width = size(config.options.width, vim.o.columns, natural_width(rows) + 4)
+    local height = size(config.options.height, vim.o.lines, #rows + 2)
     return {
         relative = "editor",
         width = width,
@@ -183,12 +199,12 @@ local function layout(lines)
     }
 end
 
-local function open_window(lines)
+local function open_window(rows)
     state.buf = vim.api.nvim_create_buf(false, true)
     vim.bo[state.buf].bufhidden = "wipe"
     vim.keymap.set("n", "q", M.close, { buffer = state.buf, nowait = true })
     vim.keymap.set("n", "<Esc>", M.close, { buffer = state.buf, nowait = true })
-    local win_config = vim.tbl_extend("force", layout(lines), {
+    local win_config = vim.tbl_extend("force", layout(rows), {
         style = "minimal",
         border = config.options.border,
         title = " Pack ",
@@ -208,20 +224,21 @@ local function render()
     if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
         return
     end
-    local raw, marks =
+    local rows = right_parts(
         content(state.list, state.results, state.checking, state.locals, state.updating)
-    local lines = pad(raw)
+    )
+    local win_layout = layout(rows)
     vim.bo[state.buf].modifiable = true
-    vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines)
+    vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines_of(rows, win_layout.width))
     vim.bo[state.buf].modifiable = false
     vim.api.nvim_buf_clear_namespace(state.buf, namespace, 0, -1)
-    for _, mark in ipairs(marks) do
-        vim.api.nvim_buf_set_extmark(state.buf, namespace, mark[1] + 1, 0, {
-            line_hl_group = mark[2],
-        })
+    for i, row in ipairs(rows) do
+        if row[3] then
+            vim.api.nvim_buf_set_extmark(state.buf, namespace, i, 0, { line_hl_group = row[3] })
+        end
     end
     if state.win and vim.api.nvim_win_is_valid(state.win) then
-        vim.api.nvim_win_set_config(state.win, layout(lines))
+        vim.api.nvim_win_set_config(state.win, win_layout)
     end
 end
 
@@ -389,11 +406,14 @@ local function start_check(on_done)
     state.pending_update = nil
     state.checks = state.checks + 1
     local check = state.checks
-    local raw = content(state.list, state.results, state.checking, state.locals, state.updating)
     if state.win and vim.api.nvim_win_is_valid(state.win) then
         vim.api.nvim_set_current_win(state.win)
     else
-        open_window(pad(raw))
+        open_window(
+            right_parts(
+                content(state.list, state.results, state.checking, state.locals, state.updating)
+            )
+        )
     end
     render()
     updates.check_all(state.list, function(plugin, result, err)

@@ -166,7 +166,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         vim.inspect(calls[1][2])
     )
     assert(seen_updating, "did not show updating state")
-    assert(text:find("Downloaded (2)  1 updated", 1, true), text)
+    assert(text:find("Downloaded %(2%)%s+1 updated"), text)
     assert(
         text:find(
             "\u{f111} behind%s+"
@@ -485,10 +485,32 @@ function T.the_window_shows_startup_the_plugins_and_the_updates()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("VimEnter  12.3 ms", 1, true), text)
-    assert(text:find("Downloaded (2)  1 update", 1, true), text)
+    assert(text:find("VimEnter%s+12%.3 ms"), text)
+    assert(text:find("Downloaded %(2%)%s+1 update"), text)
     assert(text:find("behind%s+abcdef0%s+%+1 %-> "), text)
     assert(not text:find("Updates", 1, true), text)
+end
+
+function T.times_counts_and_revisions_are_right_aligned()
+    local behind, current = repo(), repo()
+    commit(behind.upstream, "second")
+    local restore = fake_plugins({
+        plugin("current", current.clone, true),
+        plugin("behind", behind.clone, true),
+    })
+    startup.times = { VimEnter = 12.34 }
+    local win = shown()
+    local width = vim.api.nvim_win_get_width(win)
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    vim.api.nvim_win_close(win, true)
+    restore()
+    for _, text in ipairs({ "VimEnter", "Downloaded", "current", "behind" }) do
+        for _, line in ipairs(lines) do
+            if line:find(text, 1, true) then
+                assert(vim.fn.strdisplaywidth(line) == width - 2, vim.inspect({ width, line }))
+            end
+        end
+    end
 end
 
 function T.the_window_is_forty_percent_wide_and_sixty_percent_high_by_default()
@@ -862,7 +884,7 @@ function T.dependencies_are_listed_apart_from_direct_plugins()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(text:find("\u{f1b2} Downloaded (1)\n", 1, true), text)
-    assert(text:find("\u{f1b3} Dependencies (1)  1 update", 1, true), text)
+    assert(text:find("\u{f1b3} Dependencies %(1%)%s+1 update"), text)
     assert(text:find("\u{f07b} Local (0)", 1, true), text)
     assert(text:find("\u{f192} plenary%s+abcdef0%s+%+1 %-> "), text)
 end

@@ -38,6 +38,9 @@ function T.the_mode_shows_with_its_highlight()
         normal:find("%#StatuslineModeNormal# ", 1, true) and normal:find("NORMAL", 1, true),
         normal
     )
+    -- Its width as drawn.
+    local segment = vim.api.nvim_eval_statusline(normal, {}).str:match("^.-NORMAL ")
+    assert(statusline.mode_width() == vim.fn.strdisplaywidth(segment), segment)
     assert(
         insert:find("%#StatuslineModeInsert# ", 1, true) and insert:find("INSERT", 1, true),
         insert
@@ -54,6 +57,7 @@ function T.submodes_show_as_their_mode()
     end)
 end
 
+-- Separators like the other toggles, without a background of their own.
 function T.toggles_are_highlighted_by_whether_enabled_with_separators()
     local options = require("statusline.config").options
     local toggles = options.toggles
@@ -61,10 +65,6 @@ function T.toggles_are_highlighted_by_whether_enabled_with_separators()
     local drawn = parts.toggles()
     options.toggles = toggles
     assert(drawn == "%#StatuslineOn#on%*%#StatuslineSeparator#|%*%#StatuslineOff#off%*", drawn)
-end
-
--- Like the other toggles, without a background of its own.
-function T.separators_keep_the_statusline_background()
     local separator = vim.api.nvim_get_hl(0, { name = "StatuslineSeparator", link = false })
     local off = vim.api.nvim_get_hl(0, { name = "StatuslineOff", link = false })
     assert(separator.bg == off.bg, vim.inspect({ separator, off }))
@@ -86,20 +86,13 @@ function T.diagnostics_are_counted_by_severity()
     vim.diagnostic.config({ signs = { text = { [severity.ERROR] = "!" } } })
     local signs = parts.diagnostics()
     vim.diagnostic.config({ signs = true })
-    vim.diagnostic.reset(ns)
-    assert(empty == "", empty)
-    assert(letters == "  %#StatuslineDiagError#E 2%* %#StatuslineDiagHint#H 1%*", letters)
-    assert(signs == "  %#StatuslineDiagError#! 2%* %#StatuslineDiagHint#H 1%*", signs)
-end
-
-function T.disabled_diagnostics_are_not_counted()
-    local ns = vim.api.nvim_create_namespace("statusline_test")
-    vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, message = "x", severity = 1 } })
-    parts.diagnostics()
     vim.diagnostic.enable(false)
     local disabled = parts.diagnostics()
     vim.diagnostic.enable()
     vim.diagnostic.reset(ns)
+    assert(empty == "", empty)
+    assert(letters == "  %#StatuslineDiagError#E 2%* %#StatuslineDiagHint#H 1%*", letters)
+    assert(signs == "  %#StatuslineDiagError#! 2%* %#StatuslineDiagHint#H 1%*", signs)
     assert(disabled == "", disabled)
 end
 
@@ -150,11 +143,6 @@ function T.an_unknown_mode_shows_once_as_an_error()
         end)
     end)
     assert(#messages == 1 and messages[1]:find("?", 1, true), vim.inspect(messages))
-end
-
-function T.the_mode_width_is_the_width_of_its_segment()
-    local width = vim.fn.strdisplaywidth(" \u{e62b} NORMAL ")
-    assert(statusline.mode_width() == width, statusline.mode_width())
 end
 
 -- Colorschemes clear the highlights, which Neovim links back to their defaults as they are set as defaults.

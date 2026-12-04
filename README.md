@@ -26,7 +26,7 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [pack.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/pack.nvim) | Startup time, plugins and updates for `vim.pack`. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
-| [ui.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/ui.nvim) | Minimal ui2 cmdline and messages. |
+| [ui.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/ui.nvim) | Minor tweaks and improvements to Neovim's UI. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A minimal local winbar. |
 
 ## Installing

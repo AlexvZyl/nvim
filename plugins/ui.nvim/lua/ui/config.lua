@@ -15,6 +15,8 @@ local defaults = {
             ["?"] = "\u{eb71}",
         },
     },
+    -- Gives the separator cell next to a winbar its background, with a float over it.
+    winbar_separator = false,
 }
 
 return require("shared.plugin").config(defaults)

@@ -135,6 +135,11 @@ function M.setup(opts)
         patch_message_position(ui2)
         patch_cmdline(ui2)
     end
+    if config.options.winbar_separator then
+        require("ui.separator").enable()
+    elseif package.loaded["ui.separator"] then
+        require("ui.separator").disable()
+    end
 end
 
 return M

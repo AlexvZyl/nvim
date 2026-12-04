@@ -57,11 +57,6 @@ function M.setup(opts)
             { group = group, pattern = "modified", callback = M.set_winbar }
         )
     end
-    if config.options.separator then
-        require("winbar.separator").enable()
-    elseif package.loaded["winbar.separator"] then
-        require("winbar.separator").disable()
-    end
 end
 
 return M

@@ -1,10 +1,12 @@
 local T = {}
 
-local separator = require("winbar.separator")
+local separator = require("ui.separator")
+local ui2 = require("vim._core.ui2")
 
 local function floats()
+    local own = vim.tbl_values(ui2.wins)
     return vim.tbl_filter(function(win)
-        return vim.api.nvim_win_get_config(win).relative ~= ""
+        return vim.api.nvim_win_get_config(win).relative ~= "" and not vim.tbl_contains(own, win)
     end, vim.api.nvim_tabpage_list_wins(0))
 end
 
@@ -20,14 +22,14 @@ local function split(count)
 end
 
 local function reset()
-    require("winbar").setup({ exclude = { "excluded" } })
+    require("ui").setup({ timeout = 200, cmdline = { offset = 10 } })
     vim.cmd("silent! only")
     vim.wo.winbar = ""
 end
 
 -- Runs with the separator on, and off again after, whatever the test does.
 local function with_separator(fn)
-    require("winbar").setup({ exclude = { "excluded" }, separator = true })
+    require("ui").setup({ timeout = 200, cmdline = { offset = 10 }, winbar_separator = true })
     local ok, err = pcall(fn)
     reset()
     assert(ok, err)
@@ -170,7 +172,7 @@ end
 function T.opting_out_removes_the_floats()
     with_separator(function()
         split(2)
-        require("winbar").setup({ exclude = { "excluded" } })
+        require("ui").setup({ timeout = 200, cmdline = { offset = 10 } })
         local count = #floats()
         vim.cmd("vsplit")
         vim.wait(100)

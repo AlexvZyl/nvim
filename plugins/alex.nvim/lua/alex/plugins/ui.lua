@@ -4,4 +4,5 @@ require("ui").setup({
             return require("statusline").mode_width()
         end,
     },
+    winbar_separator = true,
 })

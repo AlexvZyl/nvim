@@ -1,6 +1,6 @@
 local M = {}
 
-local GROUP = "winbar.separator"
+local GROUP = "ui.separator"
 local HIGHLIGHT = "WinBarSeparator"
 
 -- One blank float per separator cell next to a winbar, of the tabpages they are in.

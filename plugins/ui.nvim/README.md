@@ -1,6 +1,6 @@
 # ui.nvim
 
-Minimal ui2 cmdline and messages.
+Minor tweaks and improvements to Neovim's UI.
 
 ## Setup
 
@@ -22,6 +22,8 @@ require("ui").setup({
             ["?"] = "\u{eb71}",
         },
     },
+    -- Gives the separator cell next to a winbar its background, with a float over it.
+    winbar_separator = false,
 })
 ```
 
@@ -29,4 +31,4 @@ require("ui").setup({
 
 | Command | Function | Does |
 |:---:|---|---|
-| - | `require("ui").setup(opts)` | Hides the cmdline and shows messages and the cmdline with ui2. |
+| - | `require("ui").setup(opts)` | Configures ui2 messages and cmdline, and optional UI tweaks. |

@@ -29,13 +29,24 @@ function M.defer(fn)
     return require("pack.add").defer(fn)
 end
 
+function M.flush()
+    return require("pack.add").flush()
+end
+
 function M.open()
     require("pack.view").open()
 end
 
--- Updates the plugins with those names, or all out-of-date ones, inline in the dashboard.
 function M.update(names)
     require("pack.view").update(names and #names > 0 and names or nil)
+end
+
+function M.check(names)
+    return require("pack.review").check(names and #names > 0 and names or nil)
+end
+
+function M.apply(targets)
+    return require("pack.review").apply(targets)
 end
 
 function M.clean(names)
@@ -56,7 +67,44 @@ function M.clean(names)
     vim.pack.del(targets)
 end
 
+local function headless()
+    return #vim.api.nvim_list_uis() == 0
+end
+
+local function parse_targets(args)
+    if not args or #args == 0 then
+        error("Pack: apply requires <name>=<sha> arguments", 2)
+    end
+    local targets = {}
+    for _, arg in ipairs(args) do
+        local name, sha = arg:match("^([^=]+)=([^=]+)$")
+        if not name or not sha then
+            error("Pack: expected <name>=<sha>, got: " .. arg, 2)
+        end
+        targets[name] = sha
+    end
+    return targets
+end
+
 local subcommands = {
+    apply = function(args)
+        local result = M.apply(parse_targets(args))
+        if headless() then
+            io.stdout:write(vim.json.encode(result) .. "\n")
+            io.stdout:flush()
+        else
+            vim.notify(("Pack: applied %d update%s"):format(#result.applied, #result.applied == 1 and "" or "s"), vim.log.levels.INFO)
+        end
+    end,
+    check = function(args)
+        local result = M.check(args)
+        if headless() then
+            io.stdout:write(vim.json.encode(result) .. "\n")
+            io.stdout:flush()
+        else
+            require("pack.review").open_summary(result)
+        end
+    end,
     clean = M.clean,
     dashboard = function()
         M.open()
@@ -78,9 +126,13 @@ local function complete(lead, line)
     local candidates = vim.tbl_keys(subcommands)
     if not first then
         local plugins = vim.pack.get(nil, { info = false })
-        if words[2] == "update" then
+        if words[2] == "update" or words[2] == "check" then
             candidates = vim.tbl_map(function(plugin)
                 return plugin.spec.name
+            end, plugins)
+        elseif words[2] == "apply" then
+            candidates = vim.tbl_map(function(plugin)
+                return plugin.spec.name .. "="
             end, plugins)
         elseif words[2] == "clean" then
             candidates = {}
@@ -107,7 +159,7 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("Pack", run, {
         nargs = "*",
         complete = complete,
-        desc = "Pack dashboard, update, or clean",
+        desc = "Pack dashboard, check, apply, update, or clean",
     })
 end
 

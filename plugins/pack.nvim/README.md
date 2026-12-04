@@ -35,6 +35,8 @@ Call it early, as the startup time is measured from here to `VimEnter` and `UIEn
 |:---:|---|---|
 | `:Pack` | `require("pack").open()` | The dashboard: the startup time, the downloaded and local plugins and, once fetched, the downloaded ones with updates. `q` or `<Esc>` closes it. |
 | `:Pack dashboard` | `require("pack").open()` | The same. |
+| `:Pack check [plugin ...]` | `require("pack").check(names)` | Fetches without checking out and returns pending updates (`from`, `to`, `behind`, `log`, `stat`). Prints JSON on stdout in `--headless` mode, or opens a summary float interactively. |
+| `:Pack apply <name>=<sha> ...` | `require("pack").apply(targets)` | Validates each commit hash exists locally, pins it in `nvim-pack-lock.json`, and updates offline via `vim.pack.update(..., { offline = true, force = true, target = "lockfile" })`. |
 | `:Pack update [plugin ...]` | `require("pack").update(names)` | Opens (or reuses) the dashboard and updates out-of-date plugins, or the named ones, inline via `vim.pack.update(..., { force = true })`. |
 | `:Pack clean [plugin ...]` | `require("pack").clean(names)` | Runs `vim.pack.del()` for those plugins, or all inactive ones. |
 | - | `require("pack").add_local(specs)` | Adds local plugins (paths or names resolved from `local_dirs`, plus `after/`) to the runtimepath, registers them under `Local`, and runs `config`. |
@@ -42,7 +44,10 @@ Call it early, as the startup time is measured from here to `VimEnter` and `UIEn
 | - | `require("pack").add_remote(specs, opts)` | Wraps `vim.pack.add()` (`load = true, confirm = false` by default). Supports `"owner/repo"` shorthand, `deps`, `dep = true`, `build` (`PackChanged` hook), and `config`. |
 | - | `require("pack").defer_remote(specs, opts)` | Defers `add_remote(specs, opts)` until after `VimEnter`. |
 | - | `require("pack").defer(fn)` | Schedules `fn` after `VimEnter` (or immediately if already entered). |
+| - | `require("pack").flush()` | Runs any queued `defer` callbacks synchronously. |
 | - | `require("pack").setup(opts)` | Defines `:Pack` and starts measuring the startup time. |
 
 Updates are found by fetching every plugin and counting the commits it is behind the branch or tag it follows. Plugins
 following a version range are not checked. The dashboard updates nothing.
+
+An OpenCode skill for agent-assisted pre-update review lives in `skills/pack-review/SKILL.md`.

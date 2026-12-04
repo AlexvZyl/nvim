@@ -136,11 +136,13 @@ local function arm_build()
     })
 end
 
-local function flush()
-    local queue = deferred
-    deferred = {}
-    for _, fn in ipairs(queue) do
-        fn()
+function M.flush()
+    while #deferred > 0 do
+        local queue = deferred
+        deferred = {}
+        for _, fn in ipairs(queue) do
+            fn()
+        end
     end
 end
 
@@ -157,7 +159,7 @@ function M.defer(fn)
             once = true,
             callback = function()
                 defer_armed = false
-                vim.schedule(flush)
+                vim.schedule(M.flush)
             end,
         })
     end

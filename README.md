@@ -25,7 +25,7 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [lang.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/lang.nvim) | Diagnostics, formatting, completion and treesitter for the built-in LSP client. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
-| [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A winbar with the file's icon and name. |
+| [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A minimal winbar. |
 
 ## Installing
 

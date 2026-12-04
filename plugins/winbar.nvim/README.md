@@ -1,6 +1,6 @@
 # winbar.nvim
 
-A winbar with the file's icon and name.
+A minimal winbar.
 
 ## Setup
 

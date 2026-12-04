@@ -564,7 +564,7 @@ function M.winbar()
         remaining_weight = remaining_weight + row.file.progress_weight
     end
     local total_weight = session.total_progress_weight
-    local branches = ("%s  %s"):format(session.branch, session.base_ref)
+    local branches = ("%s  %s"):format(session.branch, session.base_ref)
     if total_weight == 0 and #rows == 0 then
         return branches:gsub("%%", "%%%%") .. "%=" .. FULL .. " "
     end

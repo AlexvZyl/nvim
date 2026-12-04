@@ -2,7 +2,10 @@ local alexvzyl = require("alexvzyl")
 alexvzyl.load({ "pack" })
 
 local pack = require("pack")
-pack.setup({ local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) } })
+pack.setup({
+    disable_updates = true,
+    local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) },
+})
 
 local function config(name)
     return function()

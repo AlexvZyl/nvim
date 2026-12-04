@@ -129,6 +129,25 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
     assert(text:find("\u{f111} behind%s+" .. new_rev:sub(1, 7) .. "%s+updated abcdef0 %-> " .. new_rev:sub(1, 7)), text)
 end
 
+function T.updates_are_allowed_by_default()
+    assert(require("pack.config").options.disable_updates == false)
+end
+
+function T.disabled_updates_refuse_update_and_apply_without_touching_anything()
+    local options = require("pack.config").options
+    options.disable_updates = true
+    local update_ok, update_err, apply_ok, apply_err
+    local calls = recording_update(function()
+        update_ok, update_err = pcall(vim.cmd, "Pack update")
+        apply_ok, apply_err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    end)
+    options.disable_updates = false
+    assert(not update_ok and tostring(update_err):find("updates are disabled", 1, true), update_err)
+    assert(not apply_ok and tostring(apply_err):find("updates are disabled", 1, true), apply_err)
+    assert(#calls == 0, vim.inspect(calls))
+    assert(#vim.api.nvim_list_wins() == 1, "opened a window")
+end
+
 function T.pack_update_with_names_updates_those()
     local current = repo()
     local restore = fake_plugins({ plugin("oil.nvim", current.clone, true) })

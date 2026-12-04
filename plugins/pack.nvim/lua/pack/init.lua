@@ -37,7 +37,14 @@ function M.open()
     require("pack.view").open()
 end
 
+local function ensure_updates_enabled()
+    if config.options.disable_updates then
+        error("Pack: updates are disabled", 0)
+    end
+end
+
 function M.update(names)
+    ensure_updates_enabled()
     require("pack.view").update(names and #names > 0 and names or nil)
 end
 
@@ -46,6 +53,7 @@ function M.check(names)
 end
 
 function M.apply(targets)
+    ensure_updates_enabled()
     return require("pack.review").apply(targets)
 end
 

@@ -1,4 +1,6 @@
 local defaults = {
+    -- Makes :Pack update and :Pack apply refuse, to not update by accident. Checking still works.
+    disable_updates = false,
     -- Directories of plugins that are not downloaded: the ones of them on the runtimepath are listed as local.
     local_dirs = {},
     -- Of the window, or nil for 'winborder'.

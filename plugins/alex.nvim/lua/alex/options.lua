@@ -45,10 +45,10 @@ vim.g.VM_silent_exit = 1
 vim.opt.fillchars = {
     eob = " ",
     diff = "╱",
-    vert = C.middle_heavy,
-    vertleft = C.middle_heavy,
-    vertright = C.middle_heavy,
-    verthoriz = C.middle_heavy,
+    vert = C.right_thick,
+    vertleft = C.right_thick,
+    vertright = C.right_thick,
+    verthoriz = C.right_thick,
     horiz = C.bottom_thin,
     horizup = C.bottom_right_thin,
 }

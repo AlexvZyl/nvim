@@ -10,6 +10,8 @@ require("winbar").setup({
     exclude = {},
     -- By filetype or buftype, over the built-in ones: an icon, a name or function giving it, and hide_modified.
     bars = {},
+    -- Gives the separator cell next to a winbar its background, with a float over it.
+    separator = false,
 })
 ```
 

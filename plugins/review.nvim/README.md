@@ -19,7 +19,7 @@ require("review").setup({
         integration = "mock", -- "gh", "glab", or a class extending review.forge.integrations. "mock" keeps threads in a JSON file.
         mock_file = nil, -- The mock's file, by default in the git dir.
         mock_delay = 800, -- Milliseconds the mock takes to reply, edit or delete, like a forge.
-        comment_mode = "direct", -- Posts at once, or "review" to add to your pending review, started when none. GitHub only.
+        comment_mode = "direct", -- Posts at once, or "review" to add to your pending review, for :ReviewSubmit.
         refresh_interval = 60, -- Seconds between loading threads again, for others' comments. 0 to only load on refresh.
         show_resolved = false, -- Resolved threads under their lines and in the picker. The quickfix lists them either way.
         times = false, -- When each comment was written, as "time author".
@@ -64,7 +64,7 @@ require("review").setup({
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter in normal mode posts it, q keeps the draft. |
 | `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter in normal mode posts it, q keeps the draft, or drops it when empty. |
-| `:ReviewSubmit [event] [body]` | `require("review").submit(event, body)` | Submits the pending review as `comment`, `approve` or `request_changes`, with `comment_mode = "review"`. |
+| `:ReviewSubmit [event] [body]` | `require("review").submit(event, body)` | Submits the pending review as `comment`, `approve` or `request_changes`, with `comment_mode = "review"` on GitHub or GitLab. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps to the start of the next or previous thread, like `]m`, the one the cursor is in too. |
 | - | `require("review").next_thread_end()` / `prev_thread_end()` | Steps to the end of the next or previous thread, like `]M`, the one the cursor is in too. |

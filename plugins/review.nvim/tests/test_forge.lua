@@ -1303,7 +1303,7 @@ function T.submitting_sends_the_pending_review_in_review_mode()
     end, messages)
     assert(
         vim.deep_equal(texts, {
-            'Submitting needs forge.comment_mode = "review", on GitHub',
+            'Submitting needs forge.comment_mode = "review", on GitHub or GitLab',
             "Unknown review event: merge, use comment, approve or request_changes",
             "Submitted the review",
             "Submitted the review",

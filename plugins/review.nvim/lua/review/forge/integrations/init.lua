@@ -6,7 +6,8 @@
 ---@field line integer At the commit
 ---@field commit string
 ---@field resolved boolean
----@field comments { author: string, body: string, time: integer?, node_id: string? }[] Time in seconds since the epoch
+---@field draft boolean? Started in our pending review, so not replied to until submitted
+---@field comments { id: any, author: string, body: string, time: integer?, node_id: string?, draft: boolean? }[] Time in seconds since the epoch
 
 ---@class review.Integration
 ---@field author string? Who our comments are by, so they can be edited

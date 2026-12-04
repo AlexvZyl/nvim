@@ -19,8 +19,8 @@ local defaults = {
         integration = "mock",
         -- The mock's file, by default in the git dir.
         mock_file = nil,
-        -- "direct" posts comments at once. "review" adds them to our pending review, started when there is none, for
-        -- submitting on the forge. GitHub only for now.
+        -- "direct" posts comments at once. "review" adds them to our pending review, or GitLab draft notes, for
+        -- :ReviewSubmit.
         comment_mode = "direct",
         -- Seconds between loading the threads again, for comments others post. 0 to only load on refresh.
         refresh_interval = 60,

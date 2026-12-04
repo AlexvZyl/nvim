@@ -328,7 +328,7 @@ local review_events =
 -- Submits our pending review as the event, by default comment, then loads its threads, as they are no longer pending.
 M.submit = guarded(function(event, body)
     if config.options.forge.comment_mode ~= "review" or not state.integration.submit then
-        return warn('Submitting needs forge.comment_mode = "review", on GitHub')
+        return warn('Submitting needs forge.comment_mode = "review", on GitHub or GitLab')
     end
     event = event or "comment"
     if not review_events[event] then

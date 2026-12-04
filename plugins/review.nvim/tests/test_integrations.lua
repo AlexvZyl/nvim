@@ -523,6 +523,130 @@ function T.glab_writes_notes_and_discussions()
     )
 end
 
+-- In review mode, our draft notes show in their discussions or as threads of their own, as GitLab leaves them out.
+function T.glab_threads_have_our_draft_notes_in_review_mode()
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { { iid = 5 } },
+        { { id = "d1", notes = { glab_note(1, "them", "Why?", glab_position("a.lua", 3)) } } },
+        {
+            { id = 21, discussion_id = "d1", note = "Pending reply" },
+            { id = 22, note = "Pending thread", position = glab_position("a.lua", 4) },
+            { id = 23, note = "General" },
+        },
+    }, { comment_mode = "review" })
+    local threads = called(function(callback)
+        glab:threads("feature", "main", callback)
+    end)[1]
+    assert(has(commands[4], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[4]))
+    assert(#threads == 2, vim.inspect(threads))
+    local reply = threads[1].comments[2]
+    assert(
+        reply.id == 21 and reply.author == "me" and reply.body == "Pending reply" and reply.draft
+    )
+    local started = threads[2]
+    assert(
+        started.id == "draft:22"
+            and started.line == 4
+            and started.draft
+            and started.comments[1].body == "Pending thread",
+        vim.inspect(started)
+    )
+end
+
+-- In review mode, replies and threads are draft notes, edited and deleted as such, and submitting publishes them.
+function T.glab_writes_draft_notes_and_publishes_them_in_review_mode()
+    local merge =
+        { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { { iid = 5 } },
+        {},
+        {},
+        { id = 21, discussion_id = "d1", note = "Thanks" },
+        merge,
+        { id = 22, note = "New", position = glab_position("a.lua", 3) },
+        { id = 22, note = "Changed", position = glab_position("a.lua", 3) },
+        true,
+        true,
+        {},
+        true,
+        true,
+    }, { comment_mode = "review" })
+    called(function(callback)
+        glab:threads("feature", "main", callback)
+    end)
+    local thread =
+        { id = "d1", path = "a.lua", line = 3, commit = "head", comments = { { id = 2 } } }
+    local reply = called(function(callback)
+        glab:reply(thread, "Thanks", callback)
+    end)[1]
+    local started = called(function(callback)
+        glab:start("feature", thread, "New", callback)
+    end)[1]
+    local edited = called(function(callback)
+        glab:edit(started, 1, "Changed", callback)
+    end)[1]
+    local deleted = called(function(callback)
+        glab:delete(started, 1, callback)
+    end)[1]
+    local approved = called(function(callback)
+        glab:submit("APPROVE", "LGTM", callback)
+    end)[1]
+    local refused = called(function(callback)
+        glab:submit("REQUEST_CHANGES", "Split it", callback)
+    end)[1]
+    called(function(callback)
+        glab:submit("COMMENT", "", callback)
+    end)
+    local drafts = "projects/:id/merge_requests/5/draft_notes"
+    assert(
+        has(commands[5], drafts)
+            and has(commands[5], "note=Thanks")
+            and has(commands[5], "in_reply_to_discussion_id=d1"),
+        vim.inspect(commands[5])
+    )
+    assert(
+        has(commands[7], drafts)
+            and has(commands[7], "note=New")
+            and vim.iter(commands[7]):any(function(arg)
+                return arg:match("^position=")
+            end),
+        vim.inspect(commands[7])
+    )
+    assert(
+        has(commands[8], "PUT")
+            and has(commands[8], drafts .. "/22")
+            and has(commands[8], "note=Changed"),
+        vim.inspect(commands[8])
+    )
+    assert(
+        has(commands[9], "DELETE") and has(commands[9], drafts .. "/22"),
+        vim.inspect(commands[9])
+    )
+    assert(
+        has(commands[10], drafts .. "/bulk_publish") and has(commands[10], "note=LGTM"),
+        vim.inspect(commands[10])
+    )
+    assert(has(commands[11], "projects/:id/merge_requests/5/approve"), vim.inspect(commands[11]))
+    assert(
+        has(commands[12], drafts .. "/bulk_publish")
+            and has(commands[12], "note=Split it")
+            and has(commands[12], "reviewer_state=requested_changes"),
+        vim.inspect(commands[12])
+    )
+    assert(
+        has(commands[13], drafts .. "/bulk_publish")
+            and not vim.iter(commands[13]):any(function(arg)
+                return arg:match("^note=")
+            end),
+        vim.inspect(commands[13])
+    )
+    assert(reply.id == 21 and reply.draft and reply.author == "me", vim.inspect(reply))
+    assert(started.id == "draft:22" and started.draft, vim.inspect(started))
+    assert(edited.body == "Changed" and deleted and approved and refused, vim.inspect(edited))
+end
+
 -- An unchanged line also has its line in the merge base, as GitLab needs both for it, but an added line does not.
 function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
     local git, run = require("review.git"), require("review.git").run

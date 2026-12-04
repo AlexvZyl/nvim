@@ -212,7 +212,7 @@ local function content(list, results, checking, locals, updating)
                 or ""
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
             add(
-                ("  %s %s"):format(icon, name),
+                ("  %s  %s"):format(icon, name),
                 group,
                 { time .. ver .. rev, status },
                 { { icon, icon_group }, { vim.trim(time), "PackValue" } }

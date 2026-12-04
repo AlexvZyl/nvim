@@ -169,7 +169,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
     assert(text:find("Eager %(2%)%s+1 updated"), text)
     assert(
         text:find(
-            "\u{f1b2} behind%s+"
+            "\u{f1b2}  behind%s+"
                 .. new_rev:sub(1, 7)
                 .. "%s+updated abcdef0 %-> "
                 .. new_rev:sub(1, 7)
@@ -571,7 +571,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     options.local_dirs = {}
     restore()
     assert(text:find("Eager (3)", 1, true), text)
-    assert(text:find("current[^\n]*\n    \u{f07b} a%.nvim%s*\n    \u{f07b} b%.nvim%s*\n"), text)
+    assert(text:find("current[^\n]*\n    \u{f07b}  a%.nvim%s*\n    \u{f07b}  b%.nvim%s*\n"), text)
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
@@ -630,8 +630,8 @@ function T.only_the_type_icons_are_green_when_up_to_date_and_yellow_when_behind(
         behind_groups.line == nil and behind_groups["\u{f1b2}"] == "PackUpdate",
         vim.inspect(behind_groups)
     )
-    assert(text:find("    \u{f1b2} current", 1, true), text)
-    assert(text:find("    \u{f1b2} behind", 1, true), text)
+    assert(text:find("    \u{f1b2}  current", 1, true), text)
+    assert(text:find("    \u{f1b2}  behind", 1, true), text)
 end
 
 function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
@@ -958,7 +958,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     options.local_dirs = {}
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
-    assert(text:find("    \u{f07b} my-local.nvim", 1, true), text)
+    assert(text:find("    \u{f07b}  my-local.nvim", 1, true), text)
     assert(groups["\u{f07b}"] == "PackUpToDate", vim.inspect(groups))
 end
 
@@ -986,8 +986,8 @@ function T.dependencies_have_their_own_icon()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(text:find("Eager %(2%)%s+1 update"), text)
-    assert(text:find("\u{f1b2} direct", 1, true), text)
-    assert(text:find("    \u{f1b3} plenary%s+abcdef0%s+%+1 %-> "), text)
+    assert(text:find("\u{f1b2}  direct", 1, true), text)
+    assert(text:find("    \u{f1b3}  plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 
 function T.a_rule_across_the_window_separates_startup_from_the_plugins()

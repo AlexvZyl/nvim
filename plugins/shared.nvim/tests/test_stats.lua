@@ -14,20 +14,15 @@ function T.quantiles_interpolate_between_values()
     assert(stats.spread({ 1, 2, 3, 4, 5 }) == 2 / 3)
 end
 
-function T.small_samples_without_ties_are_exact()
+-- Exact for small samples without ties, approximated for large ones, corrected for ties.
+function T.mann_whitney_matches_scipy()
     close(stats.mann_whitney({ 1, 2, 3, 4, 5 }, { 6, 7, 8, 9, 10 }), 0.0079365)
     close(stats.mann_whitney({ 1, 3, 5, 7, 9, 11 }, { 2, 4, 6, 8, 10, 12, 14 }), 0.4452214)
-end
-
-function T.large_samples_are_approximated()
     local a, b = {}, {}
     for i = 1, 30 do
         a[i], b[i] = i, i + 10
     end
     close(stats.mann_whitney(a, b), 0.0002245)
-end
-
-function T.ties_are_corrected_for()
     close(stats.mann_whitney({ 1, 1, 2, 2, 3 }, { 2, 3, 3, 4, 4 }), 0.0524116)
     assert(stats.mann_whitney({ 1, 1, 1 }, { 1, 1, 1 }) == 1)
 end

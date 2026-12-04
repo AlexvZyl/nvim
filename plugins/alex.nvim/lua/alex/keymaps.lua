@@ -112,6 +112,12 @@ function M.native()
     keymap(n_v, "<C-e>", "j<C-e>", default_settings)
     keymap(n_v, "<C-y>", "k<C-y>", default_settings)
     keymap(n, "K", "<nop>", default_settings)
+    keymap("c", "<BS>", function()
+        return vim.fn.getcmdline() == "" and "" or "<BS>"
+    end, default_expr)
+    keymap("c", "<C-h>", function()
+        return vim.fn.getcmdline() == "" and "" or "<C-h>"
+    end, default_expr)
     keymap(n, "<leader>d", function()
         require("lang").toggle_virtual_diagnostics()
     end, default_settings)

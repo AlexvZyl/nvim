@@ -57,8 +57,13 @@ end
 
 local function fake_plugins(list)
     local get = vim.pack.get
-    vim.pack.get = function()
-        return list
+    vim.pack.get = function(names)
+        if not names then
+            return list
+        end
+        return vim.tbl_filter(function(p)
+            return vim.tbl_contains(names, p.spec.name)
+        end, list)
     end
     return function()
         vim.pack.get = get
@@ -69,11 +74,14 @@ function T.setup_defines_the_command()
     assert(vim.fn.exists(":Pack") == 2)
 end
 
--- Runs the function with vim.pack.update recording its argument.
-local function recording_update(fn)
+-- Runs the function with vim.pack.update recording its arguments, optionally calling hook on each call.
+local function recording_update(fn, hook)
     local update, calls = vim.pack.update, {}
     vim.pack.update = function(...)
         table.insert(calls, { n = select("#", ...), ... })
+        if hook then
+            hook(...)
+        end
     end
     local ok, err = pcall(fn)
     vim.pack.update = update
@@ -81,30 +89,117 @@ local function recording_update(fn)
     return calls
 end
 
-function T.pack_update_updates_everything()
+local function wait_done()
+    assert(vim.wait(10000, function()
+        local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+        return not text:find("checking") and not text:find("updating")
+    end, 5), "still busy")
+    return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+end
+
+function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
+    local behind, current = repo(), repo()
+    commit(behind.upstream, "second")
+    local new_rev = git(behind.upstream, "rev-parse", "HEAD")
+    local behind_plugin = plugin("behind", behind.clone, true)
+    local restore = fake_plugins({
+        plugin("current", current.clone, true),
+        behind_plugin,
+    })
+    local seen_updating = false
     local calls = recording_update(function()
         vim.cmd("Pack update")
+        wait_done()
+    end, function(targets)
+        local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+        seen_updating = text:find("updating...", 1, true) ~= nil
+        behind_plugin.rev = new_rev
+        vim.api.nvim_exec_autocmds("PackChanged", {
+            data = { kind = "update", spec = { name = targets[1] } },
+        })
     end)
-    assert(#calls == 1 and calls[1][1] == nil, vim.inspect(calls))
+    local win = vim.api.nvim_get_current_win()
+    local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+    vim.api.nvim_win_close(win, true)
+    restore()
+    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "behind" }), vim.inspect(calls))
+    assert(calls[1][2] and calls[1][2].force == true and calls[1][2].offline == true, vim.inspect(calls[1][2]))
+    assert(seen_updating, "did not show updating state")
+    assert(text:find("Downloaded (2)  1 updated", 1, true), text)
+    assert(text:find("\u{f111} behind%s+" .. new_rev:sub(1, 7) .. "%s+updated abcdef0 %-> " .. new_rev:sub(1, 7)), text)
 end
 
 function T.pack_update_with_names_updates_those()
+    local current = repo()
+    local restore = fake_plugins({ plugin("oil.nvim", current.clone, true) })
     local calls = recording_update(function()
-        vim.cmd("Pack update oil.nvim leap.nvim")
+        vim.cmd("Pack update oil.nvim")
+        wait_done()
     end)
-    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "oil.nvim", "leap.nvim" }), vim.inspect(calls))
+    require("pack.view").close()
+    restore()
+    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "oil.nvim" }), vim.inspect(calls))
+    assert(calls[1][2] and calls[1][2].force == true, vim.inspect(calls[1][2]))
 end
 
-function T.pack_update_closes_the_dashboard()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
-    local before = #vim.api.nvim_list_wins()
+function T.pack_update_reuses_an_already_open_dashboard()
+    local behind = repo()
+    commit(behind.upstream, "second")
+    local restore = fake_plugins({ plugin("behind", behind.clone, true) })
     vim.cmd("Pack")
-    recording_update(function()
+    local win = vim.api.nvim_get_current_win()
+    wait_done()
+    local before = #vim.api.nvim_list_wins()
+    local calls = recording_update(function()
         vim.cmd("Pack update")
     end)
-    local count = #vim.api.nvim_list_wins() - before
+    local after_win = vim.api.nvim_get_current_win()
+    local after_count = #vim.api.nvim_list_wins()
+    require("pack.view").close()
     restore()
-    assert(count == 0, count)
+    assert(after_win == win and after_count == before, vim.inspect({ win, after_win, before, after_count }))
+    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "behind" }), vim.inspect(calls))
+end
+
+function T.pack_update_suppresses_vim_pack_progress_messages()
+    local behind = repo()
+    commit(behind.upstream, "second")
+    local restore = fake_plugins({ plugin("behind", behind.clone, true) })
+    local seen_echo, seen_notify = {}, {}
+    local echo, notify = vim.api.nvim_echo, vim.notify
+    vim.api.nvim_echo = function(chunks, _, opts)
+        table.insert(seen_echo, { chunks, opts })
+        return 0
+    end
+    vim.notify = function(msg, level)
+        table.insert(seen_notify, { msg, level })
+    end
+    recording_update(function()
+        vim.cmd("Pack update")
+        wait_done()
+    end, function()
+        vim.api.nvim_echo({ { "Updating (1/1)" } }, true, { kind = "progress", source = "vim.pack" })
+        vim.api.nvim_echo({ { "other" } }, false, {})
+        vim.notify("vim.pack: done", vim.log.levels.INFO)
+        vim.notify("other", vim.log.levels.INFO)
+    end)
+    vim.wait(50)
+    vim.api.nvim_echo, vim.notify = echo, notify
+    require("pack.view").close()
+    restore()
+    assert(#seen_echo == 1 and seen_echo[1][1][1][1] == "other", vim.inspect(seen_echo))
+    assert(#seen_notify == 1 and seen_notify[1][1] == "other", vim.inspect(seen_notify))
+end
+
+function T.pack_update_skips_vim_pack_update_when_all_up_to_date()
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local calls = recording_update(function()
+        vim.cmd("Pack update")
+        wait_done()
+    end)
+    require("pack.view").close()
+    restore()
+    assert(#calls == 0, vim.inspect(calls))
 end
 
 function T.pack_opens_the_dashboard_with_or_without_the_name()

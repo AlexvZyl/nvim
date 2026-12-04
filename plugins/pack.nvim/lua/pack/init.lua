@@ -33,10 +33,9 @@ function M.open()
     require("pack.view").open()
 end
 
--- Updates the plugins with those names, or all, in the confirmation buffer of vim.pack.
+-- Updates the plugins with those names, or all out-of-date ones, inline in the dashboard.
 function M.update(names)
-    require("pack.view").close()
-    vim.pack.update(names and #names > 0 and names or nil)
+    require("pack.view").update(names and #names > 0 and names or nil)
 end
 
 function M.clean(names)

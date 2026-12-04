@@ -5,7 +5,7 @@ local updates = require("pack.updates")
 local M = {}
 
 local namespace = vim.api.nvim_create_namespace("pack")
-local state = { checks = 0 }
+local state = { checks = 0, updating = {} }
 
 local function milliseconds(time)
     return time and ("%.1f ms"):format(time) or "-"
@@ -49,8 +49,12 @@ local function is_dep(plugin)
     return type(plugin.spec.data) == "table" and plugin.spec.data.dep == true
 end
 
+local function short_rev(rev)
+    return rev and rev:sub(1, 7) or "-"
+end
+
 -- The lines, and where each highlight goes as { line, group }, over the whole line.
-local function content(list, results, checking, locals)
+local function content(list, results, checking, locals, updating)
     local lines, marks = {}, {}
     local function add(text, group)
         table.insert(lines, text)
@@ -71,27 +75,46 @@ local function content(list, results, checking, locals)
         table.insert(is_dep(plugin) and deps or direct, plugin)
     end
     local function add_section(title, items)
-        local updates_count = 0
+        local updates_count, updated_count, is_updating = 0, 0, false
         for _, plugin in ipairs(items) do
-            local result = results[plugin.spec.name]
-            if type(result) == "table" and result.behind > 0 then
-                updates_count = updates_count + 1
+            local name = plugin.spec.name
+            if updating[name] then
+                is_updating = true
+            else
+                local result = results[name]
+                if type(result) == "table" then
+                    if result.behind > 0 then
+                        updates_count = updates_count + 1
+                    elseif result.updated_from then
+                        updated_count = updated_count + 1
+                    end
+                end
             end
         end
         local suffix = checking and "  checking..."
-            or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s") or "")
+            or (is_updating and "  updating...")
+            or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s"))
+            or (updated_count > 0 and ("  %d updated"):format(updated_count))
+            or ""
         add(("%s (%d)%s"):format(title, #items, suffix), "PackTitle")
         for _, plugin in ipairs(items) do
-            local rev = plugin.rev and plugin.rev:sub(1, 7) or "-"
-            local result = results[plugin.spec.name]
+            local name = plugin.spec.name
+            local rev = short_rev(plugin.rev)
+            local result = results[name]
             local icon = icons.empty
             local group = not plugin.active and "PackDim" or nil
             local status = ""
-            if type(result) == "table" then
+            if updating[name] then
+                icon = icons.dirty
+                group = "PackUpdate"
+                status = "updating..."
+            elseif type(result) == "table" then
                 icon = result.behind > 0 and icons.dirty or icons.clean
                 group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
                 if result.behind > 0 then
                     status = ("+%d -> %s"):format(result.behind, result.rev)
+                elseif result.updated_from then
+                    status = ("updated %s -> %s"):format(result.updated_from, result.updated_to)
                 end
             elseif type(result) == "string" and result ~= "unchecked" then
                 group = "PackDim"
@@ -99,7 +122,7 @@ local function content(list, results, checking, locals)
             end
             local ver = version(plugin)
             local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver) or ""
-            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(icon, plugin.spec.name, rev, ver_part, status)
+            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(icon, name, rev, ver_part, status)
             add((text:gsub("%s+$", "")), group)
         end
     end
@@ -171,7 +194,7 @@ local function render()
     if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
         return
     end
-    local raw, marks = content(state.list, state.results, state.checking, state.locals)
+    local raw, marks = content(state.list, state.results, state.checking, state.locals, state.updating)
     local lines = pad(raw)
     vim.bo[state.buf].modifiable = true
     vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines)
@@ -187,6 +210,151 @@ local function render()
     end
 end
 
+local function find_plugin(list, name)
+    for _, plugin in ipairs(list) do
+        if plugin.spec.name == name then
+            return plugin
+        end
+    end
+end
+
+local function plugin_rev(name)
+    local ok, list = pcall(vim.pack.get, { name }, { info = false })
+    if ok and list and list[1] and list[1].rev then
+        return list[1].rev
+    end
+end
+
+local function without_pack_messages(fn)
+    local echo, notify = vim.api.nvim_echo, vim.notify
+    vim.api.nvim_echo = function(chunks, history, opts)
+        if opts and opts.source == "vim.pack" then
+            return 0
+        end
+        return echo(chunks, history, opts)
+    end
+    vim.notify = function(msg, level, opts)
+        if type(msg) == "string" and vim.startswith(msg, "vim.pack:") and level ~= vim.log.levels.ERROR then
+            return
+        end
+        return notify(msg, level, opts)
+    end
+    local ok, err = pcall(fn)
+    vim.schedule(function()
+        vim.api.nvim_echo = echo
+        vim.notify = notify
+    end)
+    return ok, err
+end
+
+local function apply_updates(names, check)
+    if check ~= state.checks then
+        return
+    end
+    local targets = names
+    if not targets then
+        targets = {}
+        for _, plugin in ipairs(state.list) do
+            local result = state.results[plugin.spec.name]
+            if type(result) == "table" and result.behind > 0 then
+                table.insert(targets, plugin.spec.name)
+            end
+        end
+    end
+    if #targets == 0 then
+        render()
+        return
+    end
+
+    local old_revs, offline = {}, true
+    for _, name in ipairs(targets) do
+        local p = find_plugin(state.list, name)
+        old_revs[name] = p and short_rev(p.rev) or "-"
+        state.updating[name] = true
+        if state.results[name] == "unchecked" or state.results[name] == nil then
+            offline = false
+        end
+    end
+    render()
+    vim.cmd.redraw()
+
+    local group = vim.api.nvim_create_augroup("pack.view.update", { clear = true })
+    vim.api.nvim_create_autocmd("PackChangedPre", {
+        group = group,
+        callback = function(event)
+            local data = event.data
+            if data and data.kind == "update" and state.updating[data.spec.name] then
+                render()
+                vim.cmd.redraw()
+            end
+        end,
+    })
+    vim.api.nvim_create_autocmd("PackChanged", {
+        group = group,
+        callback = function(event)
+            local data = event.data
+            if not (data and data.kind == "update" and old_revs[data.spec.name]) then
+                return
+            end
+            local name = data.spec.name
+            local rev = plugin_rev(name)
+            local p = find_plugin(state.list, name)
+            if p and rev then
+                p.rev = rev
+            end
+            local prev = state.results[name]
+            local new_short = rev and short_rev(rev) or (type(prev) == "table" and prev.rev) or old_revs[name]
+            state.updating[name] = nil
+            state.results[name] = {
+                behind = 0,
+                rev = new_short,
+                updated_from = old_revs[name],
+                updated_to = new_short,
+            }
+            render()
+            vim.cmd.redraw()
+        end,
+    })
+
+    local ok = without_pack_messages(function()
+        vim.pack.update(targets, { force = true, offline = offline })
+    end)
+    vim.api.nvim_del_augroup_by_id(group)
+
+    if check ~= state.checks then
+        return
+    end
+    state.list = plugins()
+    for _, name in ipairs(targets) do
+        if state.updating[name] then
+            state.updating[name] = nil
+            if ok then
+                local p = find_plugin(state.list, name)
+                local prev = state.results[name]
+                local new_short = p and short_rev(p.rev) or old_revs[name]
+                if new_short ~= old_revs[name] then
+                    state.results[name] = {
+                        behind = 0,
+                        rev = new_short,
+                        updated_from = old_revs[name],
+                        updated_to = new_short,
+                    }
+                elseif type(prev) == "table" and prev.behind > 0 then
+                    state.results[name] = {
+                        behind = 0,
+                        rev = prev.rev,
+                        updated_from = old_revs[name],
+                        updated_to = prev.rev,
+                    }
+                end
+            else
+                state.results[name] = "update failed"
+            end
+        end
+    end
+    render()
+end
+
 function M.close()
     if state.win and vim.api.nvim_win_is_valid(state.win) then
         vim.api.nvim_win_close(state.win, true)
@@ -194,15 +362,18 @@ function M.close()
     state.win = nil
 end
 
--- Opens the window with what is known, then fills in the updates as the plugins are fetched.
-function M.open()
-    M.close()
-    state.list, state.results, state.checking = plugins(), {}, true
+local function start_check(on_done)
+    state.list, state.results, state.updating, state.checking = plugins(), {}, {}, true
     state.locals = local_plugins()
+    state.pending_update = nil
     state.checks = state.checks + 1
     local check = state.checks
-    local raw = content(state.list, state.results, state.checking, state.locals)
-    open_window(pad(raw))
+    local raw = content(state.list, state.results, state.checking, state.locals, state.updating)
+    if state.win and vim.api.nvim_win_is_valid(state.win) then
+        vim.api.nvim_set_current_win(state.win)
+    else
+        open_window(pad(raw))
+    end
     render()
     updates.check_all(state.list, function(plugin, result, err)
         if check == state.checks then
@@ -213,7 +384,35 @@ function M.open()
         if check == state.checks then
             state.checking = false
             render()
+            if on_done then
+                on_done(check)
+            elseif state.pending_update ~= nil then
+                local names = state.pending_update ~= true and state.pending_update or nil
+                state.pending_update = nil
+                apply_updates(names, check)
+            end
         end
+    end)
+end
+
+-- Opens the window with what is known, then fills in the updates as the plugins are fetched.
+function M.open()
+    M.close()
+    start_check()
+end
+
+function M.update(names)
+    if state.win and vim.api.nvim_win_is_valid(state.win) then
+        vim.api.nvim_set_current_win(state.win)
+        if state.checking then
+            state.pending_update = names or true
+        else
+            apply_updates(names, state.checks)
+        end
+        return
+    end
+    start_check(function(check)
+        apply_updates(names, check)
     end)
 end
 

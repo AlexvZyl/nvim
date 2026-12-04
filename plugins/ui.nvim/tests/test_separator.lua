@@ -68,7 +68,10 @@ function T.the_float_has_the_background_of_the_winbar_and_the_color_of_the_separ
         assert(hl.bg == 0x112233 and hl.fg == 0x00aa00, vim.inspect(hl))
         assert(hl.underline == true and hl.sp == 0x334455 and hl.bold == true, vim.inspect(hl))
         local win = floats()[1]
-        assert(vim.wo[win].winhighlight:find("NormalFloat:WinBarSeparator", 1, true), vim.wo[win].winhighlight)
+        assert(
+            vim.wo[win].winhighlight:find("NormalFloat:WinBarSeparator", 1, true),
+            vim.wo[win].winhighlight
+        )
     end)
 end
 
@@ -79,7 +82,10 @@ function T.the_float_has_no_border()
         split(2)
         local config = vim.api.nvim_win_get_config(floats()[1])
         vim.o.winborder = winborder
-        assert(config.border == nil or config.border == "none" or #config.border == 0, vim.inspect(config.border))
+        assert(
+            config.border == nil or config.border == "none" or #config.border == 0,
+            vim.inspect(config.border)
+        )
     end)
 end
 

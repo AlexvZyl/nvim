@@ -17,7 +17,10 @@ end
 
 local function style_message(win)
     local row = vim.api.nvim_win_get_config(win).row
-    vim.api.nvim_win_set_config(win, { relative = "laststatus", anchor = "SW", row = row, col = 0, border = "none" })
+    vim.api.nvim_win_set_config(
+        win,
+        { relative = "laststatus", anchor = "SW", row = row, col = 0, border = "none" }
+    )
     if not vim.wo[win].winhighlight:find("UiMsg", 1, true) then
         vim._with({ win = win }, function()
             vim.opt_local.winhighlight:append("Normal:UiMsg,NormalFloat:UiMsg")

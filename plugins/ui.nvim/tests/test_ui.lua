@@ -144,7 +144,10 @@ function T.messages_highlight_links_to_normal_float_and_applies_to_the_msg_windo
         return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "styled"
     end, 1)
     local winhl = vim.wo[ui2.wins.msg].winhighlight
-    assert(hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true), vim.inspect({ hl, winhl }))
+    assert(
+        hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true),
+        vim.inspect({ hl, winhl })
+    )
 end
 
 function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype()
@@ -168,7 +171,10 @@ function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype(
     end, 1)
     local cfg = vim.api.nvim_win_get_config(ui2.wins.msg)
     local winhl = vim.wo[ui2.wins.msg].winhighlight
-    assert(cfg.border == "none" and winhl:find("UiMsg", 1, true), vim.inspect({ cfg.border, winhl }))
+    assert(
+        cfg.border == "none" and winhl:find("UiMsg", 1, true),
+        vim.inspect({ cfg.border, winhl })
+    )
 end
 
 function T.undo_and_redo_messages_are_hidden_by_default()
@@ -180,7 +186,8 @@ function T.undo_and_redo_messages_are_hidden_by_default()
     vim.cmd("redo")
     vim.cmd("redo")
     vim.wait(100)
-    local hidden = not vim.api.nvim_win_is_valid(ui2.wins.msg) or vim.api.nvim_win_get_config(ui2.wins.msg).hide
+    local hidden = not vim.api.nvim_win_is_valid(ui2.wins.msg)
+        or vim.api.nvim_win_get_config(ui2.wins.msg).hide
     assert(hidden, "undo/redo message was shown")
 end
 
@@ -190,9 +197,20 @@ function T.undo_messages_show_when_hide_undo_is_false()
     local ok, err = pcall(function()
         local messages = require("vim._core.ui2.messages")
         ui2.check_targets()
-        messages.msg_show("undo", { { 0, "1 line less; before #3  0 seconds ago", 0 } }, false, false, false, 1001, "")
+        messages.msg_show(
+            "undo",
+            { { 0, "1 line less; before #3  0 seconds ago", 0 } },
+            false,
+            false,
+            false,
+            1001,
+            ""
+        )
         local lines = vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)
-        assert(vim.deep_equal(lines, { "1 line less; before #3  0 seconds ago" }), vim.inspect(lines))
+        assert(
+            vim.deep_equal(lines, { "1 line less; before #3  0 seconds ago" }),
+            vim.inspect(lines)
+        )
     end)
     options.hide_undo = true
     assert(ok, err)

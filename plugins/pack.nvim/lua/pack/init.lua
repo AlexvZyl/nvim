@@ -39,7 +39,26 @@ function M.update(names)
     vim.pack.update(names and #names > 0 and names or nil)
 end
 
+function M.clean(names)
+    require("pack.view").close()
+    local targets = names and #names > 0 and names or nil
+    if not targets then
+        targets = {}
+        for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
+            if not plugin.active then
+                table.insert(targets, plugin.spec.name)
+            end
+        end
+        table.sort(targets)
+    end
+    if #targets == 0 then
+        return vim.notify("Pack: nothing to clean", vim.log.levels.INFO)
+    end
+    vim.pack.del(targets)
+end
+
 local subcommands = {
+    clean = M.clean,
     dashboard = function()
         M.open()
     end,
@@ -59,12 +78,21 @@ local function complete(lead, line)
     local first = #words == 1 or (#words == 2 and not line:match("%s$"))
     local candidates = vim.tbl_keys(subcommands)
     if not first then
-        if words[2] ~= "update" then
+        local plugins = vim.pack.get(nil, { info = false })
+        if words[2] == "update" then
+            candidates = vim.tbl_map(function(plugin)
+                return plugin.spec.name
+            end, plugins)
+        elseif words[2] == "clean" then
+            candidates = {}
+            for _, plugin in ipairs(plugins) do
+                if not plugin.active then
+                    table.insert(candidates, plugin.spec.name)
+                end
+            end
+        else
             return {}
         end
-        candidates = vim.tbl_map(function(plugin)
-            return plugin.spec.name
-        end, vim.pack.get(nil, { info = false }))
     end
     candidates = vim.tbl_filter(function(candidate)
         return vim.startswith(candidate, lead)
@@ -80,7 +108,7 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("Pack", run, {
         nargs = "*",
         complete = complete,
-        desc = "Pack dashboard, or Pack update",
+        desc = "Pack dashboard, update, or clean",
     })
 end
 

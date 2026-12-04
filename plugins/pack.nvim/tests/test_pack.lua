@@ -131,16 +131,71 @@ function T.an_unknown_command_is_an_error()
 end
 
 function T.commands_and_plugin_names_complete()
-    local restore = fake_plugins({ plugin("oil.nvim", "x", true), plugin("leap.nvim", "x", true) })
+    local restore = fake_plugins({
+        plugin("oil.nvim", "x", true),
+        plugin("leap.nvim", "x", false),
+    })
     local commands = vim.fn.getcompletion("Pack ", "cmdline")
     local prefixed = vim.fn.getcompletion("Pack up", "cmdline")
     local names = vim.fn.getcompletion("Pack update o", "cmdline")
+    local clean_names = vim.fn.getcompletion("Pack clean ", "cmdline")
     local none = vim.fn.getcompletion("Pack dashboard ", "cmdline")
     restore()
-    assert(vim.deep_equal(commands, { "dashboard", "update" }), vim.inspect(commands))
+    assert(vim.deep_equal(commands, { "clean", "dashboard", "update" }), vim.inspect(commands))
     assert(vim.deep_equal(prefixed, { "update" }), vim.inspect(prefixed))
     assert(vim.deep_equal(names, { "oil.nvim" }), vim.inspect(names))
+    assert(vim.deep_equal(clean_names, { "leap.nvim" }), vim.inspect(clean_names))
     assert(#none == 0, vim.inspect(none))
+end
+
+local function recording_del(fn)
+    local del, calls = vim.pack.del, {}
+    vim.pack.del = function(...)
+        table.insert(calls, { ... })
+    end
+    local ok, err = pcall(fn)
+    vim.pack.del = del
+    assert(ok, err)
+    return calls
+end
+
+function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
+    local restore = fake_plugins({
+        plugin("active.nvim", repo().clone, true),
+        plugin("unused-b.nvim", "x", false),
+        plugin("unused-a.nvim", "x", false),
+    })
+    local before = #vim.api.nvim_list_wins()
+    vim.cmd("Pack")
+    local calls = recording_del(function()
+        vim.cmd("Pack clean")
+    end)
+    local open = #vim.api.nvim_list_wins() - before
+    restore()
+    assert(open == 0, open)
+    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "unused-a.nvim", "unused-b.nvim" }), vim.inspect(calls))
+end
+
+function T.pack_clean_notifies_when_nothing_is_inactive()
+    local restore = fake_plugins({ plugin("active.nvim", "x", true) })
+    local notify, message = vim.notify, nil
+    vim.notify = function(text, level)
+        message = { text, level }
+    end
+    local calls = recording_del(function()
+        vim.cmd("Pack clean")
+    end)
+    vim.notify = notify
+    restore()
+    assert(#calls == 0, vim.inspect(calls))
+    assert(message and message[1]:find("nothing to clean", 1, true) and message[2] == vim.log.levels.INFO, vim.inspect(message))
+end
+
+function T.pack_clean_with_names_removes_those()
+    local calls = recording_del(function()
+        vim.cmd("Pack clean unused.nvim")
+    end)
+    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "unused.nvim" }), vim.inspect(calls))
 end
 
 function T.the_startup_time_is_recorded_at_each_event()

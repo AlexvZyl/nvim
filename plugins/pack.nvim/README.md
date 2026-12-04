@@ -32,6 +32,7 @@ Call it early, as the startup time is measured from here to `VimEnter` and `UIEn
 | `:Pack` | `require("pack").open()` | The dashboard: the startup time, the downloaded and local plugins and, once fetched, the downloaded ones with updates. `q` or `<Esc>` closes it. |
 | `:Pack dashboard` | `require("pack").open()` | The same. |
 | `:Pack update [plugin ...]` | `require("pack").update(names)` | Runs `vim.pack.update()` for those plugins, or all, which shows the changes to confirm with `:write`. |
+| `:Pack clean [plugin ...]` | `require("pack").clean(names)` | Runs `vim.pack.del()` for those plugins, or all inactive ones. |
 | - | `require("pack").add_local(specs)` | Adds local plugins (paths or names resolved from `local_dirs`, plus `after/`) to the runtimepath, registers them under `Local`, and runs `config`. |
 | - | `require("pack").defer_local(specs)` | Same as `add_local`, but defers running `config` until after `VimEnter`. |
 | - | `require("pack").add_remote(specs, opts)` | Wraps `vim.pack.add()` (`load = true, confirm = false` by default). Supports `"owner/repo"` shorthand, `deps`, `dep = true`, `build` (`PackChanged` hook), and `config`. |

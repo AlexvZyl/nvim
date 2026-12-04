@@ -26,7 +26,7 @@ local function style_message(win)
 end
 
 -- The message window is anchored bottom right by ui2 on every reposition, so it is moved back after.
-local function patch_message_position(ui2)
+local function patch_messages(ui2)
     local messages = require("vim._core.ui2.messages")
     local set_pos = messages.set_pos
     messages.set_pos = function(...)
@@ -35,6 +35,13 @@ local function patch_message_position(ui2)
         if vim.api.nvim_win_is_valid(win) then
             style_message(win)
         end
+    end
+    local msg_show = messages.msg_show
+    messages.msg_show = function(kind, ...)
+        if kind == "undo" and config.options.hide_undo then
+            return
+        end
+        return msg_show(kind, ...)
     end
 end
 
@@ -80,7 +87,7 @@ function M.setup(opts)
     ui2.enable({ msg = { targets = "msg", msg = { timeout = config.options.timeout } } })
     if not patched then
         patched = true
-        patch_message_position(ui2)
+        patch_messages(ui2)
         patch_cmdline(ui2)
     end
     if config.options.winbar_separator then

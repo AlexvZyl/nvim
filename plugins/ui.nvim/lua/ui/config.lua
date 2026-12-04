@@ -15,6 +15,8 @@ local defaults = {
     },
     -- Gives the separator cell next to a winbar its background, with a float over it.
     winbar_separator = false,
+    -- Hides undo and redo messages.
+    hide_undo = true,
 }
 
 return require("shared.plugin").config(defaults)

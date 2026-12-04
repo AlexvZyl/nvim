@@ -2,6 +2,11 @@
 local M = {}
 
 local ignored_filetypes = {
+    "cmd",
+    "dialog",
+    "msg",
+    "pager",
+    "nvim-pack",
     "lazy",
     "lazy_backdrop",
     "noice",

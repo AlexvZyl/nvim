@@ -158,4 +158,28 @@ function T.messages_highlight_links_to_normal_float_and_applies_to_the_msg_windo
     assert(hl.link == "NormalFloat" and winhl:find("NormalFloat:MessagesMsg", 1, true), vim.inspect({ hl, winhl }))
 end
 
+function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype()
+    vim.notify("before")
+    vim.wait(1000, function()
+        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "before"
+    end, 1)
+    vim.api.nvim_win_close(ui2.wins.msg, true)
+    local augroup = vim.api.nvim_create_augroup("test_nested_ft", { clear = true })
+    vim.api.nvim_create_autocmd("FileType", {
+        group = augroup,
+        pattern = "test_nested",
+        once = true,
+        callback = function()
+            vim.notify("nested")
+        end,
+    })
+    vim.bo[vim.api.nvim_create_buf(false, true)].filetype = "test_nested"
+    vim.wait(1000, function()
+        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "nested"
+    end, 1)
+    local cfg = vim.api.nvim_win_get_config(ui2.wins.msg)
+    local winhl = vim.wo[ui2.wins.msg].winhighlight
+    assert(cfg.border == "none" and winhl:find("MessagesMsg", 1, true), vim.inspect({ cfg.border, winhl }))
+end
+
 return T

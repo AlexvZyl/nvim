@@ -16,6 +16,16 @@ local function cmdline_offset()
     return type(offset) == "function" and offset() or offset
 end
 
+local function style_message(win)
+    local row = vim.api.nvim_win_get_config(win).row
+    vim.api.nvim_win_set_config(win, { relative = "laststatus", anchor = "SW", row = row, col = 0, border = "none" })
+    if not vim.wo[win].winhighlight:find("MessagesMsg", 1, true) then
+        vim._with({ win = win }, function()
+            vim.opt_local.winhighlight:append("Normal:MessagesMsg,NormalFloat:MessagesMsg")
+        end)
+    end
+end
+
 -- The message window is anchored bottom right by ui2 on every reposition, so it is moved back after.
 local function patch_message_position(ui2)
     local messages = require("vim._core.ui2.messages")
@@ -24,11 +34,7 @@ local function patch_message_position(ui2)
         set_pos(...)
         local win = ui2.wins.msg
         if vim.api.nvim_win_is_valid(win) then
-            local row = vim.api.nvim_win_get_config(win).row
-            vim.api.nvim_win_set_config(
-                win,
-                { relative = "laststatus", anchor = "SW", row = row, col = 0 }
-            )
+            style_message(win)
         end
     end
 end

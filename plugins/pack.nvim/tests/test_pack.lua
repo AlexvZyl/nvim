@@ -1010,6 +1010,18 @@ function T.a_rule_across_the_window_separates_startup_from_the_plugins()
     assert(vim.deep_equal(titles, { "Eager" }), vim.inspect(lines))
 end
 
+function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    require("pack.view").open()
+    local fetching = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+    local done = wait_done()
+    vim.api.nvim_win_close(0, true)
+    restore()
+    local frame = fetching:match("\n  (%S+) \u{f1b2}  current")
+    assert(frame and ("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"):find(frame, 1, true), fetching)
+    assert(done:find("\n    \u{f1b2}  current", 1, true), done)
+end
+
 function T.without_deferred_plugins_the_section_is_hidden()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local win, text = shown()

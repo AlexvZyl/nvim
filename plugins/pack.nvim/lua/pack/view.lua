@@ -53,6 +53,13 @@ local function short_rev(rev)
     return rev and rev:sub(1, 7) or "-"
 end
 
+local spinner_frames = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
+
+-- The spinner frame for now, turning every 80 ms.
+local function spinner_frame()
+    return spinner_frames[math.floor(vim.uv.hrtime() / 8e7) % #spinner_frames + 1]
+end
+
 -- Marks a row drawn as a line across the window, between sections.
 local rule = "─"
 
@@ -211,12 +218,15 @@ local function content(list, results, checking, locals, updating)
                     and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
-            add(
-                ("  %s  %s"):format(icon, name),
-                group,
-                { time .. ver .. rev, status },
-                { { icon, icon_group }, { vim.trim(time), "PackValue" } }
-            )
+            -- In the indent left of the icon while the state is fetched or updated.
+            local fetching = updating[name]
+                or (checking and results[name] == nil and not plugin.is_local)
+            local spinner = fetching and spinner_frame() or " "
+            add(("%s %s  %s"):format(spinner, icon, name), group, { time .. ver .. rev, status }, {
+                { spinner, "PackSpinner" },
+                { icon, icon_group },
+                { vim.trim(time), "PackValue" },
+            })
         end
     end
     add_section(icons.eager, "Eager", eager)
@@ -407,6 +417,29 @@ local function without_pack_messages(fn)
     return ok, err
 end
 
+-- Redraws while anything is fetched or updated, for the spinner.
+local function spin()
+    if state.spinner then
+        return
+    end
+    state.spinner = vim.uv.new_timer()
+    state.spinner:start(
+        80,
+        80,
+        vim.schedule_wrap(function()
+            local busy = state.checking or next(state.updating) ~= nil
+            if
+                state.spinner and not (busy and state.buf and vim.api.nvim_buf_is_valid(state.buf))
+            then
+                state.spinner:close()
+                state.spinner = nil
+            elseif state.spinner then
+                render()
+            end
+        end)
+    )
+end
+
 local function apply_updates(names, check)
     if check ~= state.checks then
         return
@@ -436,6 +469,7 @@ local function apply_updates(names, check)
         end
     end
     render()
+    spin()
     vim.cmd.redraw()
 
     local group = vim.api.nvim_create_augroup("pack.view.update", { clear = true })
@@ -540,6 +574,7 @@ local function start_check(on_done)
         )
     end
     render()
+    spin()
     updates.check_all(state.list, function(plugin, result, err)
         if check == state.checks then
             state.results[plugin.spec.name] = result or err

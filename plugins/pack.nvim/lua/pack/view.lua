@@ -97,7 +97,10 @@ local function content(list, results, checking, locals, updating)
         end
         local suffix = checking and "  checking..."
             or (is_updating and "  updating...")
-            or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s"))
+            or (updates_count > 0 and ("  %d update%s"):format(
+                updates_count,
+                updates_count == 1 and "" or "s"
+            ))
             or (updated_count > 0 and ("  %d updated"):format(updated_count))
             or ""
         add(heading(section_icon, ("%s (%d)%s"):format(title, #items, suffix)), "PackTitle")
@@ -125,8 +128,15 @@ local function content(list, results, checking, locals, updating)
                 status = result
             end
             local ver = version(plugin)
-            local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver) or ""
-            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(icon, name, rev, ver_part, status)
+            local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver)
+                or ""
+            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(
+                icon,
+                name,
+                rev,
+                ver_part,
+                status
+            )
             add((text:gsub("%s+$", "")), group)
         end
     end
@@ -198,7 +208,8 @@ local function render()
     if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
         return
     end
-    local raw, marks = content(state.list, state.results, state.checking, state.locals, state.updating)
+    local raw, marks =
+        content(state.list, state.results, state.checking, state.locals, state.updating)
     local lines = pad(raw)
     vim.bo[state.buf].modifiable = true
     vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines)
@@ -238,7 +249,11 @@ local function without_pack_messages(fn)
         return echo(chunks, history, opts)
     end
     vim.notify = function(msg, level, opts)
-        if type(msg) == "string" and vim.startswith(msg, "vim.pack:") and level ~= vim.log.levels.ERROR then
+        if
+            type(msg) == "string"
+            and vim.startswith(msg, "vim.pack:")
+            and level ~= vim.log.levels.ERROR
+        then
             return
         end
         return notify(msg, level, opts)
@@ -307,7 +322,9 @@ local function apply_updates(names, check)
                 p.rev = rev
             end
             local prev = state.results[name]
-            local new_short = rev and short_rev(rev) or (type(prev) == "table" and prev.rev) or old_revs[name]
+            local new_short = rev and short_rev(rev)
+                or (type(prev) == "table" and prev.rev)
+                or old_revs[name]
             state.updating[name] = nil
             state.results[name] = {
                 behind = 0,

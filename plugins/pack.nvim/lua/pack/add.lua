@@ -45,7 +45,11 @@ local function normalize_remote(spec)
         entry.data = vim.deepcopy(spec.data)
     end
     if spec.dep == true then
-        entry.data = vim.tbl_extend("force", type(entry.data) == "table" and entry.data or {}, { dep = true })
+        entry.data = vim.tbl_extend(
+            "force",
+            type(entry.data) == "table" and entry.data or {},
+            { dep = true }
+        )
     end
     meta.deps = spec.deps
     meta.config = type(spec.config) == "function" and spec.config or nil
@@ -113,7 +117,10 @@ local function run_build(build, data)
         local result = vim.system({ "sh", "-c", build }, { cwd = data.path, text = true }):wait()
         if result.code ~= 0 then
             vim.notify(
-                ("Pack: build failed for %s: %s"):format(data.spec.name, vim.trim(result.stderr or "")),
+                ("Pack: build failed for %s: %s"):format(
+                    data.spec.name,
+                    vim.trim(result.stderr or "")
+                ),
                 vim.log.levels.ERROR
             )
         end

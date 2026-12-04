@@ -105,7 +105,13 @@ local subcommands = {
             io.stdout:write(vim.json.encode(result) .. "\n")
             io.stdout:flush()
         else
-            vim.notify(("Pack: applied %d update%s"):format(#result.applied, #result.applied == 1 and "" or "s"), vim.log.levels.INFO)
+            vim.notify(
+                ("Pack: applied %d update%s"):format(
+                    #result.applied,
+                    #result.applied == 1 and "" or "s"
+                ),
+                vim.log.levels.INFO
+            )
         end
     end,
     check = function(args)
@@ -120,7 +126,9 @@ local subcommands = {
     clean = M.clean,
     -- The skill for an agent to update the plugins: copied, or printed for a headless agent.
     skill = function()
-        local skill = io.open(vim.api.nvim_get_runtime_file("skills/pack-review/SKILL.md", false)[1]):read("a")
+        local skill =
+            io.open(vim.api.nvim_get_runtime_file("skills/pack-review/SKILL.md", false)[1])
+                :read("a")
         if headless() then
             io.stdout:write(skill)
             io.stdout:flush()

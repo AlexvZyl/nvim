@@ -44,8 +44,10 @@ local function reset_pack_lock_cache()
 end
 
 local function git_rev(path, rev)
-    local res = vim.system({ "git", "-C", path, "rev-parse", "--verify", "--quiet", rev .. "^{commit}" }, { text = true })
-        :wait()
+    local res = vim.system(
+        { "git", "-C", path, "rev-parse", "--verify", "--quiet", rev .. "^{commit}" },
+        { text = true }
+    ):wait()
     if res.code ~= 0 then
         return nil
     end
@@ -147,7 +149,8 @@ function M.apply(targets)
     write_file(path, vim.json.encode(lock) .. "\n")
     local reset = reset_pack_lock_cache()
 
-    local ok, err = pcall(vim.pack.update, names, { offline = true, force = true, target = "lockfile" })
+    local ok, err =
+        pcall(vim.pack.update, names, { offline = true, force = true, target = "lockfile" })
     if not ok then
         local changed, on_disk = false, {}
         for _, name in ipairs(names) do
@@ -163,7 +166,8 @@ function M.apply(targets)
             local fallback = vim.json.decode(raw)
             fallback.plugins = fallback.plugins or {}
             for _, name in ipairs(names) do
-                fallback.plugins[name] = fallback.plugins[name] or { src = installed[name].spec.src }
+                fallback.plugins[name] = fallback.plugins[name]
+                    or { src = installed[name].spec.src }
                 fallback.plugins[name].rev = on_disk[name]
             end
             write_file(path, vim.json.encode(fallback) .. "\n")
@@ -178,7 +182,14 @@ function M.apply(targets)
         for _, name in ipairs(names) do
             local actual = git_rev(installed[name].path, "HEAD")
             if actual ~= resolved[name] then
-                error(("Pack: %s is at %s, expected %s"):format(name, tostring(actual), resolved[name]), 2)
+                error(
+                    ("Pack: %s is at %s, expected %s"):format(
+                        name,
+                        tostring(actual),
+                        resolved[name]
+                    ),
+                    2
+                )
             end
         end
     end
@@ -196,7 +207,15 @@ function M.open_summary(result)
     end
     local lines = { "" }
     for _, item in ipairs(result.updates) do
-        table.insert(lines, ("  %s  %s -> %s (+%d)"):format(item.name, item.from:sub(1, 7), item.to:sub(1, 7), item.behind))
+        table.insert(
+            lines,
+            ("  %s  %s -> %s (+%d)"):format(
+                item.name,
+                item.from:sub(1, 7),
+                item.to:sub(1, 7),
+                item.behind
+            )
+        )
         for _, entry in ipairs(item.log) do
             table.insert(lines, "    " .. entry)
         end

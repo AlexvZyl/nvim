@@ -64,8 +64,10 @@ end
 
 function M.details(path, from, to)
     local range = from .. ".." .. to
-    local log_res = vim.system({ "git", "-C", path, "log", "--oneline", range }, { text = true }):wait()
-    local stat_res = vim.system({ "git", "-C", path, "diff", "--stat", range }, { text = true }):wait()
+    local log_res = vim.system({ "git", "-C", path, "log", "--oneline", range }, { text = true })
+        :wait()
+    local stat_res = vim.system({ "git", "-C", path, "diff", "--stat", range }, { text = true })
+        :wait()
     local log = {}
     if log_res.code == 0 and log_res.stdout and vim.trim(log_res.stdout) ~= "" then
         log = vim.split(vim.trim(log_res.stdout), "\n", { plain = true })

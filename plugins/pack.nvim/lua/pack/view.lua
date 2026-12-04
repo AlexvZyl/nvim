@@ -188,7 +188,12 @@ local function size(wanted, total, fallback)
 end
 
 local function layout(rows)
-    local width = size(config.options.width, vim.o.columns, natural_width(rows) + 4)
+    -- At least as wide as the content, so the right parts don't overflow.
+    local content_width = natural_width(rows) + 4
+    local width = math.max(
+        size(config.options.width, vim.o.columns, content_width),
+        size(content_width, vim.o.columns)
+    )
     local height = size(config.options.height, vim.o.lines, #rows + 2)
     return {
         relative = "editor",

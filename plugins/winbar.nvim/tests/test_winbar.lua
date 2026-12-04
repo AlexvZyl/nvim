@@ -44,19 +44,17 @@ function T.floating_windows_are_left_alone()
     assert(winbar == "", winbar)
 end
 
+-- Or written.
 function T.an_edit_marks_the_file_modified_until_undone()
     edit()
     press("dd")
     local edited = vim.wo.winbar
     press("<Cmd>silent undo<CR>")
-    assert(edited == "  <lua> dir/file.lua ●", edited)
-    assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
-end
-
-function T.writing_clears_the_modified_mark()
-    edit()
+    local undone = vim.wo.winbar
     press("dd")
     vim.cmd("silent write")
+    assert(edited == "  <lua> dir/file.lua ●", edited)
+    assert(undone == "  <lua> dir/file.lua", undone)
     assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
 end
 

@@ -70,13 +70,10 @@ for _, setup in ipairs({
     config("nvim-web-devicons"),
     config("oil-nvim"),
     config("gitsigns"),
-    config("leap"),
-    config("tree-sitter-manager"),
     config("lang"),
     config("statusline"),
     config("messages"),
     config("winbar"),
-    config("review"),
 }) do
     setup()
 end
@@ -93,6 +90,9 @@ local deferred = {
     end,
     config("quicker"),
     config("telescope"),
+    config("leap"),
+    config("tree-sitter-manager"),
+    config("review"),
 }
 
 vim.api.nvim_create_autocmd("VimEnter", {

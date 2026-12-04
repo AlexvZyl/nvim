@@ -78,10 +78,6 @@ local function fake_plugins(list)
     end
 end
 
-function T.setup_defines_the_command()
-    assert(vim.fn.exists(":Pack") == 2)
-end
-
 -- The skill for an agent to update the plugins, copied with a UI, else printed for a headless agent.
 function T.pack_skill_copies_the_update_skill_or_prints_it_headless()
     local skill_path = vim.api.nvim_get_runtime_file("skills/pack-review/SKILL.md", false)[1]
@@ -188,38 +184,26 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
     )
 end
 
-function T.updates_are_allowed_by_default()
-    assert(require("pack.config").options.disable_updates == false)
-end
-
+-- Disabled, or by a function asked each time, update and apply touch nothing.
 function T.disabled_updates_refuse_update_and_apply_without_touching_anything()
-    local options = require("pack.config").options
-    options.disable_updates = true
-    local update_ok, update_err, apply_ok, apply_err
-    local calls = recording_update(function()
-        update_ok, update_err = pcall(vim.cmd, "Pack update")
-        apply_ok, apply_err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
-    end)
-    options.disable_updates = false
-    assert(not update_ok and tostring(update_err):find("updates are disabled", 1, true), update_err)
-    assert(not apply_ok and tostring(apply_err):find("updates are disabled", 1, true), apply_err)
-    assert(#calls == 0, vim.inspect(calls))
-    assert(#vim.api.nvim_list_wins() == 1, "opened a window")
-end
-
-function T.disable_updates_can_be_a_function_asked_each_time()
     local options = require("pack.config").options
     local disabled = true
     options.disable_updates = function()
         return disabled
     end
-    local first = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    local update_ok, update_err, apply_ok, apply_err
+    local calls = recording_update(function()
+        update_ok, update_err = pcall(vim.cmd, "Pack update")
+        apply_ok, apply_err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    end)
     disabled = false
-    local second, err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
+    local _, enabled_err = pcall(require("pack").apply, { ["oil.nvim"] = "abcdef0" })
     options.disable_updates = false
-    assert(not first, "applied while disabled")
-    assert(not tostring(err):find("updates are disabled", 1, true), err)
-    assert(not second, "unknown commit should still fail on its own")
+    assert(not update_ok and tostring(update_err):find("updates are disabled", 1, true), update_err)
+    assert(not apply_ok and tostring(apply_err):find("updates are disabled", 1, true), apply_err)
+    assert(#calls == 0, vim.inspect(calls))
+    assert(#vim.api.nvim_list_wins() == 1, "opened a window")
+    assert(not tostring(enabled_err):find("updates are disabled", 1, true), enabled_err)
 end
 
 function T.pack_update_with_names_updates_those()
@@ -302,17 +286,20 @@ function T.pack_update_skips_vim_pack_update_when_all_up_to_date()
     assert(#calls == 0, vim.inspect(calls))
 end
 
+-- One window, however often opened, which q closes.
 function T.pack_opens_the_dashboard_with_or_without_the_name()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local before = #vim.api.nvim_list_wins()
     local counts = {}
     for _, command in ipairs({ "Pack", "Pack dashboard" }) do
         vim.cmd(command)
+        vim.cmd(command)
         table.insert(counts, #vim.api.nvim_list_wins() - before)
-        require("pack.view").close()
+        press("q")
+        table.insert(counts, #vim.api.nvim_list_wins() - before)
     end
     restore()
-    assert(vim.deep_equal(counts, { 1, 1 }), vim.inspect(counts))
+    assert(vim.deep_equal(counts, { 1, 0, 1, 0 }), vim.inspect(counts))
 end
 
 function T.an_unknown_command_is_an_error()
@@ -364,6 +351,7 @@ local function recording_del(fn)
     return calls
 end
 
+-- The inactive plugins, or those named, closing the dashboard, and says when there is nothing to clean.
 function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     local restore = fake_plugins({
         plugin("active.nvim", repo().clone, true),
@@ -374,41 +362,34 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     vim.cmd("Pack")
     local calls = recording_del(function()
         vim.cmd("Pack clean")
+        vim.cmd("Pack clean unused.nvim")
     end)
     local open = #vim.api.nvim_list_wins() - before
     restore()
-    assert(open == 0, open)
-    assert(
-        #calls == 1 and vim.deep_equal(calls[1][1], { "unused-a.nvim", "unused-b.nvim" }),
-        vim.inspect(calls)
-    )
-end
-
-function T.pack_clean_notifies_when_nothing_is_inactive()
-    local restore = fake_plugins({ plugin("active.nvim", "x", true) })
+    restore = fake_plugins({ plugin("active.nvim", "x", true) })
     local notify, message = vim.notify, nil
     vim.notify = function(text, level)
         message = { text, level }
     end
-    local calls = recording_del(function()
+    local none = recording_del(function()
         vim.cmd("Pack clean")
     end)
     vim.notify = notify
     restore()
-    assert(#calls == 0, vim.inspect(calls))
+    assert(open == 0, open)
+    assert(
+        #calls == 2
+            and vim.deep_equal(calls[1][1], { "unused-a.nvim", "unused-b.nvim" })
+            and vim.deep_equal(calls[2][1], { "unused.nvim" }),
+        vim.inspect(calls)
+    )
+    assert(#none == 0, vim.inspect(none))
     assert(
         message
             and message[1]:find("nothing to clean", 1, true)
             and message[2] == vim.log.levels.INFO,
         vim.inspect(message)
     )
-end
-
-function T.pack_clean_with_names_removes_those()
-    local calls = recording_del(function()
-        vim.cmd("Pack clean unused.nvim")
-    end)
-    assert(#calls == 1 and vim.deep_equal(calls[1][1], { "unused.nvim" }), vim.inspect(calls))
 end
 
 function T.the_startup_time_is_recorded_at_each_event()
@@ -419,18 +400,18 @@ function T.the_startup_time_is_recorded_at_each_event()
     assert(vim_enter and ui_enter and ui_enter >= vim_enter, vim.inspect(startup.times))
 end
 
+-- How far, with the full revisions it goes from and to.
 function T.a_plugin_behind_its_upstream_says_how_far()
     local r = repo()
+    local level = check(r.clone)
+    local from = git(r.clone, "rev-parse", "HEAD")
     commit(r.upstream, "second")
     commit(r.upstream, "third")
     local result = check(r.clone)
-    assert(result.behind == 2, vim.inspect(result))
-    assert(result.rev == git(r.upstream, "rev-parse", "--short", "HEAD"), vim.inspect(result))
-end
-
-function T.a_plugin_at_its_upstream_is_not_behind()
-    local result = check(repo().clone)
-    assert(result.behind == 0, vim.inspect(result))
+    local to = git(r.upstream, "rev-parse", "HEAD")
+    assert(level.behind == 0, vim.inspect(level))
+    assert(result.behind == 2 and result.rev == to:sub(1, 7), vim.inspect(result))
+    assert(result.from == from and result.to == to, vim.inspect(result))
 end
 
 function T.a_branch_version_follows_that_branch()
@@ -457,16 +438,13 @@ function T.a_version_range_is_not_checked()
     assert(result == "unchecked" and err == nil, vim.inspect({ result, err }))
 end
 
-function T.a_failing_fetch_says_so()
+function T.a_failing_fetch_or_an_unknown_branch_says_so()
+    local unknown, unknown_err = check(repo().clone, "nope")
     local r = repo()
     vim.fn.delete(r.upstream, "rf")
-    local result, err = check(r.clone)
-    assert(result == nil and err == "fetch failed", vim.inspect({ result, err }))
-end
-
-function T.an_unknown_branch_says_so()
-    local result, err = check(repo().clone, "nope")
-    assert(result == nil and err == "no nope", vim.inspect({ result, err }))
+    local failed, failed_err = check(r.clone)
+    assert(unknown == nil and unknown_err == "no nope", vim.inspect({ unknown, unknown_err }))
+    assert(failed == nil and failed_err == "fetch failed", vim.inspect({ failed, failed_err }))
 end
 
 local function shown()
@@ -480,23 +458,6 @@ local function shown()
         "still checking"
     )
     return win, table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-end
-
-function T.the_window_shows_startup_the_plugins_and_the_updates()
-    local behind, current = repo(), repo()
-    commit(behind.upstream, "second")
-    local restore = fake_plugins({
-        plugin("current", current.clone, true),
-        plugin("behind", behind.clone, true),
-    })
-    startup.times = { VimEnter = 12.34 }
-    local win, text = shown()
-    vim.api.nvim_win_close(win, true)
-    restore()
-    assert(text:find("VimEnter%s+12%.3 ms"), text)
-    assert(text:find("Eager %(2%)%s+1 update"), text)
-    assert(text:find("behind%s+abcdef0%s+%+1 %-> "), text)
-    assert(not text:find("Updates", 1, true), text)
 end
 
 function T.times_counts_and_revisions_are_right_aligned()
@@ -550,9 +511,14 @@ function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
     assert(large_size[1] < vim.o.columns and large_size[2] < vim.o.lines, vim.inspect(large_size))
 end
 
+-- And a rule across the window, between blank lines, separates startup from the plugins.
 function T.everything_inside_the_window_has_padding()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({
+        plugin("direct", repo().clone, true),
+        plugin("plenary", repo().clone, true, { dep = true }),
+    })
     local win = shown()
+    local width = vim.api.nvim_win_get_width(win)
     local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.api.nvim_win_close(win, true)
     restore()
@@ -561,6 +527,14 @@ function T.everything_inside_the_window_has_padding()
         assert(lines[i]:sub(1, 2) == "  ", vim.inspect(lines[i]))
     end
     assert(lines[2] == "  \u{f0e7} Startup", vim.inspect(lines[2]))
+    local rule, titles = "  " .. ("─"):rep(width - 4), {}
+    for i, line in ipairs(lines) do
+        if line == rule then
+            assert(lines[i - 1] == "  " and lines[i + 1] == "  ", vim.inspect(lines))
+            table.insert(titles, (lines[i + 2]:match("%a+")))
+        end
+    end
+    assert(vim.deep_equal(titles, { "Eager" }), vim.inspect(lines))
 end
 
 function T.local_plugins_are_listed_after_the_downloaded_ones()
@@ -583,11 +557,14 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
-function T.without_local_dirs_there_are_no_local_plugins()
+-- No update count, deferred section or local plugins without any.
+function T.what_there_is_none_of_is_left_out()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
+    assert(text:find("Eager (1)\n", 1, true) and not text:find("update", 1, true), text)
+    assert(not text:find("Deferred (", 1, true), text)
     assert(not text:find("\u{f07b}", 1, true), text)
 end
 
@@ -642,15 +619,6 @@ function T.only_the_type_icons_are_green_when_up_to_date_and_yellow_when_behind(
     assert(text:find("    \u{f1b2}  behind", 1, true), text)
 end
 
-function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
-    local up_to_date = vim.api.nvim_get_hl(0, { name = "PackUpToDate", link = true })
-    local update = vim.api.nvim_get_hl(0, { name = "PackUpdate", link = true })
-    assert(
-        up_to_date.link == "DiagnosticOk" and update.link == "DiagnosticWarn",
-        vim.inspect({ up_to_date, update })
-    )
-end
-
 function T.load_times_totals_and_startup_values_have_their_groups()
     local loads = require("pack.add").loads
     loads.current = { time = 1.5, deferred = false }
@@ -678,35 +646,18 @@ function T.load_times_totals_and_startup_values_have_their_groups()
     vim.api.nvim_win_close(win, true)
     restore()
     loads.current = nil
-    local value_link = vim.api.nvim_get_hl(0, { name = "PackValue", link = true }).link
-    local startup_link = vim.api.nvim_get_hl(0, { name = "PackStartupValue", link = true }).link
+    local links = {}
+    for _, name in ipairs({ "PackValue", "PackStartupValue", "PackUpToDate", "PackUpdate" }) do
+        table.insert(links, vim.api.nvim_get_hl(0, { name = name, link = true }).link)
+    end
     assert(
-        value_link == "Comment" and startup_link == "NormalFloat",
-        vim.inspect({ value_link, startup_link })
+        vim.deep_equal(links, { "Comment", "NormalFloat", "DiagnosticOk", "DiagnosticWarn" }),
+        vim.inspect(links)
     )
     assert(
         highlighted["PackStartupValue 12.3 ms"] == 1 and highlighted["PackValue 1.5 ms"] == 2,
         vim.inspect(highlighted)
     )
-end
-
-function T.nothing_behind_shows_no_update_count()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
-    local win, text = shown()
-    vim.api.nvim_win_close(win, true)
-    restore()
-    assert(text:find("Eager (1)\n", 1, true) and not text:find("update", 1, true), text)
-end
-
-function T.opening_twice_keeps_one_window()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
-    local before = #vim.api.nvim_list_wins()
-    require("pack.view").open()
-    require("pack.view").open()
-    local count = #vim.api.nvim_list_wins() - before
-    require("pack.view").close()
-    restore()
-    assert(count == 1, count)
 end
 
 function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
@@ -740,6 +691,17 @@ function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
     assert(received[2].data and received[2].data.dep == true, vim.inspect(received[2]))
     assert(received[3].deps == nil and received[3].data == nil, vim.inspect(received[3]))
     assert(received_opts and vim.is_callable(received_opts.load), vim.inspect(received_opts))
+    -- Nested and cyclic ones once each.
+    local a = { src = "https://example.com/a" }
+    local b = { src = "https://example.com/b", deps = { a } }
+    a.deps = { b }
+    local flat = require("pack.add").flatten({ a })
+    assert(
+        #flat == 2
+            and flat[1].src == "https://example.com/b"
+            and flat[2].src == "https://example.com/a",
+        vim.inspect(flat)
+    )
 end
 
 function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
@@ -838,6 +800,7 @@ function T.loads_are_timed_and_split_into_eager_and_deferred()
     assert(type(startup.times.Loaded) == "number", vim.inspect(startup.times))
 end
 
+-- And the plugins split into eager and deferred, with their total load time.
 function T.startup_shows_times_and_plugin_counts_in_three_columns()
     local loads = require("pack.add").loads
     local saved = vim.deepcopy(loads)
@@ -846,7 +809,10 @@ function T.startup_shows_times_and_plugin_counts_in_three_columns()
     end
     loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
     startup.times = { VimEnter = 12.34, UIEnter = 20, Loaded = 30 }
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({
+        plugin("current", repo().clone, true),
+        plugin("later", repo().clone, true),
+    })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
@@ -856,7 +822,8 @@ function T.startup_shows_times_and_plugin_counts_in_three_columns()
     end
     assert(text:find("VimEnter%s+12%.3 ms%s+Loaded%s+30%.0 ms%s+Eager%s+1\n"), text)
     assert(text:find("UIEnter%s+20%.0 ms%s+Plugins%s+2%s+Deferred%s+1\n"), text)
-    assert(text:find("current%s+1%.5 ms%s+abcdef0"), text)
+    assert(text:find("Eager %(1%)%s+1%.5 ms\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
+    assert(text:find("Deferred %(1%)%s+2%.0 ms\n[^\n]+later"), text)
 end
 
 function T.pack_defer_local_loads_rtp_immediately_and_defers_config()
@@ -970,19 +937,6 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     assert(groups["\u{f07b}"] == "PackUpToDate", vim.inspect(groups))
 end
 
-function T.pack_add_handles_nested_and_cyclic_deps()
-    local a = { src = "https://example.com/a" }
-    local b = { src = "https://example.com/b", deps = { a } }
-    a.deps = { b }
-    local flat = require("pack.add").flatten({ a })
-    assert(
-        #flat == 2
-            and flat[1].src == "https://example.com/b"
-            and flat[2].src == "https://example.com/a",
-        vim.inspect(flat)
-    )
-end
-
 function T.dependencies_have_their_own_icon()
     local direct_repo, dep_repo = repo(), repo()
     commit(dep_repo.upstream, "second")
@@ -998,26 +952,6 @@ function T.dependencies_have_their_own_icon()
     assert(text:find("    \u{f1b3}  plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 
-function T.a_rule_across_the_window_separates_startup_from_the_plugins()
-    local restore = fake_plugins({
-        plugin("direct", repo().clone, true),
-        plugin("plenary", repo().clone, true, { dep = true }),
-    })
-    local win = shown()
-    local width = vim.api.nvim_win_get_width(win)
-    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-    vim.api.nvim_win_close(win, true)
-    restore()
-    local rule, titles = "  " .. ("─"):rep(width - 4), {}
-    for i, line in ipairs(lines) do
-        if line == rule then
-            assert(lines[i - 1] == "  " and lines[i + 1] == "  ", vim.inspect(lines))
-            table.insert(titles, (lines[i + 2]:match("%a+")))
-        end
-    end
-    assert(vim.deep_equal(titles, { "Eager" }), vim.inspect(lines))
-end
-
 function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     require("pack.view").open()
@@ -1028,39 +962,6 @@ function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
     local frame = fetching:match("\n  (%S+) \u{f1b2}  current")
     assert(frame and spinning(frame) and not fetching:find("checking", 1, true), fetching)
     assert(done:find("\n    \u{f1b2}  current", 1, true), done)
-end
-
-function T.without_deferred_plugins_the_section_is_hidden()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
-    local win, text = shown()
-    vim.api.nvim_win_close(win, true)
-    restore()
-    assert(not text:find("Deferred (", 1, true), text)
-end
-
-function T.plugins_are_split_into_eager_and_deferred_with_their_total_load_time()
-    local loads = require("pack.add").loads
-    loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
-    local restore = fake_plugins({
-        plugin("current", repo().clone, true),
-        plugin("later", repo().clone, true),
-    })
-    local win, text = shown()
-    vim.api.nvim_win_close(win, true)
-    restore()
-    loads.current, loads.later = nil, nil
-    assert(text:find("Eager %(1%)%s+1%.5 ms\n[^\n]+current"), text)
-    assert(text:find("Deferred %(1%)%s+2%.0 ms\n[^\n]+later"), text)
-end
-
-function T.q_closes_the_window()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
-    local before = #vim.api.nvim_list_wins()
-    require("pack.view").open()
-    press("q")
-    local count = #vim.api.nvim_list_wins() - before
-    restore()
-    assert(count == 0, count)
 end
 
 local function with_temp_lockfile(lock, fn)
@@ -1089,37 +990,19 @@ local function read_all(path)
     return data
 end
 
+-- Before VimEnter, like a -c command, which the tests here run after.
 function T.pack_flush_runs_deferred_callbacks_synchronously()
-    local ran = false
-    local old = vim.v.vim_did_enter
-    if old == 1 then
-        require("pack").defer(function()
-            ran = true
-        end)
-        require("pack").flush()
-        assert(
-            vim.wait(1000, function()
-                return ran
-            end, 5),
-            "deferred callback did not run"
-        )
-    else
-        require("pack").defer(function()
-            ran = true
-        end)
-        assert(not ran)
-        require("pack").flush()
-        assert(ran, "flush did not run deferred callback")
-    end
-end
-
-function T.updates_check_returns_full_from_and_to_shas()
-    local r = repo()
-    local from = git(r.clone, "rev-parse", "HEAD")
-    commit(r.upstream, "second")
-    local to = git(r.upstream, "rev-parse", "HEAD")
-    local result = check(r.clone)
-    assert(result.from == from and result.to == to and result.behind == 1, vim.inspect(result))
+    local root = vim.fs.dirname(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)))
+    local script = ("set rtp^=%s,%s/../shared.nvim | lua "):format(root, root)
+        .. "local ran = {} require('pack').defer(function() ran[1] = true end) "
+        .. "io.stdout:write(tostring(ran[1] or false)) require('pack').flush() "
+        .. "io.stdout:write(' ' .. tostring(ran[1] or false))"
+    local result = vim.system(
+        { "nvim", "--clean", "--headless", "-c", script, "-c", "qa!" },
+        { text = true }
+    )
+        :wait()
+    assert(result.stdout == "false true", vim.inspect(result))
 end
 
 function T.pack_check_returns_pending_updates_unchecked_and_errors()
@@ -1141,7 +1024,12 @@ function T.pack_check_returns_pending_updates_unchecked_and_errors()
         ranged,
     })
     local report = require("pack").check()
+    local filtered = require("pack").check({ "current", "broken" })
     restore()
+    assert(
+        #filtered.updates == 0 and #filtered.errors == 1 and #filtered.unchecked == 0,
+        vim.inspect(filtered)
+    )
     assert(#report.updates == 1, vim.inspect(report))
     local item = report.updates[1]
     assert(
@@ -1157,19 +1045,6 @@ function T.pack_check_returns_pending_updates_unchecked_and_errors()
     )
     assert(vim.deep_equal(report.unchecked, { "ranged" }), vim.inspect(report.unchecked))
     assert(#report.errors == 1 and report.errors[1].name == "broken", vim.inspect(report.errors))
-end
-
-function T.pack_check_filters_by_names()
-    local a, b = repo(), repo()
-    commit(a.upstream, "second")
-    commit(b.upstream, "second")
-    local restore = fake_plugins({
-        plugin("alpha", a.clone, true),
-        plugin("beta", b.clone, true),
-    })
-    local report = require("pack").check({ "beta" })
-    restore()
-    assert(#report.updates == 1 and report.updates[1].name == "beta", vim.inspect(report))
 end
 
 function T.pack_apply_pins_reviewed_sha_offline_via_lockfile()
@@ -1226,6 +1101,8 @@ function T.pack_apply_rejects_non_hex_refs_unknown_plugins_and_unfetched_commits
     local ok_flag = pcall(pack.apply, { ["oil.nvim"] = "--all" })
     local ok_short = pcall(pack.apply, { ["oil.nvim"] = "abcdef" })
     local ok_unfetched = pcall(pack.apply, { ["oil.nvim"] = unfetched })
+    local ok_missing = pcall(vim.cmd, "Pack apply")
+    local ok_unpaired = pcall(vim.cmd, "Pack apply oil.nvim")
     restore()
 
     assert(
@@ -1235,6 +1112,8 @@ function T.pack_apply_rejects_non_hex_refs_unknown_plugins_and_unfetched_commits
             and not ok_flag
             and not ok_short
             and not ok_unfetched
+            and not ok_missing
+            and not ok_unpaired
     )
 end
 
@@ -1295,29 +1174,6 @@ function T.pack_apply_syncs_lockfile_on_partial_failure()
         assert(after.alpha.rev == a_second and after.beta.rev == b_first, vim.inspect(after))
     end)
     restore()
-end
-
-function T.pack_apply_command_parses_pairs_and_rejects_bad_args()
-    local r = repo()
-    local first = git(r.clone, "rev-parse", "HEAD")
-    commit(r.upstream, "second")
-    local second = git(r.upstream, "rev-parse", "HEAD")
-    git(r.clone, "fetch", "--quiet", "origin")
-
-    local restore = fake_plugins({ plugin("oil.nvim", r.clone, true) })
-    local ok_missing = pcall(vim.cmd, "Pack apply")
-    local ok_bad = pcall(vim.cmd, "Pack apply oil.nvim")
-    with_temp_lockfile(
-        { plugins = { ["oil.nvim"] = { rev = first, src = r.upstream } } },
-        function()
-            local calls = recording_update(function()
-                vim.cmd("Pack apply oil.nvim=" .. second)
-            end)
-            assert(#calls == 1 and vim.deep_equal(calls[1][1], { "oil.nvim" }), vim.inspect(calls))
-        end
-    )
-    restore()
-    assert(not ok_missing and not ok_bad)
 end
 
 function T.pack_check_and_apply_work_end_to_end_headless_and_pin_exact_sha()

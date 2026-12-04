@@ -34,7 +34,7 @@ function T.the_config_starts_without_errors()
     assert(config.errors == "", config.errors)
 end
 
--- Lazy resets the runtimepath when it sets up, which the config's own plugin must survive.
+-- The config's own plugin must stay on the runtimepath after the plugins are set up.
 function T.the_config_stays_on_the_runtimepath_with_its_after()
     assert(ok and config.alex_on_rtp and config.alex_after_on_rtp, vim.inspect(config))
 end

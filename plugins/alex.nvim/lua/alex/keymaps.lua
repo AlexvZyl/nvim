@@ -42,7 +42,7 @@ function M.init()
     M.editing()
     M.lsp()
     M.treesitter_textobjects()
-    M.lazy()
+    M.pack()
 
     -- Lazyload dependents:
     M.telescope()
@@ -82,8 +82,10 @@ function M.lsp()
     end, default_settings)
 end
 
-function M.lazy()
-    keymap(n, "<leader>l", "<Cmd>Lazy<CR>", default_settings)
+function M.pack()
+    keymap(n, "<leader>l", function()
+        vim.pack.update()
+    end, default_settings)
 end
 
 function M.no_neck_pain()

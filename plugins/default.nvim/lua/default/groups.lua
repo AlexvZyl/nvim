@@ -101,10 +101,6 @@ return {
     -- Todo comments
     TodoFgTODO = { fg = P.cyan, bold = true },
 
-    -- Lazy.
-    LazyProgressDone = { fg = P.green },
-    LazyTaskOutput = { bg = P.bg },
-
     -- Hacky stuff
     luaParenError = { link = "Normal" },
     markdownError = { link = "Normal" },

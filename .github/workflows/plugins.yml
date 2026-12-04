@@ -45,6 +45,6 @@ jobs:
           exit $status
       - name: Install
         run: nvim --clean --headless -c "luafile tests/install.lua"
-      # Installs the config's plugins with lazy first.
+      # Installs the config's plugins with vim.pack first.
       - name: Config
         run: nvim --clean --headless -c "luafile tests/config.lua"

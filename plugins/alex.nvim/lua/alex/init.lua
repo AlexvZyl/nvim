@@ -6,6 +6,6 @@ end
 
 require("alex.cwd")
 require("alex.options")
-require("alex.lazy")
+require("alex.pack")
 require("alex.native")
 require("alex.keymaps")

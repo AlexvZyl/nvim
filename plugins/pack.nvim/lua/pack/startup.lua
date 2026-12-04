@@ -12,9 +12,16 @@ function M.start()
             group = vim.api.nvim_create_augroup("pack.startup." .. event, { clear = true }),
             once = true,
             callback = function()
-                M.times[event] = (vim.uv.hrtime() - started) / 1e6
+                M.mark(event)
             end,
         })
+    end
+end
+
+-- Records the time since setup under that name.
+function M.mark(name)
+    if started then
+        M.times[name] = (vim.uv.hrtime() - started) / 1e6
     end
 end
 

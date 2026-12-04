@@ -1,12 +1,56 @@
 local config = require("pack.config")
+local startup = require("pack.startup")
 
 local M = {}
 
 M.locals = {}
+-- Milliseconds each plugin took to load and configure, and whether it was deferred.
+M.loads = {}
 
 -- Builds by source, and what was installed or updated before its build was known.
 local builds, changed_without_build, build_armed = {}, {}, false
-local deferred, defer_armed = {}, false
+local deferred, defer_armed, deferring = {}, false, false
+
+-- Adds the time since start to the plugin's load, marking when the deferred ones finished.
+local function record(name, start)
+    local load = M.loads[name] or { time = 0, deferred = deferring }
+    load.time = load.time + (vim.uv.hrtime() - start) / 1e6
+    M.loads[name] = load
+    if load.deferred then
+        startup.mark("Loaded")
+    end
+end
+
+local function timed_config(name, fn)
+    local start = vim.uv.hrtime()
+    fn()
+    record(name, start)
+end
+
+-- The default load of vim.pack, timed: packadd, and after/plugin once past startup.
+local function timed_load(bang)
+    return function(plug)
+        local start = vim.uv.hrtime()
+        vim.cmd.packadd({
+            vim.fn.escape(plug.spec.name, " "),
+            bang = bang,
+            magic = { file = false },
+        })
+        if vim.v.vim_did_enter == 1 and not bang then
+            for _, path in
+                ipairs(vim.fn.glob(plug.path .. "/after/plugin/**/*.{vim,lua}", false, true))
+            do
+                vim.cmd.source({ path, magic = { file = false } })
+            end
+        end
+        record(plug.spec.name, start)
+    end
+end
+
+-- The name vim.pack gives a plugin: its own, else the last part of the source.
+local function name_of(entry)
+    return entry.name or entry.src:gsub("%.git$", ""):match("[^/]+$")
+end
 
 local function expand(src)
     if type(src) == "string" and not src:find("://", 1, true) then
@@ -161,6 +205,13 @@ function M.flush()
 end
 
 function M.defer(fn)
+    local inner = fn
+    fn = function()
+        deferring = true
+        local ok, err = pcall(inner)
+        deferring = false
+        assert(ok, err)
+    end
     if vim.v.vim_did_enter == 1 then
         vim.schedule(fn)
         return
@@ -239,9 +290,7 @@ end
 
 function M.add_local(specs)
     for _, item in ipairs(load_locals(specs)) do
-        if item.config then
-            item.config()
-        end
+        timed_config(item.name, item.config or function() end)
     end
 end
 
@@ -249,9 +298,7 @@ function M.defer_local(specs)
     local items = load_locals(specs)
     M.defer(function()
         for _, item in ipairs(items) do
-            if item.config then
-                item.config()
-            end
+            timed_config(item.name, item.config or function() end)
         end
     end)
 end
@@ -270,11 +317,15 @@ function M.add_remote(specs, opts)
         end
     end
     if #remote > 0 then
-        vim.pack.add(remote, vim.tbl_extend("force", { load = true, confirm = false }, opts or {}))
+        opts = vim.tbl_extend("force", { load = true, confirm = false }, opts or {})
+        if not vim.is_callable(opts.load) then
+            opts.load = timed_load(not opts.load)
+        end
+        vim.pack.add(remote, opts)
     end
     for _, item in ipairs(ordered) do
         if item.meta.config then
-            item.meta.config()
+            timed_config(name_of(item.entry), item.meta.config)
         end
     end
 end

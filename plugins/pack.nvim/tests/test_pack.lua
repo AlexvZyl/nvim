@@ -514,13 +514,15 @@ function T.times_counts_and_revisions_are_right_aligned()
 end
 
 function T.the_window_is_thirty_percent_wide_and_as_high_as_the_content_by_default()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore, columns = fake_plugins({ plugin("current", repo().clone, true) }), vim.o.columns
+    vim.o.columns = 200
     local win = shown()
     local width, height = vim.api.nvim_win_get_width(win), vim.api.nvim_win_get_height(win)
     local line_count = vim.api.nvim_buf_line_count(0)
     vim.api.nvim_win_close(win, true)
+    vim.o.columns = columns
     restore()
-    assert(width == 30 and height == line_count, vim.inspect({ width, height, line_count }))
+    assert(width == 60 and height == line_count, vim.inspect({ width, height, line_count }))
 end
 
 function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
@@ -676,7 +678,7 @@ function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
     assert(received[1].version == "v2" and received[1].data == nil, vim.inspect(received[1]))
     assert(received[2].data and received[2].data.dep == true, vim.inspect(received[2]))
     assert(received[3].deps == nil and received[3].data == nil, vim.inspect(received[3]))
-    assert(received_opts and received_opts.load == true, vim.inspect(received_opts))
+    assert(received_opts and vim.is_callable(received_opts.load), vim.inspect(received_opts))
 end
 
 function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
@@ -701,7 +703,7 @@ function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
     )
     assert(received[3].src == "https://codeberg.org/andyg/leap.nvim", vim.inspect(received[3]))
     assert(
-        received_opts.load == true and received_opts.confirm == false,
+        vim.is_callable(received_opts.load) and received_opts.confirm == false,
         vim.inspect(received_opts)
     )
 end
@@ -750,6 +752,51 @@ function T.pack_add_remote_runs_configs_and_defer_remote_waits_for_vim_enter()
     assert(done, vim.inspect(ran))
     assert(vim.deep_equal(ran, { "dep", "parent", "later" }), vim.inspect(ran))
     assert(#added == 3 and added[3] == "https://github.com/owner/later", vim.inspect(added))
+end
+
+function T.loads_are_timed_and_split_into_eager_and_deferred()
+    local add, loads = vim.pack.add, require("pack.add").loads
+    vim.pack.add = function() end
+    require("pack").add_remote({ { "owner/eager.nvim", config = function() end } })
+    require("pack").defer_remote({ { "owner/later.nvim", config = function() end } })
+    local done = vim.wait(1000, function()
+        return loads["later.nvim"] ~= nil
+    end, 5)
+    vim.pack.add = add
+    assert(done, vim.inspect(loads))
+    assert(
+        type(loads["eager.nvim"].time) == "number" and not loads["eager.nvim"].deferred,
+        vim.inspect(loads)
+    )
+    assert(loads["later.nvim"].deferred, vim.inspect(loads))
+    local dir = vim.fn.tempname() .. "/bare.nvim"
+    vim.fn.mkdir(dir, "p")
+    require("pack").add_local({ dir })
+    require("pack.add").locals["bare.nvim"] = nil
+    assert(loads["bare.nvim"] and not loads["bare.nvim"].deferred, vim.inspect(loads))
+    assert(type(startup.times.Loaded) == "number", vim.inspect(startup.times))
+end
+
+function T.startup_shows_times_and_plugin_counts_in_two_columns()
+    local loads = require("pack.add").loads
+    local saved = vim.deepcopy(loads)
+    for name in pairs(saved) do
+        loads[name] = nil
+    end
+    loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
+    startup.times = { VimEnter = 12.34, UIEnter = 20, Loaded = 30 }
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    loads.current, loads.later = nil, nil
+    for name, load in pairs(saved) do
+        loads[name] = load
+    end
+    assert(text:find("VimEnter%s+12%.3 ms%s+Plugins%s+2\n"), text)
+    assert(text:find("UIEnter%s+20%.0 ms%s+Eager%s+1\n"), text)
+    assert(text:find("Loaded%s+30%.0 ms%s+Deferred%s+1\n"), text)
+    assert(text:find("current%s+1%.5 ms%s+abcdef0"), text)
 end
 
 function T.pack_defer_local_loads_rtp_immediately_and_defers_config()

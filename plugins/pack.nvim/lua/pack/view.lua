@@ -56,6 +56,27 @@ end
 -- Marks a row drawn as a line across the window, between sections.
 local rule = "─"
 
+-- The plugin's load time, right-justified to that width.
+local function load_time(name, width)
+    local load = require("pack.add").loads[name]
+    return ("%" .. width .. "s"):format(load and milliseconds(load.time) or "")
+end
+
+-- The startup times beside the plugin counts, two columns of label and value.
+local function startup_grid()
+    local plugins_count, deferred_count = 0, 0
+    for _, load in pairs(require("pack.add").loads) do
+        plugins_count = plugins_count + 1
+        deferred_count = deferred_count + (load.deferred and 1 or 0)
+    end
+    local times = startup.times
+    return {
+        { "VimEnter", milliseconds(times.VimEnter), "Plugins", plugins_count },
+        { "UIEnter", milliseconds(times.UIEnter), "Eager", plugins_count - deferred_count },
+        { "Loaded", milliseconds(times.Loaded), "Deferred", deferred_count },
+    }
+end
+
 local function heading(icon, text)
     return icon and icon ~= "" and (icon .. " " .. text) or text
 end
@@ -73,14 +94,22 @@ local function content(list, results, checking, locals, updating)
     end
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
-    add("  VimEnter", nil, milliseconds(startup.times.VimEnter))
-    add("  UIEnter", nil, milliseconds(startup.times.UIEnter))
+    for _, cells in ipairs(startup_grid()) do
+        add(("  %-9s%9s"):format(cells[1], cells[2]), nil, ("%-9s%4d"):format(cells[3], cells[4]))
+    end
     separate()
     local direct, deps = {}, {}
-    local version_width = 0
+    local version_width, time_width = 0, 0
     for _, plugin in ipairs(list) do
         version_width = math.max(version_width, #version(plugin))
+        time_width = math.max(time_width, #vim.trim(load_time(plugin.spec.name, 0)))
         table.insert(is_dep(plugin) and deps or direct, plugin)
+    end
+    for _, name in ipairs(locals) do
+        time_width = math.max(time_width, #vim.trim(load_time(name, 0)))
+    end
+    local time_part = function(name)
+        return time_width > 0 and load_time(name, time_width) .. "  " or ""
     end
     local function add_section(section_icon, title, items)
         local updates_count, updated_count, is_updating = 0, 0, false
@@ -133,7 +162,7 @@ local function content(list, results, checking, locals, updating)
             local ver = version_width > 0
                     and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
-            add(("  %s %s"):format(icon, name), group, { ver .. rev, status })
+            add(("  %s %s"):format(icon, name), group, { time_part(name) .. ver .. rev, status })
         end
     end
     add_section(icons.downloaded, "Downloaded", direct)
@@ -144,7 +173,7 @@ local function content(list, results, checking, locals, updating)
     separate()
     add(heading(icons.locals, ("Local (%d)"):format(#locals)), "PackTitle")
     for _, name in ipairs(locals) do
-        add(("  %s %s"):format(icons.empty, name))
+        add(("  %s %s"):format(icons.empty, name), nil, vim.trim(time_part(name)))
     end
     return rows
 end

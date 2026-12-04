@@ -89,6 +89,8 @@ local function startup_grid()
             value_width = math.max(value_width, #cells[column][2])
         end
         for _, cells in ipairs(grid) do
+            cells.values = cells.values or {}
+            table.insert(cells.values, cells[column][2])
             cells[column] = ("%-" .. label_width + 2 .. "s%" .. value_width .. "s"):format(
                 unpack(cells[column])
             )
@@ -101,11 +103,12 @@ local function heading(icon, text)
     return icon and icon ~= "" and (icon .. " " .. text) or text
 end
 
--- The rows as { left, right, group }, the right part aligned to the edge and the group over the whole line.
+-- The rows as { left, right, group, values }: the right part aligned to the edge, the group over the whole
+-- line, and the values, left to right, highlighted as such.
 local function content(list, results, checking, locals, updating)
     local rows = {}
-    local function add(left, group, right)
-        table.insert(rows, { left, right or "", group })
+    local function add(left, group, right, values)
+        table.insert(rows, { left, right or "", group, values })
     end
     local function separate()
         add("")
@@ -115,7 +118,7 @@ local function content(list, results, checking, locals, updating)
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
     for _, cells in ipairs(startup_grid()) do
-        add(cells)
+        add(cells, nil, nil, cells.values)
     end
     separate()
     -- Local plugins as entries like the downloaded ones, without a revision.
@@ -174,7 +177,12 @@ local function content(list, results, checking, locals, updating)
                 return part ~= ""
             end)
             :join("  ")
-        add(heading(section_icon, ("%s (%d)"):format(title, #items)), "PackTitle", right)
+        add(
+            heading(section_icon, ("%s (%d)"):format(title, #items)),
+            "PackTitle",
+            right,
+            { total and milliseconds(total) }
+        )
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
             local rev = plugin.is_local and (" "):rep(7) or short_rev(plugin.rev)
@@ -207,7 +215,8 @@ local function content(list, results, checking, locals, updating)
             add(
                 ("  %s  %s %s"):format(icon, type_icon, name),
                 group,
-                { time .. ver .. rev, status }
+                { time .. ver .. rev, status },
+                { vim.trim(time) }
             )
         end
     end
@@ -328,13 +337,29 @@ local function render()
         content(state.list, state.results, state.checking, state.locals, state.updating)
     )
     local win_layout = layout(rows)
+    local lines = lines_of(rows, win_layout.width)
     vim.bo[state.buf].modifiable = true
-    vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines_of(rows, win_layout.width))
+    vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines)
     vim.bo[state.buf].modifiable = false
     vim.api.nvim_buf_clear_namespace(state.buf, namespace, 0, -1)
     for i, row in ipairs(rows) do
         if row[3] then
             vim.api.nvim_buf_set_extmark(state.buf, namespace, i, 0, { line_hl_group = row[3] })
+        end
+        -- Each value is found after the one before it, as they are in order.
+        local from = 1
+        for _, value in ipairs(row[4] or {}) do
+            local first, last = lines[i + 1]:find(value, from, true)
+            if value ~= "" and first then
+                vim.api.nvim_buf_set_extmark(
+                    state.buf,
+                    namespace,
+                    i,
+                    first - 1,
+                    { end_col = last, hl_group = "PackValue" }
+                )
+                from = last + 1
+            end
         end
     end
     if state.win and vim.api.nvim_win_is_valid(state.win) then

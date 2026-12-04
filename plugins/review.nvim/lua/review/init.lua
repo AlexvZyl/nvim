@@ -99,6 +99,11 @@ M.prev_thread = forge_call("jump", false)
 M.next_thread_end = forge_call("jump", true, true)
 M.prev_thread_end = forge_call("jump", false, true)
 
+-- Submits the pending review as comment, approve or request_changes, with the body.
+M.submit = when_threads(function(forge, event, body)
+    forge.submit(event, body)
+end)
+
 M.pick_threads = when_threads(function(_, opts)
     require("telescope").load_extension("review").pick_threads(opts)
 end)
@@ -280,6 +285,20 @@ function M.setup(opts)
         vim.api.nvim_create_user_command("ReviewThreads", M.threads, {})
         vim.api.nvim_create_user_command("ReviewReply", M.reply, {})
         vim.api.nvim_create_user_command("ReviewComment", M.comment, {})
+        vim.api.nvim_create_user_command("ReviewSubmit", function(args)
+            local event, body = args.args:match("^(%S*)%s*(.-)$")
+            M.submit(event ~= "" and event or nil, body)
+        end, {
+            nargs = "*",
+            complete = function(lead, line)
+                -- Only the event, the first argument.
+                if line:match("^%S+%s+%S*$") then
+                    return vim.tbl_filter(function(event)
+                        return vim.startswith(event, lead)
+                    end, { "approve", "comment", "request_changes" })
+                end
+            end,
+        })
     end
 end
 

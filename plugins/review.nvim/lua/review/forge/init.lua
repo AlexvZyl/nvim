@@ -322,6 +322,33 @@ M.comment = guarded(function()
     end
 end)
 
+local review_events =
+    { comment = "COMMENT", approve = "APPROVE", request_changes = "REQUEST_CHANGES" }
+
+-- Submits our pending review as the event, by default comment, then loads its threads, as they are no longer pending.
+M.submit = guarded(function(event, body)
+    if config.options.forge.comment_mode ~= "review" or not state.integration.submit then
+        return warn('Submitting needs forge.comment_mode = "review", on GitHub')
+    end
+    event = event or "comment"
+    if not review_events[event] then
+        return warn(
+            ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
+        )
+    end
+    state.integration:submit(
+        review_events[event],
+        body or "",
+        guarded(function(submitted, reason)
+            if not submitted then
+                return warn(reason)
+            end
+            vim.notify("Submitted the review", vim.log.levels.INFO)
+            M.load()
+        end)
+    )
+end)
+
 -- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.
 function M.located()
     -- Each file read and diffed once, for all its threads.

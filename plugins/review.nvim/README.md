@@ -64,6 +64,7 @@ require("review").setup({
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter in normal mode posts it, q keeps the draft. |
 | `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter in normal mode posts it, q keeps the draft, or drops it when empty. |
+| `:ReviewSubmit [event] [body]` | `require("review").submit(event, body)` | Submits the pending review as `comment`, `approve` or `request_changes`, with `comment_mode = "review"`. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps to the start of the next or previous thread, like `]m`, the one the cursor is in too. |
 | - | `require("review").next_thread_end()` / `prev_thread_end()` | Steps to the end of the next or previous thread, like `]M`, the one the cursor is in too. |

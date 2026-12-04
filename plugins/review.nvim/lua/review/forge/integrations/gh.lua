@@ -165,16 +165,28 @@ mutation($review: ID!, $thread: ID!, $body: String!) {
 }
 ]]):format(COMMENT_FIELDS)
 
+local SUBMIT = [[
+mutation($review: ID!, $event: PullRequestReviewEvent!, $body: String!) {
+  submitPullRequestReview(input: { pullRequestReviewId: $review, event: $event, body: $body }) {
+    clientMutationId
+  }
+}
+]]
+
 local function graphql(query, ...)
     return api("graphql", "-f", "query=" .. query, ...)
 end
 
--- Calls back with the id of our pending review on the pull request, started when there is none, or nil and why.
-function Gh:pending_review(callback)
+-- Calls back with the id of our pending review on the pull request, started when there is none unless only found,
+-- or nil and why.
+function Gh:pending_review(callback, only_found)
     self:on_pull(function(result, reason)
         local found = result and ((result.data.node or {}).reviews or {}).nodes[1]
-        if not result or found then
-            return callback(found and found.id, reason)
+        if not result or found or only_found then
+            return callback(
+                found and found.id,
+                reason or (not found and "No pending review to submit")
+            )
         end
         self:run(graphql(START_REVIEW, "-f", "pull=" .. self.pull.id), function(started, why)
             callback(started and started.data.addPullRequestReview.pullRequestReview.id, why)
@@ -192,6 +204,27 @@ function Gh:in_review(callback, command_of)
         end
         self:run(command_of(review), callback)
     end)
+end
+
+-- Submits our pending review as the event, like "APPROVE", with the body.
+function Gh:submit(event, body, callback)
+    self:pending_review(function(review, reason)
+        if not review then
+            return callback(nil, reason)
+        end
+        local command = graphql(
+            SUBMIT,
+            "-f",
+            "review=" .. review,
+            "-f",
+            "event=" .. event,
+            "-f",
+            "body=" .. body
+        )
+        self:run(command, function(result, why)
+            callback(result and true, why)
+        end)
+    end, true)
 end
 
 function Gh:reply(thread, body, callback)

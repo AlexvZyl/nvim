@@ -10,6 +10,7 @@
 
 ---@class review.Integration
 ---@field author string? Who our comments are by, so they can be edited
+---@field submit fun(self: review.Integration, event: string, body: string, callback: fun(submitted: boolean?, reason: string?))? Submits our pending review, where the forge has them
 local Integration = {}
 Integration.__index = Integration
 

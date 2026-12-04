@@ -290,6 +290,32 @@ function T.gh_comments_into_the_pending_review()
     assert(reply.id == 12 and reply.author == "me", vim.inspect(reply))
 end
 
+-- Submits our pending review as the event with the body, and says when there is none rather than starting one.
+function T.gh_submits_the_pending_review()
+    local gh, commands = faked("gh", {
+        gh_response({}),
+        { data = { node = { reviews = { nodes = { { id = "R_1" } } } } } },
+        { data = { submitPullRequestReview = {} } },
+        { data = { node = { reviews = { nodes = {} } } } },
+    }, { comment_mode = "review" })
+    called(function(callback)
+        gh:threads("feature", "main", callback)
+    end)
+    local submitted = called(function(callback)
+        gh:submit("APPROVE", "LGTM", callback)
+    end)
+    local none = called(function(callback)
+        gh:submit("COMMENT", "", callback)
+    end)
+    assert(#commands == 4, vim.inspect(commands))
+    assert(mentions(commands[3], "submitPullRequestReview"), vim.inspect(commands[3]))
+    for _, field in ipairs({ "review=R_1", "event=APPROVE", "body=LGTM" }) do
+        assert(has(commands[3], field), vim.inspect(commands[3]))
+    end
+    assert(submitted[1] == true, vim.inspect(submitted))
+    assert(none[1] == nil and none[2] == "No pending review to submit", vim.inspect(none))
+end
+
 -- At the pull request's head when the file is the same there, as GitHub takes only its commits. Else says to push.
 function T.gh_starts_threads_at_the_pull_requests_head()
     local git, run = require("review.git"), require("review.git").run

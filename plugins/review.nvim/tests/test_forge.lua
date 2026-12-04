@@ -1267,6 +1267,51 @@ function T.starting_without_a_pull_request_warns_once()
     assert(#warnings == 1 and warnings[1].level == vim.log.levels.WARN, vim.inspect(messages))
 end
 
+-- Only in review mode, as direct comments have no review to submit, then as the event and loading what it made public.
+function T.submitting_sends_the_pending_review_in_review_mode()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local integration, submitted, loads = assert(forge().integration), {}, 0
+    integration.submit = function(_, event, body, callback)
+        table.insert(submitted, { event, body })
+        callback(true)
+    end
+    local threads = integration.threads
+    integration.threads = function(...)
+        loads = loads + 1
+        threads(...)
+    end
+    local messages = notified(function()
+        require("review").submit("approve", "LGTM")
+        config.options.forge.comment_mode = "review"
+        require("review").submit("merge")
+        require("review").submit("approve", "LGTM")
+        require("review").submit()
+        vim.wait(1000, function()
+            return loads == 2
+        end)
+    end)
+    config.options.forge.comment_mode = "direct"
+    finish()
+    assert(
+        vim.deep_equal(submitted, { { "APPROVE", "LGTM" }, { "COMMENT", "" } }),
+        vim.inspect(submitted)
+    )
+    assert(loads == 2, loads)
+    local texts = vim.tbl_map(function(message)
+        return message.message
+    end, messages)
+    assert(
+        vim.deep_equal(texts, {
+            'Submitting needs forge.comment_mode = "review", on GitHub',
+            "Unknown review event: merge, use comment, approve or request_changes",
+            "Submitted the review",
+            "Submitted the review",
+        }),
+        vim.inspect(texts)
+    )
+end
+
 -- Given as a class, like one of the config's own.
 function T.an_integration_can_be_given_as_a_class()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

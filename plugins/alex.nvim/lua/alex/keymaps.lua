@@ -87,6 +87,7 @@ function M.pack()
     keymap(n, "<leader>l", function()
         vim.pack.update()
     end, default_settings)
+    keymap(n, "<leader>p", "<Cmd>Pack<CR>", default_settings)
 end
 
 function M.no_neck_pain()

@@ -1,0 +1,16 @@
+local defaults = {
+    -- Milliseconds a message stays.
+    timeout = 4000,
+    cmdline = {
+        -- A share of the editor width, or columns when above 1, at most up to the right edge.
+        width = 0.5,
+        -- Columns from the left the cmdline starts at, or a function giving them.
+        offset = 0,
+        -- Columns before and after the text.
+        padding = { left = 2, right = 2 },
+        -- Shown instead of the ':', or false to keep it.
+        icon = "\u{eb70}",
+    },
+}
+
+return require("shared.plugin").config(defaults)

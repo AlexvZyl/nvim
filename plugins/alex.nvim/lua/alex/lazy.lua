@@ -158,6 +158,15 @@ local plugins = {
         end,
     },
     {
+        dir = require("alexvzyl").path("messages"),
+        name = "messages.nvim",
+        lazy = false,
+        dependencies = { "shared.nvim" },
+        config = function()
+            require("alex.plugins.messages")
+        end,
+    },
+    {
         dir = require("alexvzyl").path("winbar"),
         name = "winbar.nvim",
         lazy = false,

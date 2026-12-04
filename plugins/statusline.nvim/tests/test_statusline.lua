@@ -152,6 +152,11 @@ function T.an_unknown_mode_shows_once_as_an_error()
     assert(#messages == 1 and messages[1]:find("?", 1, true), vim.inspect(messages))
 end
 
+function T.the_mode_width_is_the_width_of_its_segment()
+    local width = vim.fn.strdisplaywidth(" \u{e62b} NORMAL ")
+    assert(statusline.mode_width() == width, statusline.mode_width())
+end
+
 -- Colorschemes clear the highlights, which Neovim links back to their defaults as they are set as defaults.
 function T.highlights_come_back_after_a_colorscheme()
     vim.cmd("highlight clear")

@@ -23,10 +23,19 @@ local groups = {
     StatuslineDiagHint = "DiagnosticHint",
 }
 
+local function mode_segment(mode)
+    return parts.segment(" " .. mode.label, mode)
+end
+
+-- Columns the mode takes on the left, for what is drawn over the rest of the statusline.
+function M.mode_width()
+    return vim.api.nvim_eval_statusline(mode_segment(modes.current()), {}).width
+end
+
 function M.render()
     local mode = modes.current()
     return table.concat({
-        parts.segment(" " .. mode.label, mode),
+        mode_segment(mode),
         parts.lsp_clients(),
         parts.diagnostics(),
         "%=",

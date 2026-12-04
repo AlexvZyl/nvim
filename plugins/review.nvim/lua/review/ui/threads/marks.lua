@@ -16,7 +16,7 @@ local rails_by_mark = {}
 -- The window width each buffer's threads fit, by buffer.
 local drawn_widths = {}
 -- Spins the status of threads sending, with its frame of the sending icons.
-local spinner = { frame = 1 }
+local spinner = require("shared.spinner").new({ rate = 150 })
 
 local function width_of(chunks)
     local width = 0
@@ -33,7 +33,8 @@ end
 local function status_of(key, draft)
     local options = config.options.forge
     if state.drafts:is_sending(key) then
-        return { cell(options.sending_icons[spinner.frame] or ""), "ReviewThreadSending" }
+        spinner.frames = options.sending_icons
+        return { cell(spinner:frame()), "ReviewThreadSending" }
     end
     return draft and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
 end
@@ -250,10 +251,7 @@ function M.clear()
         screen.unmap_code_keys(bufnr)
     end
     rails_by_mark, drawn_widths = {}, {}
-    if spinner.timer then
-        spinner.timer:close()
-        spinner.timer = nil
-    end
+    spinner:stop()
 end
 
 -- Rails
@@ -373,7 +371,6 @@ end
 
 -- Shows the next frame of the sending icons, drawing the lines of threads sending again. Stops once none are.
 local function next_frame()
-    spinner.frame = spinner.frame % math.max(#config.options.forge.sending_icons, 1) + 1
     local spinning = false
     for bufnr, rails_by_id in pairs(rails_by_mark) do
         for mark_id, rails in pairs(rails_by_id) do
@@ -393,19 +390,15 @@ local function next_frame()
             state.open_thread:place()
         end
     end
-    if not spinning and spinner.timer then
-        spinner.timer:close()
-        spinner.timer = nil
+    if not spinning then
+        spinner:stop()
     end
 end
 
 -- Starts the spinner from its first frame, if not spinning.
 function M.spin()
-    if not spinner.timer then
-        spinner.frame = 1
-        spinner.timer = vim.uv.new_timer()
-        spinner.timer:start(150, 150, vim.schedule_wrap(state.guarded(next_frame)))
-    end
+    spinner.on_tick = state.guarded(next_frame)
+    spinner:start()
 end
 
 return M

@@ -51,8 +51,8 @@ local function check(path, version)
     return result, err
 end
 
-local function plugin(name, path, active)
-    return { spec = { name = name }, path = path, rev = "abcdef0123456789", active = active }
+local function plugin(name, path, active, data)
+    return { spec = { name = name, data = data }, path = path, rev = "abcdef0123456789", active = active }
 end
 
 local function fake_plugins(list)
@@ -349,6 +349,210 @@ function T.opening_twice_keeps_one_window()
     require("pack.view").close()
     restore()
     assert(count == 1, count)
+end
+
+function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
+    local add, received, received_opts = vim.pack.add, nil, nil
+    vim.pack.add = function(specs, opts)
+        received, received_opts = specs, opts
+    end
+    local ok, err = pcall(require("pack").add_remote, {
+        { src = "https://example.com/a", deps = { "https://example.com/shared", "https://example.com/dep" } },
+        { src = "https://example.com/b", deps = { "https://example.com/shared" } },
+        { src = "https://example.com/shared", version = "v2" },
+    }, { load = true })
+    vim.pack.add = add
+    assert(ok, err)
+    local srcs = vim.tbl_map(function(s)
+        return s.src
+    end, received)
+    assert(
+        vim.deep_equal(srcs, {
+            "https://example.com/shared",
+            "https://example.com/dep",
+            "https://example.com/a",
+            "https://example.com/b",
+        }),
+        vim.inspect(received)
+    )
+    assert(received[1].version == "v2" and received[1].data == nil, vim.inspect(received[1]))
+    assert(received[2].data and received[2].data.dep == true, vim.inspect(received[2]))
+    assert(received[3].deps == nil and received[3].data == nil, vim.inspect(received[3]))
+    assert(received_opts and received_opts.load == true, vim.inspect(received_opts))
+end
+
+function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
+    local add, received, received_opts = vim.pack.add, nil, nil
+    vim.pack.add = function(specs, opts)
+        received, received_opts = specs, opts
+    end
+    local ok, err = pcall(require("pack").add_remote, {
+        "owner/plain",
+        { "owner/tagged", dep = true, version = "main" },
+        "https://codeberg.org/andyg/leap.nvim",
+    })
+    vim.pack.add = add
+    assert(ok, err)
+    assert(received[1].src == "https://github.com/owner/plain", vim.inspect(received[1]))
+    assert(
+        received[2].src == "https://github.com/owner/tagged"
+            and received[2].version == "main"
+            and received[2].data
+            and received[2].data.dep == true,
+        vim.inspect(received[2])
+    )
+    assert(received[3].src == "https://codeberg.org/andyg/leap.nvim", vim.inspect(received[3]))
+    assert(received_opts.load == true and received_opts.confirm == false, vim.inspect(received_opts))
+end
+
+function T.pack_add_remote_runs_configs_and_defer_remote_waits_for_vim_enter()
+    local add, added, ran = vim.pack.add, {}, {}
+    vim.pack.add = function(specs)
+        for _, spec in ipairs(specs) do
+            table.insert(added, spec.src)
+        end
+    end
+    local ok, err = pcall(function()
+        require("pack").add_remote({
+            {
+                "owner/parent",
+                config = function()
+                    table.insert(ran, "parent")
+                end,
+                deps = {
+                    {
+                        "owner/dep",
+                        config = function()
+                            table.insert(ran, "dep")
+                        end,
+                    },
+                },
+            },
+        })
+        require("pack").defer_remote({
+            {
+                "owner/later",
+                config = function()
+                    table.insert(ran, "later")
+                end,
+            },
+        })
+    end)
+    assert(ok, err)
+    assert(vim.deep_equal(ran, { "dep", "parent" }), vim.inspect(ran))
+    assert(#added == 2, vim.inspect(added))
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    local done = vim.wait(1000, function()
+        return #ran == 3
+    end, 5)
+    vim.pack.add = add
+    assert(done, vim.inspect(ran))
+    assert(vim.deep_equal(ran, { "dep", "parent", "later" }), vim.inspect(ran))
+    assert(#added == 3 and added[3] == "https://github.com/owner/later", vim.inspect(added))
+end
+
+function T.pack_defer_local_loads_rtp_immediately_and_defers_config()
+    local options = require("pack.config").options
+    local root = vim.fn.tempname()
+    local dir = root .. "/lazy-local.nvim"
+    vim.fn.mkdir(dir, "p")
+    options.local_dirs = { root }
+    local configured = false
+    require("pack").defer_local({
+        {
+            "lazy-local",
+            config = function()
+                configured = true
+            end,
+        },
+    })
+    assert(vim.tbl_contains(vim.opt.runtimepath:get(), dir) and not configured, vim.inspect(configured))
+    vim.api.nvim_exec_autocmds("VimEnter", {})
+    assert(vim.wait(1000, function()
+        return configured
+    end, 5), "config did not run after VimEnter")
+    options.local_dirs = {}
+    require("pack.add").locals["lazy-local.nvim"] = nil
+end
+
+function T.pack_add_remote_runs_build_hooks_on_install_and_update()
+    local add, built = vim.pack.add, {}
+    vim.pack.add = function() end
+    local ok, err = pcall(require("pack").add_remote, {
+        {
+            "owner/built",
+            build = function(data)
+                table.insert(built, data.kind)
+            end,
+        },
+    })
+    vim.pack.add = add
+    assert(ok, err)
+    local src = "https://github.com/owner/built"
+    for _, kind in ipairs({ "install", "update", "delete" }) do
+        vim.api.nvim_exec_autocmds("PackChanged", {
+            data = { kind = kind, path = "/tmp", spec = { src = src, name = "built" } },
+        })
+    end
+    assert(vim.deep_equal(built, { "install", "update" }), vim.inspect(built))
+end
+
+function T.pack_add_local_resolves_names_loads_after_and_lists_them()
+    local options = require("pack.config").options
+    local root = vim.fn.tempname()
+    local dir = root .. "/my-local.nvim"
+    vim.fn.mkdir(dir .. "/after", "p")
+    options.local_dirs = { root }
+    local configured = false
+    require("pack").add_local({
+        {
+            "my-local",
+            config = function()
+                configured = true
+            end,
+        },
+    })
+    local rtp = vim.opt.runtimepath:get()
+    assert(configured, "config did not run")
+    assert(vim.tbl_contains(rtp, dir) and vim.tbl_contains(rtp, dir .. "/after"), vim.inspect(rtp))
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    options.local_dirs = {}
+    require("pack.add").locals["my-local.nvim"] = nil
+    restore()
+    assert(text:find("Local (1)\n    \u{f10c} my-local.nvim", 1, true), text)
+end
+
+function T.pack_add_handles_nested_and_cyclic_deps()
+    local a = { src = "https://example.com/a" }
+    local b = { src = "https://example.com/b", deps = { a } }
+    a.deps = { b }
+    local flat = require("pack.add").flatten({ a })
+    assert(#flat == 2 and flat[1].src == "https://example.com/b" and flat[2].src == "https://example.com/a", vim.inspect(flat))
+end
+
+function T.dependencies_are_listed_apart_from_direct_plugins()
+    local direct_repo, dep_repo = repo(), repo()
+    commit(dep_repo.upstream, "second")
+    local restore = fake_plugins({
+        plugin("direct", direct_repo.clone, true),
+        plugin("plenary", dep_repo.clone, true, { dep = true }),
+    })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    assert(text:find("Downloaded (1)\n", 1, true), text)
+    assert(text:find("Dependencies (1)  1 update", 1, true), text)
+    assert(text:find("\u{f192} plenary%s+abcdef0%s+%+1 %-> "), text)
+end
+
+function T.without_dependencies_the_section_is_hidden()
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    assert(not text:find("Dependencies", 1, true), text)
 end
 
 function T.q_closes_the_window()

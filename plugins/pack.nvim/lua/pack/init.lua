@@ -9,6 +9,26 @@ local groups = {
     PackUpdate = "DiagnosticWarn",
 }
 
+function M.add_local(specs)
+    return require("pack.add").add_local(specs)
+end
+
+function M.defer_local(specs)
+    return require("pack.add").defer_local(specs)
+end
+
+function M.add_remote(specs, opts)
+    return require("pack.add").add_remote(specs, opts)
+end
+
+function M.defer_remote(specs, opts)
+    return require("pack.add").defer_remote(specs, opts)
+end
+
+function M.defer(fn)
+    return require("pack.add").defer(fn)
+end
+
 function M.open()
     require("pack.view").open()
 end

@@ -1,107 +1,73 @@
-local function github(repo)
-    return "https://github.com/" .. repo
-end
+local alexvzyl = require("alexvzyl")
+alexvzyl.load({ "pack" })
 
--- Own plugin, set up first to time the startup from here.
-require("alexvzyl").load({ "pack" })
-require("pack").setup({ local_dirs = { vim.fs.dirname(require("alexvzyl").path("pack")) } })
-
--- PLUGINS.
-
--- Dependencies come before the plugins that need them.
-local specs = {
-    github("nvim-lua/plenary.nvim"),
-    github("nvim-tree/nvim-web-devicons"),
-    github("tpope/vim-repeat"),
-    github("shortcuts/no-neck-pain.nvim"),
-    github("lukas-reineke/indent-blankline.nvim"),
-    github("folke/todo-comments.nvim"),
-    github("stevearc/oil.nvim"),
-    github("stevearc/quicker.nvim"),
-    github("nvim-telescope/telescope.nvim"),
-    github("nvim-telescope/telescope-ui-select.nvim"),
-    github("nvim-telescope/telescope-fzf-native.nvim"),
-    github("lewis6991/gitsigns.nvim"),
-    github("nvim-treesitter/nvim-treesitter-textobjects"),
-    "https://codeberg.org/andyg/leap.nvim",
-    { src = github("romus204/tree-sitter-manager.nvim"), version = "develop" },
-    github("aserowy/tmux.nvim"),
-    -- Used by the native config.
-    github("neovim/nvim-lspconfig"),
-}
-
--- Before add, which runs it on the first install too.
-vim.api.nvim_create_autocmd("PackChanged", {
-    callback = function(event)
-        local data = event.data
-        if
-            data.spec.name == "telescope-fzf-native.nvim"
-            and (data.kind == "install" or data.kind == "update")
-        then
-            vim.system({ "make" }, { cwd = data.path }):wait()
-        end
-    end,
-})
-
-vim.pack.add(specs, { load = true, confirm = false })
-
--- Own plugins, which are not managed.
-require("alexvzyl").load({
-    "alex",
-    "default",
-    "lang",
-    "statusline",
-    "messages",
-    "winbar",
-    "review",
-})
-
--- SETUP.
+local pack = require("pack")
+pack.setup({ local_dirs = { vim.fs.dirname(alexvzyl.path("pack")) } })
 
 local function config(name)
     return function()
-        require("alex.plugins." .. name)
+        local mod = require("alex.plugins." .. name)
+        if type(mod) == "table" and type(mod.setup) == "function" then
+            mod.setup()
+        end
     end
 end
 
--- Straight away, the theme first.
-for _, setup in ipairs({
-    config("default"),
-    config("nvim-web-devicons"),
-    config("oil-nvim"),
-    config("gitsigns"),
-    config("lang"),
-    config("statusline"),
-    config("messages"),
-    config("winbar"),
-}) do
-    setup()
-end
+pack.add_local({
+    "alex",
+    "shared",
+    "pack",
+    { "default", config = config("default") },
+    { "lang", config = config("lang") },
+    { "statusline", config = config("statusline") },
+    { "messages", config = config("messages") },
+    { "winbar", config = config("winbar") },
+})
 
--- Once Neovim started, as they are not needed to show the first screen.
-local deferred = {
-    function()
-        require("alex.plugins.no-neck-pain").setup()
-    end,
-    config("indent-blankline"),
-    config("todo"),
-    function()
-        require("tmux").setup()
-    end,
-    config("quicker"),
-    config("telescope"),
-    config("leap"),
-    config("tree-sitter-manager"),
-    config("review"),
-}
+pack.defer_local({
+    { "review", config = config("review") },
+})
 
-vim.api.nvim_create_autocmd("VimEnter", {
-    once = true,
-    callback = function()
-        vim.schedule(function()
-            for _, setup in ipairs(deferred) do
-                setup()
-            end
-        end)
-    end,
+pack.add_remote({
+    {
+        "stevearc/oil.nvim",
+        config = config("oil-nvim"),
+        deps = {
+            { "nvim-tree/nvim-web-devicons", config = config("nvim-web-devicons") },
+        },
+    },
+    { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
+    "nvim-treesitter/nvim-treesitter-textobjects",
+    { "neovim/nvim-lspconfig", dep = true },
+})
+
+pack.defer_remote({
+    { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
+    { "lukas-reineke/indent-blankline.nvim", config = config("indent-blankline") },
+    {
+        "folke/todo-comments.nvim",
+        config = config("todo"),
+        deps = { "nvim-lua/plenary.nvim" },
+    },
+    { "stevearc/quicker.nvim", config = config("quicker") },
+    {
+        "nvim-telescope/telescope.nvim",
+        config = config("telescope"),
+        deps = {
+            "nvim-lua/plenary.nvim",
+            "nvim-telescope/telescope-ui-select.nvim",
+            { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
+        },
+    },
+    {
+        "https://codeberg.org/andyg/leap.nvim",
+        config = config("leap"),
+        deps = { "tpope/vim-repeat" },
+    },
+    {
+        "romus204/tree-sitter-manager.nvim",
+        version = "develop",
+        config = config("tree-sitter-manager"),
+    },
+    { "aserowy/tmux.nvim", config = config("tmux") },
 })

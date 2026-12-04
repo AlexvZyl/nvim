@@ -19,19 +19,23 @@ local function plugins()
     return list
 end
 
--- The names of the plugins from local_dirs that are on the runtimepath.
+-- The names of the local plugins: registered via pack.add(dir=...) or from local_dirs on the runtimepath.
 local function local_plugins()
     local dirs = {}
     for _, dir in ipairs(config.options.local_dirs) do
         dirs[vim.fs.normalize(dir)] = true
     end
-    local names = {}
+    local seen = {}
+    for name in pairs(require("pack.add").locals) do
+        seen[name] = true
+    end
     for _, path in ipairs(vim.api.nvim_list_runtime_paths()) do
         path = vim.fs.normalize(path)
         if dirs[vim.fs.dirname(path)] then
-            table.insert(names, vim.fs.basename(path))
+            seen[vim.fs.basename(path)] = true
         end
     end
+    local names = vim.tbl_keys(seen)
     table.sort(names)
     return names
 end
@@ -39,6 +43,10 @@ end
 local function version(plugin)
     local wanted = plugin.spec.version
     return wanted and (type(wanted) == "string" and wanted or "range") or ""
+end
+
+local function is_dep(plugin)
+    return type(plugin.spec.data) == "table" and plugin.spec.data.dep == true
 end
 
 -- The lines, and where each highlight goes as { line, group }, over the whole line.
@@ -55,39 +63,50 @@ local function content(list, results, checking, locals)
     add(("  UIEnter   %s"):format(milliseconds(startup.times.UIEnter)))
     add("")
     local icons = config.options.icons
-    local updates_count = 0
+    local direct, deps = {}, {}
     local name_width, version_width = 0, 0
     for _, plugin in ipairs(list) do
         name_width = math.max(name_width, #plugin.spec.name)
         version_width = math.max(version_width, #version(plugin))
-        local result = results[plugin.spec.name]
-        if type(result) == "table" and result.behind > 0 then
-            updates_count = updates_count + 1
+        table.insert(is_dep(plugin) and deps or direct, plugin)
+    end
+    local function add_section(title, items)
+        local updates_count = 0
+        for _, plugin in ipairs(items) do
+            local result = results[plugin.spec.name]
+            if type(result) == "table" and result.behind > 0 then
+                updates_count = updates_count + 1
+            end
+        end
+        local suffix = checking and "  checking..."
+            or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s") or "")
+        add(("%s (%d)%s"):format(title, #items, suffix), "PackTitle")
+        for _, plugin in ipairs(items) do
+            local rev = plugin.rev and plugin.rev:sub(1, 7) or "-"
+            local result = results[plugin.spec.name]
+            local icon = icons.empty
+            local group = not plugin.active and "PackDim" or nil
+            local status = ""
+            if type(result) == "table" then
+                icon = result.behind > 0 and icons.dirty or icons.clean
+                group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
+                if result.behind > 0 then
+                    status = ("+%d -> %s"):format(result.behind, result.rev)
+                end
+            elseif type(result) == "string" and result ~= "unchecked" then
+                group = "PackDim"
+                status = result
+            end
+            local ver = version(plugin)
+            local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver) or ""
+            local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(icon, plugin.spec.name, rev, ver_part, status)
+            add((text:gsub("%s+$", "")), group)
         end
     end
-    local suffix = checking and "  checking..."
-        or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s") or "")
-    add(("Downloaded (%d)%s"):format(#list, suffix), "PackTitle")
-    for _, plugin in ipairs(list) do
-        local rev = plugin.rev and plugin.rev:sub(1, 7) or "-"
-        local result = results[plugin.spec.name]
-        local icon = icons.empty
-        local group = not plugin.active and "PackDim" or nil
-        local status = ""
-        if type(result) == "table" then
-            icon = result.behind > 0 and icons.dirty or icons.clean
-            group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
-            if result.behind > 0 then
-                status = ("+%d -> %s"):format(result.behind, result.rev)
-            end
-        elseif type(result) == "string" and result ~= "unchecked" then
-            group = "PackDim"
-            status = result
-        end
-        local ver = version(plugin)
-        local ver_part = version_width > 0 and ("  %-" .. version_width .. "s"):format(ver) or ""
-        local text = ("  %s %-" .. name_width .. "s  %s%s  %s"):format(icon, plugin.spec.name, rev, ver_part, status)
-        add((text:gsub("%s+$", "")), group)
+    add_section("Downloaded", direct)
+    if #deps > 0 then
+        add("")
+        add_section("Dependencies", deps)
     end
     add("")
     add(("Local (%d)"):format(#locals), "PackTitle")

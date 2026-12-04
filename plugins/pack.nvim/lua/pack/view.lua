@@ -66,11 +66,16 @@ local function content(list, results, checking, locals, updating)
     local function add(left, group, right)
         table.insert(rows, { left, right or "", group })
     end
+    local function separate()
+        add("")
+        add(rule, "PackSeparator")
+        add("")
+    end
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
     add("  VimEnter", nil, milliseconds(startup.times.VimEnter))
     add("  UIEnter", nil, milliseconds(startup.times.UIEnter))
-    add(rule, "PackSeparator")
+    separate()
     local direct, deps = {}, {}
     local version_width = 0
     for _, plugin in ipairs(list) do
@@ -136,7 +141,7 @@ local function content(list, results, checking, locals, updating)
         add("")
         add_section(icons.dependencies, "Dependencies", deps)
     end
-    add(rule, "PackSeparator")
+    separate()
     add(heading(icons.locals, ("Local (%d)"):format(#locals)), "PackTitle")
     for _, name in ipairs(locals) do
         add(("  %s %s"):format(icons.empty, name))

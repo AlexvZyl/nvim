@@ -902,7 +902,8 @@ function T.a_rule_across_the_window_separates_startup_plugins_and_local()
     local rule, titles = "  " .. ("─"):rep(width - 4), {}
     for i, line in ipairs(lines) do
         if line == rule then
-            table.insert(titles, (lines[i + 1]:match("%a+")))
+            assert(lines[i - 1] == "  " and lines[i + 1] == "  ", vim.inspect(lines))
+            table.insert(titles, (lines[i + 2]:match("%a+")))
         end
     end
     assert(vim.deep_equal(titles, { "Downloaded", "Local" }), vim.inspect(lines))

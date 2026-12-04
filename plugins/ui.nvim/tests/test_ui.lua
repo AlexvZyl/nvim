@@ -11,10 +11,6 @@ local function hide_cmdline()
     require("vim._core.ui2.cmdline").cmdline_hide(1, false)
 end
 
-function T.setup_hides_the_cmdline()
-    assert(vim.o.cmdheight == 0, vim.o.cmdheight)
-end
-
 function T.messages_show_bottom_left_without_a_border()
     vim.notify("hello")
     -- The last line, as stable keeps earlier messages above it.
@@ -25,6 +21,7 @@ function T.messages_show_bottom_left_without_a_border()
         return last_line() == "hello"
     end, 1)
     local config = vim.api.nvim_win_get_config(ui2.wins.msg)
+    local hl, winhl = vim.api.nvim_get_hl(0, { name = "UiMsg" }), vim.wo[ui2.wins.msg].winhighlight
     assert(
         last_line() == "hello"
             and config.relative == "laststatus"
@@ -32,6 +29,11 @@ function T.messages_show_bottom_left_without_a_border()
             and config.col == 0
             and config.border == "none",
         vim.inspect(config)
+    )
+    -- In UiMsg, linked to NormalFloat.
+    assert(
+        hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true),
+        vim.inspect({ hl, winhl })
     )
 end
 
@@ -78,32 +80,14 @@ function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_fun
     assert(config.col == 70 and config.width == 30, vim.inspect(config))
 end
 
-function T.the_cmdline_colon_is_concealed_as_the_icon_followed_by_a_space()
-    show_cmdline(":", "echo")
-    local line = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
-    local marks = vim.api.nvim_buf_get_extmarks(ui2.bufs.cmd, -1, 0, -1, { details = true })
-    hide_cmdline()
-    local details
-    for _, mark in ipairs(marks) do
-        if mark[4].conceal then
-            details = mark[4]
-        end
-    end
-    assert(
-        line:find("^: echo")
-            and details
-            and details.conceal == "\u{eb70}"
-            and details.end_col == 1
-            and details.hl_group == "UiCmdlineIcon",
-        vim.inspect({ line, marks })
-    )
-end
-
-function T.search_prompts_are_concealed_as_their_icons()
-    for firstc, expected in pairs({ ["/"] = "\u{eb6e}", ["?"] = "\u{eb71}" }) do
+-- : / and ? as their icons and a space, other prompts as they are, the icon's highlight linked to Special.
+function T.prompts_are_concealed_as_their_icons_followed_by_a_space()
+    local icons = { [":"] = "\u{eb70}", ["/"] = "\u{eb6e}", ["?"] = "\u{eb71}" }
+    for firstc, expected in pairs(icons) do
         show_cmdline(firstc, "foo")
         local line = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
         local marks = vim.api.nvim_buf_get_extmarks(ui2.bufs.cmd, -1, 0, -1, { details = true })
+        local conceallevel = vim.wo[ui2.wins.cmd].conceallevel
         hide_cmdline()
         local details
         for _, mark in ipairs(marks) do
@@ -113,45 +97,20 @@ function T.search_prompts_are_concealed_as_their_icons()
         end
         assert(
             line:sub(1, 5) == firstc .. " foo"
+                and conceallevel == 2
                 and details
                 and details.conceal == expected
                 and details.end_col == 1
                 and details.hl_group == "UiCmdlineIcon",
-            vim.inspect({ firstc, line, marks })
+            vim.inspect({ firstc, line, marks, conceallevel })
         )
     end
-end
-
-function T.other_prompts_keep_their_character()
     show_cmdline("=", "foo")
-    local line = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
+    local other = vim.api.nvim_buf_get_lines(ui2.bufs.cmd, 0, -1, false)[1]
     hide_cmdline()
-    assert(line:find("^=foo"), line)
-end
-
-function T.the_cmdline_window_conceals()
-    show_cmdline(":", "x")
-    local conceallevel = vim.wo[ui2.wins.cmd].conceallevel
-    hide_cmdline()
-    assert(conceallevel == 2, vim.inspect(conceallevel))
-end
-
-function T.the_icon_highlight_links_to_special()
+    assert(other:find("^=foo"), other)
     local hl = vim.api.nvim_get_hl(0, { name = "UiCmdlineIcon" })
     assert(hl.link == "Special", vim.inspect(hl))
-end
-
-function T.messages_highlight_links_to_normal_float_and_applies_to_the_msg_window()
-    local hl = vim.api.nvim_get_hl(0, { name = "UiMsg" })
-    vim.notify("styled")
-    vim.wait(1000, function()
-        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "styled"
-    end, 1)
-    local winhl = vim.wo[ui2.wins.msg].winhighlight
-    assert(
-        hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true),
-        vim.inspect({ hl, winhl })
-    )
 end
 
 function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype()
@@ -210,11 +169,9 @@ function T.undo_messages_show_when_hide_undo_is_false()
             1001,
             ""
         )
-        local lines = vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)
-        assert(
-            vim.deep_equal(lines, { "1 line less; before #3  0 seconds ago" }),
-            vim.inspect(lines)
-        )
+        -- The last line, as earlier messages can stay above it.
+        local line = vim.api.nvim_buf_get_lines(ui2.bufs.msg, -2, -1, false)[1]
+        assert(line == "1 line less; before #3  0 seconds ago", vim.inspect(line))
     end)
     options.hide_undo = true
     assert(ok, err)

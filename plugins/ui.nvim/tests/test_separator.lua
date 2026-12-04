@@ -35,19 +35,17 @@ local function with_separator(fn)
     assert(ok, err)
 end
 
-function T.it_is_off_by_default()
-    reset()
-    split(2)
-    local count = #floats()
-    reset()
-    assert(count == 0, count)
-end
-
+-- One over each separator, so none for the last window.
 function T.a_split_gets_one_float_over_its_separator()
     with_separator(function()
+        local counts = {}
+        for count = 1, 3 do
+            split(count)
+            counts[count] = #floats()
+        end
+        assert(vim.deep_equal(counts, { 0, 1, 2 }), vim.inspect(counts))
         split(2)
         local wins = floats()
-        assert(#wins == 1, #wins)
         local config = vim.api.nvim_win_get_config(wins[1])
         local left = vim.api.nvim_win_get_width(vim.fn.win_getid(1))
         assert(config.row == 0 and config.col == left, vim.inspect(config))
@@ -72,6 +70,11 @@ function T.the_float_has_the_background_of_the_winbar_and_the_color_of_the_separ
             vim.wo[win].winhighlight:find("NormalFloat:WinBarSeparator", 1, true),
             vim.wo[win].winhighlight
         )
+        -- Following the winbar on update.
+        vim.api.nvim_set_hl(0, "WinBar", { bg = "#445566" })
+        separator.update()
+        local updated = vim.api.nvim_get_hl(0, { name = "WinBarSeparator" })
+        assert(updated.bg == 0x445566, vim.inspect(updated))
     end)
 end
 
@@ -98,32 +101,6 @@ function T.the_float_shows_the_configured_separator_character()
         local line = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(win), 0, -1, false)
         vim.o.fillchars = fillchars
         assert(#line == 1 and line[1] == "▕", vim.inspect(line))
-    end)
-end
-
-function T.the_highlight_follows_the_winbar_on_update()
-    with_separator(function()
-        split(2)
-        vim.api.nvim_set_hl(0, "WinBar", { bg = "#445566" })
-        separator.update()
-        local hl = vim.api.nvim_get_hl(0, { name = "WinBarSeparator" })
-        assert(hl.bg == 0x445566, vim.inspect(hl))
-    end)
-end
-
-function T.each_separator_gets_a_float()
-    with_separator(function()
-        split(3)
-        local count = #floats()
-        assert(count == 2, count)
-    end)
-end
-
-function T.the_last_window_has_no_separator()
-    with_separator(function()
-        split(1)
-        local count = #floats()
-        assert(count == 0, count)
     end)
 end
 
@@ -175,7 +152,11 @@ function T.splits_update_it_by_themselves()
     end)
 end
 
-function T.opting_out_removes_the_floats()
+-- Off by default, and opting out removes the floats.
+function T.it_is_off_by_default()
+    reset()
+    split(2)
+    local default = #floats()
     with_separator(function()
         split(2)
         require("ui").setup({ timeout = 200, cmdline = { offset = 10 } })
@@ -184,6 +165,7 @@ function T.opting_out_removes_the_floats()
         vim.wait(100)
         assert(count == 0 and #floats() == 0, vim.inspect({ count, #floats() }))
     end)
+    assert(default == 0, default)
 end
 
 function T.floating_windows_get_no_float()

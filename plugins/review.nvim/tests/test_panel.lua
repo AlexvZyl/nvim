@@ -36,6 +36,7 @@ local function check(main, panel, panel_buf, name, line)
     )
 end
 
+-- Like a picker too: the file is not loaded yet, and the cursor is set in the current window after.
 function T.editing_from_the_panel_opens_in_the_previous_window()
     local main, panel, panel_buf = setup()
     vim.cmd("edit +4 other.txt")
@@ -43,6 +44,10 @@ function T.editing_from_the_panel_opens_in_the_previous_window()
     vim.api.nvim_set_current_win(panel)
     vim.cmd("buffer file.txt")
     check(main, panel, panel_buf, "file.txt", 1)
+    vim.api.nvim_set_current_win(panel)
+    vim.cmd("edit f2.txt")
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    check(main, panel, panel_buf, "f2.txt", 1)
     teardown()
 end
 
@@ -58,15 +63,6 @@ function T.a_buffer_put_in_the_panel_without_autocmds_opens_in_the_previous_wind
     check(main, panel, panel_buf, "other.txt", 1)
     teardown()
     assert(active, "the review stopped")
-end
-
--- Like a picker: the file is not loaded yet, and the cursor is set in the current window after.
-function T.picking_a_file_from_the_panel_opens_in_the_previous_window()
-    local main, panel, panel_buf = setup()
-    vim.cmd("edit other.txt")
-    vim.api.nvim_win_set_cursor(0, { 3, 0 })
-    check(main, panel, panel_buf, "other.txt", 3)
-    teardown()
 end
 
 function T.opening_from_the_panel_keeps_its_scroll()
@@ -374,74 +370,49 @@ function T.files_are_grouped_by_directory_whatever_their_names()
     )
 end
 
--- Right aligned, what each file added in green and removed in red, and nothing for a binary file.
--- The selected file's line highlight goes under its counts and dot too.
-function T.the_selected_files_counts_keep_its_highlight()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [2] = "mod 2" }))
-    local _, _, panel_buf = h.review("file.txt")
-    local modes = {}
-    for _, mark in ipairs(h.marks(panel_buf, "review_panel", 1, 1)) do
-        if mark[4].virt_text then
-            table.insert(modes, mark[4].hl_mode)
-        end
-    end
-    teardown()
-    assert(vim.deep_equal(modes, { "combine" }), vim.inspect(modes))
-end
-
+-- Right aligned, under the selected file's line highlight too, and nothing for a binary file. Untracked files
+-- show as added, but ignored ones not at all.
 function T.files_show_the_lines_they_added_and_removed()
     h.repo(h.lines(5), h.edit(h.lines(5), { [2] = "mod 2", [4] = false }))
-    h.commit({ ["added.txt"] = { "a", "b", "c" }, ["binary.bin"] = "a\0b" })
-    local _, _, panel_buf = h.review()
+    h.commit({
+        ["added.txt"] = { "a", "b", "c" },
+        ["binary.bin"] = "a\0b",
+        [".gitignore"] = { "ignored.txt" },
+    })
+    h.write("untracked.txt", { "a", "b" })
+    h.write("ignored.txt", { "a" })
+    local _, _, panel_buf = h.review("file.txt")
+    local listed = table.concat(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false), "\n")
     local function counts(name)
-        local row = vim.fn.search(name .. "$")
+        local row = vim.iter(ipairs(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)))
+            :find(function(_, line)
+                return vim.endswith(line, name)
+            end)
         for _, mark in ipairs(h.marks(panel_buf, "review_panel", row, row)) do
             if mark[4].virt_text_pos == "right_align" then
-                return mark[4].virt_text
+                return mark[4].virt_text, mark[4].hl_mode
             end
         end
     end
-    local file, added, binary = counts("file.txt"), counts("added.txt"), counts("binary.bin")
-    -- A binary file left has no lines, but counts as one, not reviewed yet.
-    for _, name in ipairs({ "file.txt", "added.txt" }) do
-        vim.fn.cursor(vim.fn.search(name .. "$"), 1)
-        h.mark_reviewed()
-    end
-    local percent = require("review.ui.panel").winbar():match("(%d+)%%%%")
+    local file, mode = counts("file.txt")
+    local added, binary, untracked =
+        counts("added.txt"), counts("binary.bin"), counts("untracked.txt")
     teardown()
-    assert(percent == "85", percent)
+    assert(mode == "combine", vim.inspect(mode))
     assert(
         vim.deep_equal(file, { { "+1 ", "ReviewPanelAdded" }, { "-2 ", "ReviewPanelRemoved" } }),
         vim.inspect(file)
     )
     assert(vim.deep_equal(added, { { "+3 ", "ReviewPanelAdded" } }), vim.inspect(added))
     assert(binary == nil, vim.inspect(binary))
+    assert(vim.deep_equal(untracked, { { "+2 ", "ReviewPanelAdded" } }), vim.inspect(untracked))
+    assert(not listed:find("ignored.txt", 1, true), listed)
 end
 
-function T.untracked_files_show_as_added_but_ignored_ones_do_not()
-    h.repo(h.lines(5), h.lines(6))
-    h.commit({ [".gitignore"] = { "ignored.txt" } })
-    h.write("untracked.txt", { "a", "b" })
-    h.write("ignored.txt", { "a" })
-    local _, _, panel_buf = h.review()
-    local listed = table.concat(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false), "\n")
-    local row = vim.fn.search("untracked.txt$")
-    local counts = row > 0 and h.marks(panel_buf, "review_panel", row, row) or {}
-    counts = vim.tbl_filter(function(mark)
-        return mark[4].virt_text_pos == "right_align"
-    end, counts)
-    teardown()
-    assert(row > 0 and not listed:find("ignored.txt", 1, true), listed)
-    assert(
-        vim.deep_equal(counts[1][4].virt_text, { { "+2 ", "ReviewPanelAdded" } }),
-        vim.inspect(counts)
-    )
-end
-
--- Progress counts changed lines, committed or not, so a small file left is a little of the review.
+-- Changed lines, committed or not, so a small file left is a little of the review, and a binary file counts as one.
 function T.progress_counts_the_lines_reviewed()
     h.repo(h.lines(5), h.lines(6))
-    h.commit({ ["other.txt"] = { "a", "b", "c" } })
+    h.commit({ ["other.txt"] = { "a", "b", "c" }, ["binary.bin"] = "a\0b" })
     h.write("file.txt", h.lines(8))
     h.review()
     local panel = require("review.ui.panel")
@@ -453,7 +424,7 @@ function T.progress_counts_the_lines_reviewed()
     h.mark_reviewed()
     local after = percent()
     teardown()
-    assert(before == "0" and after == "50", vim.inspect({ before, after }))
+    assert(before == "0" and after == "42", vim.inspect({ before, after }))
 end
 
 -- Else the bar jumps from 0 to 100 at the last one.
@@ -547,37 +518,6 @@ function T.broken_saved_state_loads_what_it_can()
             vim.inspect({ text, listed, undone, reloaded })
         )
     end
-end
-
-function T.deleted_files_show_struck_through_and_open_as_deleted_lines()
-    setup()
-    require("review").stop()
-    h.git("rm", "-q", "file.txt")
-    h.git("commit", "-qm", "delete")
-    local main, _, panel_buf = h.review()
-    local row = vim.fn.search("file.txt$")
-    assert(row > 0, "deleted file not listed")
-    local struck = vim.iter(h.marks(panel_buf, "review_panel", row, row + 1)):any(function(mark)
-        return mark[4].hl_group == "ReviewPanelDeleted"
-    end)
-    assert(struck, "not struck through")
-    h.press(h.key("open"))
-    local opened = vim.api.nvim_win_get_buf(main)
-    assert(
-        vim.api.nvim_buf_get_name(opened) == "review://file.txt",
-        vim.api.nvim_buf_get_name(opened)
-    )
-    assert(
-        vim.deep_equal(vim.api.nvim_buf_get_lines(opened, 0, -1, false), h.lines(5)),
-        "not the old contents"
-    )
-    assert(not vim.bo[opened].modifiable, "modifiable")
-    local marks = h.marks(opened, "review", 1, 6)
-    assert(
-        #marks == 1 and marks[1][4].end_row == 4 and marks[1][4].line_hl_group == "ReviewDelete",
-        vim.inspect(marks)
-    )
-    teardown()
 end
 
 function T.a_commit_sha_works_as_the_base()

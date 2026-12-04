@@ -42,23 +42,33 @@ local function signed(buf)
     end, h.marks(buf, "review", 1, vim.api.nvim_buf_line_count(buf)))
 end
 
+-- In the file and the panel's counts.
 function T.since_review_shows_the_changes_after_the_review()
-    local buf = setup(true)
+    local buf, panel = setup(true)
     require("review").view("since_review")
-    local since = signed(buf)
+    local since, since_counted = signed(buf), counted(panel)
     require("review").toggle_view()
-    local all = signed(buf)
+    local all, all_counted = signed(buf), counted(panel)
     finish()
-    assert(vim.deep_equal(since, { 9 }), vim.inspect(since))
-    assert(vim.deep_equal(all, { 3, 9 }), vim.inspect(all))
+    assert(
+        vim.deep_equal(since, { 9 }) and since_counted == "+1 -1",
+        vim.inspect({ since, since_counted })
+    )
+    assert(
+        vim.deep_equal(all, { 3, 9 }) and all_counted == "+2 -2",
+        vim.inspect({ all, all_counted })
+    )
 end
 
 function T.since_review_shows_files_not_reviewed_in_full()
-    local buf = setup(false)
+    local buf, panel = setup(false)
     require("review").view("since_review")
-    local since = signed(buf)
+    local since, since_counted = signed(buf), counted(panel)
     finish()
-    assert(vim.deep_equal(since, { 3, 9 }), vim.inspect(since))
+    assert(
+        vim.deep_equal(since, { 3, 9 }) and since_counted == "+2 -2",
+        vim.inspect({ since, since_counted })
+    )
 end
 
 function T.reviewing_a_file_since_review_clears_it()
@@ -98,25 +108,6 @@ function T.since_review_shows_everything_when_the_reviewed_blob_is_gone()
     local since = signed(buf)
     finish()
     assert(vim.deep_equal(since, { 3, 9 }), vim.inspect(since))
-end
-
-function T.the_panel_counts_the_lines_changed_since_the_review()
-    local _, panel = setup(true)
-    require("review").view("since_review")
-    local since = counted(panel)
-    require("review").toggle_view()
-    local all = counted(panel)
-    finish()
-    assert(since == "+1 -1", since)
-    assert(all == "+2 -2", all)
-end
-
-function T.the_panel_counts_files_not_reviewed_in_full()
-    local _, panel = setup(false)
-    require("review").view("since_review")
-    local since = counted(panel)
-    finish()
-    assert(since == "+2 -2", since)
 end
 
 function T.an_unknown_view_is_reported_and_kept()

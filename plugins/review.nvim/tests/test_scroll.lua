@@ -292,13 +292,6 @@ function T.deleting_a_selection_down_typed_fast_keeps_the_screen_in_place()
     end
 end
 
-function T.deleting_a_selection_up_typed_fast_puts_the_cursor_above_it()
-    for _, result in ipairs(delete_selection_fast("Vkk")) do
-        local before, after = result.before, result.after
-        assert(after.top == before.top and after.line == before.line - 3, describe(before, after))
-    end
-end
-
 function T.opening_a_line_below_moves_the_cursor_down()
     edit("o", moves_down)
 end

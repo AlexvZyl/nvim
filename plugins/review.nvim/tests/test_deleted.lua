@@ -38,39 +38,55 @@ local function selected(panel_buf)
     end
 end
 
-function T.a_file_deleted_locally_has_the_local_style()
-    local main, panel = setup(false)
-    open(panel)
-    local buf = vim.api.nvim_win_get_buf(main)
-    assert(
-        vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), h.lines(5)),
-        "not the old contents"
-    )
-    local mark = h.marks(buf, "review", 1, 2)[1]
-    assert(vim.bo[buf].filetype == "text", vim.bo[buf].filetype)
-    assert(mark and mark[4].sign_text == h.sign_cells(true), vim.inspect(mark))
-    assert(
-        mark[4].line_hl_group == "ReviewLocalDelete"
-            and mark[4].number_hl_group == "ReviewLocalDeleteNr"
-    )
-    require("review").stop()
+-- Struck through in the panel, opening as its old lines, deleted in full, in the local style when not committed.
+function T.deleted_files_are_struck_through_and_open_as_their_old_lines()
+    for _, committed in ipairs({ true, false }) do
+        local main, panel, panel_buf = setup(committed)
+        local row = vim.iter(ipairs(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)))
+            :find(function(_, line)
+                return vim.endswith(line, "file.txt")
+            end)
+        local struck = vim.iter(h.marks(panel_buf, "review_panel", row, row + 1)):any(function(mark)
+            return mark[4].hl_group == "ReviewPanelDeleted"
+        end)
+        open(panel)
+        local buf = vim.api.nvim_win_get_buf(main)
+        local lines, name =
+            vim.api.nvim_buf_get_lines(buf, 0, -1, false), vim.api.nvim_buf_get_name(buf)
+        local modifiable, filetype = vim.bo[buf].modifiable, vim.bo[buf].filetype
+        local mark = h.marks(buf, "review", 1, 6)[1]
+        require("review").stop()
+        assert(struck, "not struck through")
+        assert(
+            vim.deep_equal(lines, h.lines(5)) and not modifiable and filetype == "text",
+            vim.inspect({ committed, lines, modifiable, filetype })
+        )
+        assert(not committed or name == "review://file.txt", name)
+        assert(mark and mark[4].end_row == 4, vim.inspect(mark))
+        assert(
+            mark[4].sign_text == h.sign_cells(not committed)
+                and mark[4].line_hl_group == (committed and "ReviewDelete" or "ReviewLocalDelete")
+                and mark[4].number_hl_group
+                    == (committed and "ReviewDeleteNr" or "ReviewLocalDeleteNr"),
+            vim.inspect({ committed, mark })
+        )
+    end
 end
 
+-- Or the ref is switched.
 function T.deleted_file_buffers_go_when_the_review_stops()
     local main, panel = setup(true)
     open(panel)
     require("review").stop()
-    assert(vim.fn.bufnr("review://file.txt") == -1, "buffer left")
-    assert(vim.api.nvim_win_is_valid(main), "window closed")
-end
-
-function T.deleted_file_buffers_go_when_switching_ref()
-    local _, panel = setup(true)
+    local stopped, kept = vim.fn.bufnr("review://file.txt"), vim.api.nvim_win_is_valid(main)
+    _, panel = setup(true)
     h.git("tag", "other", "dev")
     open(panel)
     require("review").start("other")
-    assert(vim.fn.bufnr("review://file.txt") == -1, "buffer left")
+    local switched = vim.fn.bufnr("review://file.txt")
     require("review").stop()
+    assert(stopped == -1 and switched == -1, vim.inspect({ stopped, switched }))
+    assert(kept, "window closed")
 end
 
 function T.the_panel_follows_to_a_deleted_file()

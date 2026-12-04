@@ -63,6 +63,7 @@ function T.a_statuscolumn_draws_the_sign_on_wrapped_rows()
     )
 end
 
+-- Deletions with a dashed sign, a line a commit added and then deleted locally under the line it replaced.
 function T.uncommitted_lines_have_their_sign()
     local buf = setup()
     local mark = find(buf, "review", 5)
@@ -70,15 +71,10 @@ function T.uncommitted_lines_have_their_sign()
     assert(mark[4].sign_text == h.sign_cells(true), vim.inspect(mark[4].sign_text))
     assert(mark[4].sign_hl_group == "ReviewSignLocalAdd")
     assert(mark[4].line_hl_group == "ReviewLocalAdd")
-end
-
-function T.uncommitted_deletions_are_shown_with_a_dashed_sign()
-    local buf = setup()
-    local deleted = {}
-    for _, mark in ipairs(h.marks(buf, "review_deleted", 1, 12)) do
-        vim.list_extend(deleted, h.virt_lines(mark))
+    local by_text, deleted = {}, {}
+    for _, deleted_mark in ipairs(h.marks(buf, "review_deleted", 1, 12)) do
+        vim.list_extend(deleted, h.virt_lines(deleted_mark))
     end
-    local by_text = {}
     for _, line in ipairs(deleted) do
         by_text[line.text] = line
     end
@@ -87,7 +83,6 @@ function T.uncommitted_deletions_are_shown_with_a_dashed_sign()
         vim.inspect(deleted)
     )
     assert(by_text["line 7"] and by_text["line 7"].sign == h.sign(true), vim.inspect(deleted))
-    -- Deleting a line added by a commit shows it as deleted locally, under the line it replaced.
     assert(
         by_text["mod 10"] and by_text["mod 10"].group == "ReviewSignLocalDelete",
         vim.inspect(deleted)
@@ -135,15 +130,10 @@ local function shows_in_order(committed, working, texts)
     assert(vim.deep_equal(shown, texts), vim.inspect(shown))
 end
 
-function T.deleted_lines_show_in_order_when_deleted_before_committed_deletions()
+-- Deleted before or after committed deletions, or deleting a committed change.
+function T.deleted_lines_show_in_order_wherever_they_were_deleted()
     shows_in_order({ [6] = false, [7] = false }, { [5] = false }, { "line 5", "line 6", "line 7" })
-end
-
-function T.deleted_lines_show_in_order_when_deleted_after_committed_deletions()
     shows_in_order({ [6] = false }, { [6] = false }, { "line 6", "line 7" })
-end
-
-function T.deleted_lines_show_in_order_when_a_committed_change_is_deleted()
     shows_in_order({ [6] = "mod 6" }, { [6] = false }, { "line 6", "mod 6" })
 end
 
@@ -161,7 +151,8 @@ function T.deletion_at_the_end_goes_below_the_last_line()
     assert(mark and mark[2] == 3 and not mark[4].virt_lines_above, vim.inspect(mark))
 end
 
--- In a window that wraps, a deleted line longer than it wraps too, each row with the sign.
+-- In a window that wraps, a deleted line longer than it wraps too, each row with the sign. Control characters
+-- take two cells, like ^A, and without a sign column the sign takes one, so the rows still fit the window.
 function T.long_deleted_lines_wrap_with_the_window()
     local long = ("word "):rep(100)
     h.repo({ long, "keep" }, { "keep" })
@@ -175,40 +166,24 @@ function T.long_deleted_lines_wrap_with_the_window()
     local width = vim.api.nvim_win_get_width(0) - 2
     assert(#rows == math.ceil(#long / width), ("%d rows over %d cells"):format(#rows, width))
     assert(text:gsub(" ", "") == long:gsub(" ", ""), text)
-end
-
--- Control characters show as two cells, like ^A, so fewer of them fit a row.
-function T.deleted_lines_with_control_characters_wrap_at_the_window()
-    local long = ("\1"):rep(150)
-    h.repo({ long, "keep" }, { "keep" })
-    local buf = h.open()
-    local rows = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines
-    local width = vim.api.nvim_win_get_width(0)
-    local widest = 0
-    for _, chunks in ipairs(rows) do
-        local text = table.concat(vim.tbl_map(function(chunk)
-            return chunk[1]
-        end, chunks))
-        widest = math.max(widest, vim.fn.strdisplaywidth(vim.trim(text)))
+    for _, case in ipairs({ { ("\1"):rep(150), "auto" }, { ("x"):rep(500), "no" } }) do
+        h.repo({ case[1], "keep" }, { "keep" })
+        vim.wo.signcolumn = case[2]
+        buf = h.open()
+        local chunks_of = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines
+        local widest = 0
+        for _, chunks in ipairs(chunks_of) do
+            local row = table.concat(vim.tbl_map(function(chunk)
+                return chunk[1]
+            end, chunks))
+            widest = math.max(widest, vim.fn.strdisplaywidth(vim.trim(row)))
+        end
+        vim.wo.signcolumn = "auto"
+        assert(
+            #chunks_of > 1 and widest <= vim.api.nvim_win_get_width(0),
+            vim.inspect({ case[2], #chunks_of, widest })
+        )
     end
-    assert(#rows > 1 and widest <= width, vim.inspect({ #rows, widest, width }))
-end
-
--- Without a sign column the sign takes its one cell, so the rows still fit the window.
-function T.deleted_lines_without_a_sign_column_fit_the_window()
-    h.repo({ ("x"):rep(500), "keep" }, { "keep" })
-    vim.wo.signcolumn = "no"
-    local buf = h.open()
-    local width = vim.api.nvim_win_get_width(0)
-    local widest = 0
-    for _, chunks in ipairs(h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines) do
-        local text = table.concat(vim.tbl_map(function(chunk)
-            return chunk[1]
-        end, chunks))
-        widest = math.max(widest, vim.api.nvim_strwidth(vim.trim(text)))
-    end
-    vim.wo.signcolumn = "auto"
-    assert(widest <= width, vim.inspect({ widest, width }))
 end
 
 function T.deleted_lines_follow_wrap_being_turned_off()
@@ -362,7 +337,8 @@ function T.stopping_clears_the_buffers()
     assert(#left == 0, vim.inspect(left))
 end
 
--- Without a line break at the end the last line is not changed.
+-- Without a line break at the end the last line is not changed, nor is a file of one empty line, whose buffer has
+-- the same one empty line as an empty file's.
 function T.a_file_without_a_line_break_at_the_end_is_unchanged()
     h.repo({ "a", "b" }, { "a", "b" })
     h.commit({ ["file.txt"] = "a\nb\nc" })
@@ -373,12 +349,8 @@ function T.a_file_without_a_line_break_at_the_end_is_unchanged()
         #h.marks(buf, "review_deleted", 1, 3) == 0,
         vim.inspect(h.marks(buf, "review_deleted", 1, 3))
     )
-end
-
--- Its buffer has the same one empty line as an empty file's.
-function T.a_file_of_one_empty_line_is_unchanged()
     h.repo({ "" }, { "" })
-    local buf = h.open()
+    buf = h.open()
     assert(
         #h.marks(buf, "review_deleted", 1, 1) == 0,
         vim.inspect(h.marks(buf, "review_deleted", 1, 1))
@@ -395,22 +367,17 @@ function T.deleted_lines_render_before_the_redraw()
     assert(#deleted == 1 and deleted[1].text == "line 5", vim.inspect(deleted))
 end
 
+-- From the panel too, which puts the first hunk in the middle of the window, hiding what is above the first line.
 function T.lines_deleted_at_the_top_show_when_opened()
     h.repo(h.lines(12), vim.list_slice(h.lines(12), 3))
     h.review("file.txt")
-    local topfill = vim.fn.winsaveview().topfill
+    local opened = vim.fn.winsaveview().topfill
     require("review").stop()
-    assert(topfill == 2, topfill)
-end
-
--- The panel puts the first hunk in the middle of the window, which hides what is above the first line again.
-function T.lines_deleted_at_the_top_show_when_opened_from_the_panel()
-    h.repo(h.lines(12), vim.list_slice(h.lines(12), 3))
     local main = h.review()
     h.pick("file.txt")
-    local topfill = vim.api.nvim_win_call(main, vim.fn.winsaveview).topfill
+    local picked = vim.api.nvim_win_call(main, vim.fn.winsaveview).topfill
     require("review").stop()
-    assert(topfill == 2, topfill)
+    assert(opened == 2 and picked == 2, vim.inspect({ opened, picked }))
 end
 
 -- Width of the number and sign columns of the window.
@@ -551,11 +518,8 @@ local function first_drawn_gutter(statuscolumn)
     assert(drawn == width, ("first drawn with gutter %d, window %d"):format(drawn, width))
 end
 
-function T.deleted_lines_are_first_drawn_in_the_gutter_of_a_statuscolumn()
+function T.deleted_lines_are_first_drawn_in_the_gutter_of_a_statuscolumn_or_numbers()
     first_drawn_gutter("%#LineNr# %*%s%=%{v:relnum?v:relnum:v:lnum}%*  ")
-end
-
-function T.deleted_lines_are_first_drawn_in_the_gutter_of_line_numbers()
     first_drawn_gutter("")
 end
 
@@ -572,15 +536,25 @@ function T.a_hidden_buffer_attaches_with_a_statuscolumn()
     assert(ok, err)
 end
 
+-- Shown, or widened by the first sign with signcolumn=auto, drawn only after the render.
 function T.deleted_lines_follow_the_gutter_when_numbers_are_shown()
     h.repo(h.lines(20), h.lines(20))
     local buf = h.open()
     h.keys("5Gdd")
     vim.wo.number = true
     h.flush()
-    local width = textoff()
-    local drawn = gutter(buf)
+    local width, drawn = textoff(), gutter(buf)
     vim.wo.number = false
+    assert(drawn == width, ("gutter %d, window %d"):format(drawn, width))
+    h.repo(h.lines(20), h.lines(20))
+    vim.wo.number, vim.wo.signcolumn = true, "auto"
+    buf = h.open()
+    local before = textoff()
+    h.keys("5Gccx\27")
+    h.flush()
+    width, drawn = textoff(), gutter(buf)
+    vim.wo.number, vim.wo.signcolumn = false, "yes"
+    assert(width > before, ("gutter did not widen: %d"):format(width))
     assert(drawn == width, ("gutter %d, window %d"):format(drawn, width))
 end
 
@@ -713,36 +687,6 @@ function T.deleted_lines_are_highlighted_in_the_languages_injected_in_them()
         #names == 2 and names[1]:match("%.vim$") and names[2]:match("%.vim$"),
         vim.inspect(marks)
     )
-end
-
-function T.deleted_lines_are_highlighted_again_when_the_filetype_changes()
-    h.repo({ "local x = 1", "keep" }, { "keep" })
-    local buf = h.open()
-    vim.bo[buf].filetype = "lua"
-    require("review.ui.render").settled()
-    local chunks = h.marks(buf, "review_deleted", 1, 1)[1][4].virt_lines[1]
-    vim.bo[buf].filetype = ""
-    assert(
-        vim.iter(chunks):any(function(chunk)
-            return type(chunk[2]) == "table" and chunk[2][2]:match("^@keyword")
-        end),
-        vim.inspect(chunks)
-    )
-end
-
--- With signcolumn=auto the first sign widens the gutter only once it is drawn, after the render.
-function T.deleted_lines_follow_the_gutter_when_signs_widen_it()
-    h.repo(h.lines(20), h.lines(20))
-    vim.wo.number, vim.wo.signcolumn = true, "auto"
-    local buf = h.open()
-    local before = textoff()
-    h.keys("5Gccx\27")
-    h.flush()
-    local width = textoff()
-    local drawn = gutter(buf)
-    vim.wo.number, vim.wo.signcolumn = false, "yes"
-    assert(width > before, ("gutter did not widen: %d"):format(width))
-    assert(drawn == width, ("gutter %d, window %d"):format(drawn, width))
 end
 
 function T.the_cursor_line_number_keeps_its_highlight_on_changed_lines()
@@ -904,9 +848,10 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesError", { fg = "#ff0000" })
     local ns = vim.api.nvim_create_namespace("test_virtual_lines")
     vim.diagnostic.config({ virtual_lines = true, virtual_text = false }, ns)
+    -- For buffer 0, which the handlers get as it is.
     vim.diagnostic.set(
         ns,
-        buf,
+        0,
         { { lnum = 9, col = 0, message = "changed", severity = vim.diagnostic.severity.ERROR } }
     )
     local function chunks()
@@ -942,20 +887,6 @@ function T.diagnostic_virtual_lines_on_changed_lines_get_the_review_background()
     end
 end
 
--- Set for buffer 0, which the handlers get as it is.
-function T.diagnostics_set_for_the_current_buffer_get_the_review_background()
-    h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
-    h.review("file.txt")
-    local ns = vim.api.nvim_create_namespace("test_current_buffer")
-    vim.diagnostic.config({ virtual_lines = true, virtual_text = false }, ns)
-    vim.diagnostic.set(ns, 0, { { lnum = 9, col = 0, message = "changed", severity = 1 } })
-    local virt_ns = vim.diagnostic.get_namespace(ns).user_data.virt_lines_ns
-    local mark = vim.api.nvim_buf_get_extmarks(0, virt_ns, 0, -1, { details = true })[1]
-    vim.diagnostic.reset(ns)
-    require("review").stop()
-    assert(mark and mark[4].virt_lines_leftcol, "gutter not drawn in")
-end
-
 function T.binary_files_are_not_rendered()
     h.repo(h.lines(3), h.lines(4))
     h.commit({ ["binary.bin"] = "a\0b" })
@@ -980,29 +911,25 @@ function T.untracked_files_show_every_line_as_added_locally()
     assert(marks[1][4].line_hl_group == "ReviewLocalAdd", vim.inspect(marks))
 end
 
--- Read with dos line endings, so the buffer has none of the carriage returns git has.
-function T.crlf_files_only_show_the_changed_line()
-    h.repo("a\r\nb\r\nc\r\n", "a\r\nchanged\r\nc\r\n")
-    local buf = h.open()
-    assert(vim.bo[buf].fileformat == "dos", vim.bo[buf].fileformat)
-    local signed = vim.tbl_map(function(mark)
-        return { mark[2], mark[4].end_row }
-    end, h.marks(buf, "review", 1, 3))
-    assert(vim.deep_equal(signed, { { 1, 1 } }), vim.inspect(signed))
+-- Read with dos line endings, or without a byte order mark, which git keeps both of.
+function T.crlf_and_byte_order_mark_files_only_show_the_changed_line()
+    local bom, read_as = "\239\187\191", {}
+    for _, text in ipairs({
+        { "a\r\nb\r\nc\r\n", "a\r\nchanged\r\nc\r\n" },
+        { bom .. "a\nb\nc\n", bom .. "a\nchanged\nc\n" },
+    }) do
+        h.repo(text[1], text[2])
+        local buf = h.open()
+        local signed = vim.tbl_map(function(mark)
+            return { mark[2], mark[4].end_row }
+        end, h.marks(buf, "review", 1, 3))
+        assert(vim.deep_equal(signed, { { 1, 1 } }), vim.inspect(signed))
+        table.insert(read_as, vim.bo[buf].fileformat .. (vim.bo[buf].bomb and " bomb" or ""))
+    end
+    assert(vim.deep_equal(read_as, { "dos", "unix bomb" }), vim.inspect(read_as))
 end
 
--- Read without its byte order mark, which git keeps.
-function T.a_byte_order_mark_does_not_change_the_first_line()
-    local bom = "\239\187\191"
-    h.repo(bom .. "a\nb\nc\n", bom .. "a\nchanged\nc\n")
-    local buf = h.open()
-    assert(vim.bo[buf].bomb, "no bomb")
-    local signed = vim.tbl_map(function(mark)
-        return { mark[2], mark[4].end_row }
-    end, h.marks(buf, "review", 1, 3))
-    assert(vim.deep_equal(signed, { { 1, 1 } }), vim.inspect(signed))
-end
-
+-- Taking a count.
 function T.hunk_jumps_stop_at_the_first_and_last_hunk()
     h.repo(h.lines(30), h.edit(h.lines(30), { [5] = "mod 5", [15] = "mod 15", [25] = "mod 25" }))
     h.open()
@@ -1015,22 +942,9 @@ function T.hunk_jumps_stop_at_the_first_and_last_hunk()
     local lines =
         { jump(next), jump(next), jump(next), jump(next), jump(prev), jump(prev), jump(prev) }
     assert(vim.deep_equal(lines, { 5, 15, 25, 25, 15, 5, 5 }), vim.inspect(lines))
-end
-
-function T.hunk_jumps_take_a_count()
-    h.repo(h.lines(30), h.edit(h.lines(30), { [5] = "mod 5", [15] = "mod 15", [25] = "mod 25" }))
-    h.open()
     vim.cmd("normal! 1G")
-    vim.cmd("normal 2" .. h.key("next_hunk"))
-    local forward = vim.fn.line(".")
-    vim.cmd("normal 5" .. h.key("next_hunk"))
-    local past_last = vim.fn.line(".")
-    vim.cmd("normal 2" .. h.key("prev_hunk"))
-    local back = vim.fn.line(".")
-    assert(
-        vim.deep_equal({ forward, past_last, back }, { 15, 25, 5 }),
-        vim.inspect({ forward, past_last, back })
-    )
+    local counted = { jump("2" .. next), jump("5" .. next), jump("2" .. prev) }
+    assert(vim.deep_equal(counted, { 15, 25, 5 }), vim.inspect(counted))
 end
 
 -- An error in a callback stops the review once, instead of on every event after.

@@ -685,6 +685,36 @@ function T.pack_add_remote_runs_build_hooks_on_install_and_update()
     assert(vim.deep_equal(built, { "install", "update" }), vim.inspect(built))
 end
 
+-- vim.pack installs all of the lockfile on the first add, so a later add's build runs for what it installed then.
+function T.pack_builds_what_an_earlier_add_installed()
+    local add, built = vim.pack.add, {}
+    local src = "https://github.com/owner/later-built"
+    -- Installed by the first add only, like from the lockfile.
+    vim.pack.add = function()
+        vim.pack.add = function() end
+        vim.api.nvim_exec_autocmds("PackChanged", {
+            data = { kind = "install", path = "/tmp", spec = { src = src, name = "later-built" } },
+        })
+    end
+    local ok, err = pcall(function()
+        require("pack").add_remote({ "owner/first" })
+        require("pack").add_remote({
+            {
+                "owner/later-built",
+                build = function(data)
+                    table.insert(built, data.kind)
+                end,
+                config = function()
+                    table.insert(built, "config")
+                end,
+            },
+        })
+    end)
+    vim.pack.add = add
+    assert(ok, err)
+    assert(vim.deep_equal(built, { "install", "config" }), vim.inspect(built))
+end
+
 function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     local options = require("pack.config").options
     local root = vim.fn.tempname()

@@ -4,7 +4,8 @@ local M = {}
 
 M.locals = {}
 
-local builds, build_armed = {}, false
+-- Builds by source, and what was installed or updated before its build was known.
+local builds, changed_without_build, build_armed = {}, {}, false
 local deferred, defer_armed = {}, false
 
 local function expand(src)
@@ -105,6 +106,21 @@ local function add_to_runtimepath(path, at_end)
     end
 end
 
+local function run_build(build, data)
+    if type(build) == "function" then
+        build(data)
+    elseif type(build) == "string" then
+        local result = vim.system({ "sh", "-c", build }, { cwd = data.path, text = true }):wait()
+        if result.code ~= 0 then
+            vim.notify(
+                ("Pack: build failed for %s: %s"):format(data.spec.name, vim.trim(result.stderr or "")),
+                vim.log.levels.ERROR
+            )
+        end
+    end
+end
+
+-- From the first add, as vim.pack installs all of the lockfile then, before later adds declare their builds.
 local function arm_build()
     if build_armed then
         return
@@ -118,19 +134,10 @@ local function arm_build()
                 return
             end
             local build = builds[data.spec.src] or builds[data.spec.name]
-            if not build then
-                return
-            end
-            if type(build) == "function" then
-                build(data)
-            elseif type(build) == "string" then
-                local result = vim.system({ "sh", "-c", build }, { cwd = data.path, text = true }):wait()
-                if result.code ~= 0 then
-                    vim.notify(
-                        ("Pack: build failed for %s: %s"):format(data.spec.name, vim.trim(result.stderr or "")),
-                        vim.log.levels.ERROR
-                    )
-                end
+            if build then
+                run_build(build, data)
+            else
+                changed_without_build[data.spec.src] = data
             end
         end,
     })
@@ -244,10 +251,15 @@ end
 
 function M.add_remote(specs, opts)
     local remote, ordered = M.flatten(specs)
+    arm_build()
     for _, item in ipairs(ordered) do
-        if item.meta.build and item.entry.src then
-            builds[item.entry.src] = item.meta.build
-            arm_build()
+        local src = item.entry.src
+        if item.meta.build and src then
+            builds[src] = item.meta.build
+            if changed_without_build[src] then
+                run_build(item.meta.build, changed_without_build[src])
+                changed_without_build[src] = nil
+            end
         end
     end
     if #remote > 0 then

@@ -148,4 +148,14 @@ function T.the_icon_highlight_links_to_special()
     assert(hl.link == "Special", vim.inspect(hl))
 end
 
+function T.messages_highlight_links_to_normal_float_and_applies_to_the_msg_window()
+    local hl = vim.api.nvim_get_hl(0, { name = "MessagesMsg" })
+    vim.notify("styled")
+    vim.wait(1000, function()
+        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "styled"
+    end, 1)
+    local winhl = vim.wo[ui2.wins.msg].winhighlight
+    assert(hl.link == "NormalFloat" and winhl:find("NormalFloat:MessagesMsg", 1, true), vim.inspect({ hl, winhl }))
+end
+
 return T

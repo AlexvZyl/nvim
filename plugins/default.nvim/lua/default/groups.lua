@@ -30,6 +30,7 @@ return {
     QuickFixLine = { fg = P.fg },
     LspInfoBorder = { link = "FloatBorder" },
     MsgArea = { bg = P.bg_dark },
+    MessagesMsg = { bg = P.bg_float },
     MessagesCmdlineIcon = { fg = P.yellow, bg = P.bg_dark },
     StatusLine = { bg = P.bg_dark },
     StatusLineNC = { bg = P.bg_dark },

@@ -2,7 +2,10 @@ local config = require("messages.config")
 
 local M = {}
 
-local groups = { MessagesCmdlineIcon = "Special" }
+local groups = {
+    MessagesCmdlineIcon = "Special",
+    MessagesMsg = "NormalFloat",
+}
 
 local icon_namespace = vim.api.nvim_create_namespace("messages_cmdline_icon")
 local patched = false

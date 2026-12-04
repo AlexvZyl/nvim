@@ -161,9 +161,12 @@ end
 function T.the_cmdline_window_is_padded_and_conceals()
     show_cmdline(":", "x")
     local win = ui2.wins.cmd
-    local statuscolumn, conceallevel = vim.wo[win].statuscolumn, vim.wo[win].conceallevel
+    local statuscolumn, conceallevel, winhl = vim.wo[win].statuscolumn, vim.wo[win].conceallevel, vim.wo[win].winhighlight
     hide_cmdline()
-    assert(statuscolumn == "  " and conceallevel == 2, vim.inspect({ statuscolumn, conceallevel }))
+    assert(
+        statuscolumn == "  " and conceallevel == 2 and winhl:find("LineNr:MsgArea", 1, true),
+        vim.inspect({ statuscolumn, conceallevel, winhl })
+    )
 end
 
 function T.the_icon_highlight_links_to_special()

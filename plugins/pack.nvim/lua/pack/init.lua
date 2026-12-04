@@ -1,0 +1,67 @@
+local config = require("pack.config")
+
+local M = {}
+
+local groups = {
+    PackTitle = "Title",
+    PackDim = "Comment",
+    PackUpToDate = "DiagnosticOk",
+    PackUpdate = "DiagnosticWarn",
+}
+
+function M.open()
+    require("pack.view").open()
+end
+
+-- Updates the plugins with those names, or all, in the confirmation buffer of vim.pack.
+function M.update(names)
+    require("pack.view").close()
+    vim.pack.update(names and #names > 0 and names or nil)
+end
+
+local subcommands = {
+    dashboard = function()
+        M.open()
+    end,
+    update = M.update,
+}
+
+local function run(args)
+    local name = args.fargs[1] or "dashboard"
+    if not subcommands[name] then
+        return vim.notify("Pack: unknown command " .. name, vim.log.levels.ERROR)
+    end
+    subcommands[name](vim.list_slice(args.fargs, 2))
+end
+
+local function complete(lead, line)
+    local words = vim.split(vim.trim(line), "%s+")
+    local first = #words == 1 or (#words == 2 and not line:match("%s$"))
+    local candidates = vim.tbl_keys(subcommands)
+    if not first then
+        if words[2] ~= "update" then
+            return {}
+        end
+        candidates = vim.tbl_map(function(plugin)
+            return plugin.spec.name
+        end, vim.pack.get(nil, { info = false }))
+    end
+    candidates = vim.tbl_filter(function(candidate)
+        return vim.startswith(candidate, lead)
+    end, candidates)
+    table.sort(candidates)
+    return candidates
+end
+
+function M.setup(opts)
+    config.set(opts)
+    require("shared.plugin").link(groups)
+    require("pack.startup").start()
+    vim.api.nvim_create_user_command("Pack", run, {
+        nargs = "*",
+        complete = complete,
+        desc = "Pack dashboard, or Pack update",
+    })
+end
+
+return M

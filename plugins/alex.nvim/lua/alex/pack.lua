@@ -2,6 +2,10 @@ local function github(repo)
     return "https://github.com/" .. repo
 end
 
+-- Own plugin, set up first to time the startup from here.
+require("alexvzyl").load({ "pack" })
+require("pack").setup({ local_dirs = { vim.fs.dirname(require("alexvzyl").path("pack")) } })
+
 -- PLUGINS.
 
 -- Dependencies come before the plugins that need them.

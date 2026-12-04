@@ -99,6 +99,11 @@ return {
     TelescopeTitle = { fg = P.bg_dark, bg = P.orange },
     TelescopeMultiIcon = { fg = P.fg },
 
+    -- Pack
+    PackTitle = { fg = P.orange, bold = true },
+    PackUpToDate = { fg = P.green },
+    PackUpdate = { fg = P.yellow },
+
     -- Todo comments
     TodoFgTODO = { fg = P.cyan, bold = true },
 

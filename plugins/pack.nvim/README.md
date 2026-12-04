@@ -1,0 +1,38 @@
+# pack.nvim
+
+Startup time, the downloaded and local plugins and the updates available for `vim.pack`.
+
+## Setup
+
+```lua
+require("pack").setup({
+    -- Directories of plugins that are not downloaded: the ones of them on the runtimepath are listed as local.
+    local_dirs = {},
+    -- Of the window, or nil for 'winborder'.
+    border = nil,
+    -- A share of the editor width, columns when above 1, or nil to fit the content.
+    width = 0.4,
+    -- A share of the editor height, lines when above 1, or nil to fit the content.
+    height = 0.6,
+    -- Shown before each plugin: up to date, has updates, or local / unchecked.
+    icons = {
+        clean = "\u{f111}",
+        dirty = "\u{f192}",
+        empty = "\u{f10c}",
+    },
+})
+```
+
+Call it early, as the startup time is measured from here to `VimEnter` and `UIEnter`.
+
+## Commands
+
+| Command | Function | Does |
+|:---:|---|---|
+| `:Pack` | `require("pack").open()` | The dashboard: the startup time, the downloaded and local plugins and, once fetched, the downloaded ones with updates. `q` or `<Esc>` closes it. |
+| `:Pack dashboard` | `require("pack").open()` | The same. |
+| `:Pack update [plugin ...]` | `require("pack").update(names)` | Runs `vim.pack.update()` for those plugins, or all, which shows the changes to confirm with `:write`. |
+| - | `require("pack").setup(opts)` | Defines `:Pack` and starts measuring the startup time. |
+
+Updates are found by fetching every plugin and counting the commits it is behind the branch or tag it follows. Plugins
+following a version range are not checked. The dashboard updates nothing.

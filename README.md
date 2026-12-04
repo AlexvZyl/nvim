@@ -24,6 +24,7 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [default.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/default.nvim) | The default Neovim theme, slightly improved. |
 | [lang.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/lang.nvim) | Diagnostics, formatting, completion and treesitter for the built-in LSP client. |
 | [messages.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/messages.nvim) | Messages above the statusline and the cmdline over it. |
+| [pack.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/pack.nvim) | Startup time, plugins and updates for `vim.pack`. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A minimal winbar. |
@@ -46,10 +47,11 @@ Only the plugins, with lazy. Keep the ones you want (shared.nvim is added for yo
     lazy = false, -- Otherwise, you probably need this.
     dependencies = { "nvim-tree/nvim-web-devicons", "nvim-telescope/telescope.nvim" },
     config = function()
-        require("alexvzyl").load({ "default", "lang", "messages", "review", "statusline", "winbar" })
+        require("alexvzyl").load({ "default", "lang", "messages", "pack", "review", "statusline", "winbar" })
         require("default").load()
         require("lang").setup()
         require("messages").setup()
+        require("pack").setup()
         require("review").setup()
         require("statusline").setup()
         require("winbar").setup()

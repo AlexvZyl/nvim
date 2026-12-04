@@ -17,12 +17,16 @@ end
 
 function T.messages_show_bottom_left_without_a_border()
     vim.notify("hello")
+    -- The last line, as stable keeps earlier messages above it.
+    local function last_line()
+        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, -2, -1, false)[1]
+    end
     vim.wait(1000, function()
-        return vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "hello"
+        return last_line() == "hello"
     end, 1)
     local config = vim.api.nvim_win_get_config(ui2.wins.msg)
     assert(
-        vim.api.nvim_buf_get_lines(ui2.bufs.msg, 0, -1, false)[1] == "hello"
+        last_line() == "hello"
             and config.relative == "laststatus"
             and config.anchor == "SW"
             and config.col == 0

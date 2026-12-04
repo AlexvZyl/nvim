@@ -11,6 +11,7 @@ local function hide_cmdline()
     require("vim._core.ui2.cmdline").cmdline_hide(1, false)
 end
 
+-- Without a border, but a cell of padding either side in the message's colour.
 function T.messages_show_bottom_left_without_a_border()
     vim.notify("hello")
     -- The last line, as stable keeps earlier messages above it.
@@ -26,10 +27,11 @@ function T.messages_show_bottom_left_without_a_border()
         last_line() == "hello"
             and config.relative == "laststatus"
             and config.anchor == "SW"
-            and config.col == 0
-            and config.border == "none",
+            and config.col == 0,
         vim.inspect(config)
     )
+    local padding = { "", "", "", { " ", "UiMsg" }, "", "", "", { " ", "UiMsg" } }
+    assert(vim.deep_equal(config.border, padding), vim.inspect(config.border))
     -- In UiMsg, linked to NormalFloat.
     assert(
         hl.link == "NormalFloat" and winhl:find("NormalFloat:UiMsg", 1, true),
@@ -135,7 +137,7 @@ function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype(
     local cfg = vim.api.nvim_win_get_config(ui2.wins.msg)
     local winhl = vim.wo[ui2.wins.msg].winhighlight
     assert(
-        cfg.border == "none" and winhl:find("UiMsg", 1, true),
+        cfg.border[4][1] == " " and cfg.border[2] == "" and winhl:find("UiMsg", 1, true),
         vim.inspect({ cfg.border, winhl })
     )
 end

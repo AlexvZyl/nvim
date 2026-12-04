@@ -15,11 +15,14 @@ local function cmdline_offset()
     return type(offset) == "function" and offset() or offset
 end
 
+-- A cell of padding either side, as a border of spaces, so ui2 still sizes the window to the text.
+local padding = { "", "", "", { " ", "UiMsg" }, "", "", "", { " ", "UiMsg" } }
+
 local function style_message(win)
     local row = vim.api.nvim_win_get_config(win).row
     vim.api.nvim_win_set_config(
         win,
-        { relative = "laststatus", anchor = "SW", row = row, col = 0, border = "none" }
+        { relative = "laststatus", anchor = "SW", row = row, col = 0, border = padding }
     )
     if not vim.wo[win].winhighlight:find("UiMsg", 1, true) then
         vim._with({ win = win }, function()

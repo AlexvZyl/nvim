@@ -469,7 +469,9 @@ function T.an_empty_review_is_done()
     local winbar = require("review.ui.panel").winbar()
     teardown()
     assert(
-        message[#message][2][1] == "Nothing to review" and winbar:find("100%%"),
+        message[#message][2][1] == "Nothing to review"
+            and not winbar:find("%%%%")
+            and winbar:find("󰪥", 1, true),
         vim.inspect({ message, winbar })
     )
 end

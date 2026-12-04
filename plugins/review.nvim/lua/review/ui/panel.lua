@@ -13,6 +13,7 @@ local selected_namespace = vim.api.nvim_create_namespace("review_panel_selected"
 -- Fills up as the review progresses.
 local PROGRESS = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤" }
 local EMPTY = "󰝦"
+local FULL = "󰪥"
 local ICON = ""
 
 local bufnr, winid
@@ -540,6 +541,10 @@ function M.winbar()
         remaining_weight = remaining_weight + row.file.progress_weight
     end
     local total_weight = session.total_progress_weight
+    local branches = ("%s  %s"):format(session.branch, session.base_ref)
+    if total_weight == 0 and #rows == 0 then
+        return branches:gsub("%%", "%%%%") .. "%=" .. FULL .. " "
+    end
     -- 100% only once no files are left.
     local done = #rows == 0
     local percent = done and 100
@@ -548,11 +553,10 @@ function M.winbar()
             99
         )
         or 0
-    local icon = done and DONE
+    local icon = done and FULL
         or percent == 0 and EMPTY
         or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
     local progress = ("%d%%%% %s"):format(percent, icon)
-    local branches = ("%s  %s"):format(session.branch, session.base_ref)
     if vim.fn.strdisplaywidth(branches .. progress) + 7 > vim.api.nvim_win_get_width(0) then
         branches = " " .. session.base_ref
     end

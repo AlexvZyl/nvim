@@ -136,7 +136,7 @@ local function arm_build()
             local build = builds[data.spec.src] or builds[data.spec.name]
             if build then
                 run_build(build, data)
-            else
+            elseif data.spec.src then
                 changed_without_build[data.spec.src] = data
             end
         end,

@@ -7,11 +7,15 @@ local defaults = {
     width = 0.4,
     -- A share of the editor height, lines when above 1, or nil to fit the content.
     height = 0.6,
-    -- Shown before each plugin: up to date, has updates, or local / unchecked.
+    -- Shown before each plugin (up to date, has updates, local / unchecked) and section title.
     icons = {
         clean = "\u{f111}",
         dirty = "\u{f192}",
         empty = "\u{f10c}",
+        startup = "\u{f0e7}",
+        downloaded = "\u{f1b2}",
+        dependencies = "\u{f1b3}",
+        locals = "\u{f07b}",
     },
 }
 

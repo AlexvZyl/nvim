@@ -414,7 +414,7 @@ function T.everything_inside_the_window_has_padding()
     for i = 2, #lines - 1 do
         assert(lines[i]:sub(1, 2) == "  ", vim.inspect(lines[i]))
     end
-    assert(lines[2] == "  Startup", vim.inspect(lines[2]))
+    assert(lines[2] == "  \u{f0e7} Startup", vim.inspect(lines[2]))
 end
 
 function T.local_plugins_are_listed_apart_from_the_downloaded_ones()
@@ -692,8 +692,9 @@ function T.dependencies_are_listed_apart_from_direct_plugins()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Downloaded (1)\n", 1, true), text)
-    assert(text:find("Dependencies (1)  1 update", 1, true), text)
+    assert(text:find("\u{f1b2} Downloaded (1)\n", 1, true), text)
+    assert(text:find("\u{f1b3} Dependencies (1)  1 update", 1, true), text)
+    assert(text:find("\u{f07b} Local (0)", 1, true), text)
     assert(text:find("\u{f192} plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 

@@ -53,6 +53,10 @@ local function short_rev(rev)
     return rev and rev:sub(1, 7) or "-"
 end
 
+local function heading(icon, text)
+    return icon and icon ~= "" and (icon .. " " .. text) or text
+end
+
 -- The lines, and where each highlight goes as { line, group }, over the whole line.
 local function content(list, results, checking, locals, updating)
     local lines, marks = {}, {}
@@ -62,11 +66,11 @@ local function content(list, results, checking, locals, updating)
             table.insert(marks, { #lines - 1, group })
         end
     end
-    add("Startup", "PackTitle")
+    local icons = config.options.icons
+    add(heading(icons.startup, "Startup"), "PackTitle")
     add(("  VimEnter  %s"):format(milliseconds(startup.times.VimEnter)))
     add(("  UIEnter   %s"):format(milliseconds(startup.times.UIEnter)))
     add("")
-    local icons = config.options.icons
     local direct, deps = {}, {}
     local name_width, version_width = 0, 0
     for _, plugin in ipairs(list) do
@@ -74,7 +78,7 @@ local function content(list, results, checking, locals, updating)
         version_width = math.max(version_width, #version(plugin))
         table.insert(is_dep(plugin) and deps or direct, plugin)
     end
-    local function add_section(title, items)
+    local function add_section(section_icon, title, items)
         local updates_count, updated_count, is_updating = 0, 0, false
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
@@ -96,7 +100,7 @@ local function content(list, results, checking, locals, updating)
             or (updates_count > 0 and ("  %d update%s"):format(updates_count, updates_count == 1 and "" or "s"))
             or (updated_count > 0 and ("  %d updated"):format(updated_count))
             or ""
-        add(("%s (%d)%s"):format(title, #items, suffix), "PackTitle")
+        add(heading(section_icon, ("%s (%d)%s"):format(title, #items, suffix)), "PackTitle")
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
             local rev = short_rev(plugin.rev)
@@ -126,13 +130,13 @@ local function content(list, results, checking, locals, updating)
             add((text:gsub("%s+$", "")), group)
         end
     end
-    add_section("Downloaded", direct)
+    add_section(icons.downloaded, "Downloaded", direct)
     if #deps > 0 then
         add("")
-        add_section("Dependencies", deps)
+        add_section(icons.dependencies, "Dependencies", deps)
     end
     add("")
-    add(("Local (%d)"):format(#locals), "PackTitle")
+    add(heading(icons.locals, ("Local (%d)"):format(#locals)), "PackTitle")
     for _, name in ipairs(locals) do
         add(("  %s %s"):format(icons.empty, name))
     end

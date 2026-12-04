@@ -10,15 +10,17 @@ local defaults = {
     width = 0.3,
     -- A share of the editor height, lines when above 1, or nil to fit the content.
     height = nil,
-    -- Shown before each plugin (up to date, has updates, local / unchecked) and section title.
+    -- Shown before each plugin (up to date, has updates, local / unchecked), its type and each section title.
     icons = {
         clean = "\u{f111}",
         dirty = "\u{f192}",
         empty = "\u{f10c}",
-        startup = "\u{f0e7}",
         downloaded = "\u{f1b2}",
         dependencies = "\u{f1b3}",
         locals = "\u{f07b}",
+        startup = "\u{f0e7}",
+        eager = "\u{f135}",
+        deferred = "\u{f017}",
     },
 }
 

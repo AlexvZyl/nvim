@@ -118,23 +118,30 @@ local function content(list, results, checking, locals, updating)
         add(cells)
     end
     separate()
-    local direct, deps = {}, {}
+    -- Local plugins as entries like the downloaded ones, without a revision.
+    local entries = vim.list_extend({}, list)
+    for _, name in ipairs(locals) do
+        table.insert(entries, { spec = { name = name }, active = true, is_local = true })
+    end
+    table.sort(entries, function(a, b)
+        return a.spec.name < b.spec.name
+    end)
+    local loads = require("pack.add").loads
+    local eager, deferred = {}, {}
     local version_width, time_width = 0, 0
-    for _, plugin in ipairs(list) do
+    for _, plugin in ipairs(entries) do
         version_width = math.max(version_width, #version(plugin))
         time_width = math.max(time_width, #vim.trim(load_time(plugin.spec.name, 0)))
-        table.insert(is_dep(plugin) and deps or direct, plugin)
-    end
-    for _, name in ipairs(locals) do
-        time_width = math.max(time_width, #vim.trim(load_time(name, 0)))
-    end
-    local time_part = function(name)
-        return time_width > 0 and load_time(name, time_width) .. "  " or ""
+        local load = loads[plugin.spec.name]
+        table.insert(load and load.deferred and deferred or eager, plugin)
     end
     local function add_section(section_icon, title, items)
-        local updates_count, updated_count, is_updating = 0, 0, false
+        local updates_count, updated_count, is_updating, total = 0, 0, false, nil
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
+            if loads[name] then
+                total = (total or 0) + loads[name].time
+            end
             if updating[name] then
                 is_updating = true
             else
@@ -155,10 +162,15 @@ local function content(list, results, checking, locals, updating)
                 updates_count == 1 and "" or "s"
             ))
             or (updated_count > 0 and ("%d updated"):format(updated_count))
-        add(heading(section_icon, ("%s (%d)"):format(title, #items)), "PackTitle", suffix)
+        local right = vim.iter({ suffix or "", total and milliseconds(total) or "" })
+            :filter(function(part)
+                return part ~= ""
+            end)
+            :join("  ")
+        add(heading(section_icon, ("%s (%d)"):format(title, #items)), "PackTitle", right)
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
-            local rev = short_rev(plugin.rev)
+            local rev = plugin.is_local and (" "):rep(7) or short_rev(plugin.rev)
             local result = results[name]
             local icon = icons.empty
             local group = not plugin.active and "PackDim" or nil
@@ -179,21 +191,19 @@ local function content(list, results, checking, locals, updating)
                 group = "PackDim"
                 status = result
             end
+            local type_icon = plugin.is_local and icons.locals
+                or (is_dep(plugin) and icons.dependencies or icons.downloaded)
             local ver = version_width > 0
                     and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
-            add(("  %s %s"):format(icon, name), group, { time_part(name) .. ver .. rev, status })
+            local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
+            add(("  %s %s %s"):format(icon, type_icon, name), group, { time .. ver .. rev, status })
         end
     end
-    add_section(icons.downloaded, "Downloaded", direct)
-    if #deps > 0 then
+    add_section(icons.eager, "Eager", eager)
+    if #deferred > 0 then
         add("")
-        add_section(icons.dependencies, "Dependencies", deps)
-    end
-    separate()
-    add(heading(icons.locals, ("Local (%d)"):format(#locals)), "PackTitle")
-    for _, name in ipairs(locals) do
-        add(("  %s %s"):format(icons.empty, name), nil, vim.trim(time_part(name)))
+        add_section(icons.deferred, "Deferred", deferred)
     end
     return rows
 end

@@ -166,10 +166,10 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         vim.inspect(calls[1][2])
     )
     assert(seen_updating, "did not show updating state")
-    assert(text:find("Downloaded %(2%)%s+1 updated"), text)
+    assert(text:find("Eager %(2%)%s+1 updated"), text)
     assert(
         text:find(
-            "\u{f111} behind%s+"
+            "\u{f111} \u{f1b2} behind%s+"
                 .. new_rev:sub(1, 7)
                 .. "%s+updated abcdef0 %-> "
                 .. new_rev:sub(1, 7)
@@ -486,7 +486,7 @@ function T.the_window_shows_startup_the_plugins_and_the_updates()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(text:find("VimEnter%s+12%.3 ms"), text)
-    assert(text:find("Downloaded %(2%)%s+1 update"), text)
+    assert(text:find("Eager %(2%)%s+1 update"), text)
     assert(text:find("behind%s+abcdef0%s+%+1 %-> "), text)
     assert(not text:find("Updates", 1, true), text)
 end
@@ -504,7 +504,7 @@ function T.times_counts_and_revisions_are_right_aligned()
     local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.api.nvim_win_close(win, true)
     restore()
-    for _, text in ipairs({ "VimEnter", "Downloaded", "current", "behind" }) do
+    for _, text in ipairs({ "VimEnter", "Eager", "current", "behind" }) do
         for _, line in ipairs(lines) do
             if line:find(text, 1, true) then
                 assert(vim.fn.strdisplaywidth(line) == width - 2, vim.inspect({ width, line }))
@@ -570,8 +570,8 @@ function T.local_plugins_are_listed_apart_from_the_downloaded_ones()
     vim.api.nvim_win_close(win, true)
     options.local_dirs = {}
     restore()
-    assert(text:find("Downloaded (1)", 1, true) and text:find("Local (2)", 1, true), text)
-    assert(text:find("Local (2)\n    \u{f10c} a.nvim\n    \u{f10c} b.nvim\n", 1, true), text)
+    assert(text:find("Eager (3)", 1, true), text)
+    assert(text:find("\u{f10c} \u{f07b} a%.nvim%s*\n    \u{f10c} \u{f07b} b%.nvim%s*\n"), text)
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
@@ -580,7 +580,7 @@ function T.without_local_dirs_there_are_no_local_plugins()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Local (0)", 1, true), text)
+    assert(not text:find("\u{f07b}", 1, true), text)
 end
 
 -- The group of the line that has the text, over the whole line.
@@ -616,8 +616,8 @@ function T.plugins_are_green_when_up_to_date_and_yellow_when_behind()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(groups.current == "PackUpToDate" and groups.behind == "PackUpdate", vim.inspect(groups))
-    assert(text:find("\u{f111} current", 1, true), text)
-    assert(text:find("\u{f192} behind", 1, true), text)
+    assert(text:find("\u{f111} \u{f1b2} current", 1, true), text)
+    assert(text:find("\u{f192} \u{f1b2} behind", 1, true), text)
 end
 
 function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
@@ -634,7 +634,7 @@ function T.nothing_behind_shows_no_update_count()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Downloaded (1)\n", 1, true) and not text:find("update", 1, true), text)
+    assert(text:find("Eager (1)\n", 1, true) and not text:find("update", 1, true), text)
 end
 
 function T.opening_twice_keeps_one_window()
@@ -904,7 +904,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     options.local_dirs = {}
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
-    assert(text:find("Local (1)\n    \u{f10c} my-local.nvim", 1, true), text)
+    assert(text:find("\u{f10c} \u{f07b} my-local.nvim", 1, true), text)
 end
 
 function T.pack_add_handles_nested_and_cyclic_deps()
@@ -920,7 +920,7 @@ function T.pack_add_handles_nested_and_cyclic_deps()
     )
 end
 
-function T.dependencies_are_listed_apart_from_direct_plugins()
+function T.dependencies_have_their_own_icon()
     local direct_repo, dep_repo = repo(), repo()
     commit(dep_repo.upstream, "second")
     local restore = fake_plugins({
@@ -930,13 +930,12 @@ function T.dependencies_are_listed_apart_from_direct_plugins()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("\u{f1b2} Downloaded (1)\n", 1, true), text)
-    assert(text:find("\u{f1b3} Dependencies %(1%)%s+1 update"), text)
-    assert(text:find("\u{f07b} Local (0)", 1, true), text)
-    assert(text:find("\u{f192} plenary%s+abcdef0%s+%+1 %-> "), text)
+    assert(text:find("Eager %(2%)%s+1 update"), text)
+    assert(text:find("\u{f1b2} direct", 1, true), text)
+    assert(text:find("\u{f192} \u{f1b3} plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 
-function T.a_rule_across_the_window_separates_startup_plugins_and_local()
+function T.a_rule_across_the_window_separates_startup_from_the_plugins()
     local restore = fake_plugins({
         plugin("direct", repo().clone, true),
         plugin("plenary", repo().clone, true, { dep = true }),
@@ -953,15 +952,30 @@ function T.a_rule_across_the_window_separates_startup_plugins_and_local()
             table.insert(titles, (lines[i + 2]:match("%a+")))
         end
     end
-    assert(vim.deep_equal(titles, { "Downloaded", "Local" }), vim.inspect(lines))
+    assert(vim.deep_equal(titles, { "Eager" }), vim.inspect(lines))
 end
 
-function T.without_dependencies_the_section_is_hidden()
+function T.without_deferred_plugins_the_section_is_hidden()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(not text:find("Dependencies", 1, true), text)
+    assert(not text:find("Deferred (", 1, true), text)
+end
+
+function T.plugins_are_split_into_eager_and_deferred_with_their_total_load_time()
+    local loads = require("pack.add").loads
+    loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
+    local restore = fake_plugins({
+        plugin("current", repo().clone, true),
+        plugin("later", repo().clone, true),
+    })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    loads.current, loads.later = nil, nil
+    assert(text:find("Eager %(1%)%s+1%.5 ms\n[^\n]+current"), text)
+    assert(text:find("Deferred %(1%)%s+2%.0 ms\n[^\n]+later"), text)
 end
 
 function T.q_closes_the_window()

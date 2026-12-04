@@ -123,7 +123,14 @@ local function content(list, results, checking, locals, updating)
     for _, name in ipairs(locals) do
         table.insert(entries, { spec = { name = name }, active = true, is_local = true })
     end
+    -- Grouped by type, downloaded then dependencies then local, by name within.
+    local function type_order(plugin)
+        return plugin.is_local and 3 or (is_dep(plugin) and 2 or 1)
+    end
     table.sort(entries, function(a, b)
+        if type_order(a) ~= type_order(b) then
+            return type_order(a) < type_order(b)
+        end
         return a.spec.name < b.spec.name
     end)
     local loads = require("pack.add").loads
@@ -197,7 +204,11 @@ local function content(list, results, checking, locals, updating)
                     and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
-            add(("  %s %s %s"):format(icon, type_icon, name), group, { time .. ver .. rev, status })
+            add(
+                ("  %s  %s %s"):format(icon, type_icon, name),
+                group,
+                { time .. ver .. rev, status }
+            )
         end
     end
     add_section(icons.eager, "Eager", eager)

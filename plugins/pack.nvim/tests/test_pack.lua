@@ -169,7 +169,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
     assert(text:find("Eager %(2%)%s+1 updated"), text)
     assert(
         text:find(
-            "\u{f111} \u{f1b2} behind%s+"
+            "\u{f111}  \u{f1b2} behind%s+"
                 .. new_rev:sub(1, 7)
                 .. "%s+updated abcdef0 %-> "
                 .. new_rev:sub(1, 7)
@@ -555,7 +555,7 @@ function T.everything_inside_the_window_has_padding()
     assert(lines[2] == "  \u{f0e7} Startup", vim.inspect(lines[2]))
 end
 
-function T.local_plugins_are_listed_apart_from_the_downloaded_ones()
+function T.local_plugins_are_listed_after_the_downloaded_ones()
     local options = require("pack.config").options
     local dir = vim.fn.tempname()
     for _, name in ipairs({ "b.nvim", "a.nvim" }) do
@@ -571,7 +571,12 @@ function T.local_plugins_are_listed_apart_from_the_downloaded_ones()
     options.local_dirs = {}
     restore()
     assert(text:find("Eager (3)", 1, true), text)
-    assert(text:find("\u{f10c} \u{f07b} a%.nvim%s*\n    \u{f10c} \u{f07b} b%.nvim%s*\n"), text)
+    assert(
+        text:find(
+            "current[^\n]*\n    \u{f10c}  \u{f07b} a%.nvim%s*\n    \u{f10c}  \u{f07b} b%.nvim%s*\n"
+        ),
+        text
+    )
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
@@ -616,8 +621,8 @@ function T.plugins_are_green_when_up_to_date_and_yellow_when_behind()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(groups.current == "PackUpToDate" and groups.behind == "PackUpdate", vim.inspect(groups))
-    assert(text:find("\u{f111} \u{f1b2} current", 1, true), text)
-    assert(text:find("\u{f192} \u{f1b2} behind", 1, true), text)
+    assert(text:find("\u{f111}  \u{f1b2} current", 1, true), text)
+    assert(text:find("\u{f192}  \u{f1b2} behind", 1, true), text)
 end
 
 function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
@@ -904,7 +909,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     options.local_dirs = {}
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
-    assert(text:find("\u{f10c} \u{f07b} my-local.nvim", 1, true), text)
+    assert(text:find("\u{f10c}  \u{f07b} my-local.nvim", 1, true), text)
 end
 
 function T.pack_add_handles_nested_and_cyclic_deps()
@@ -932,7 +937,7 @@ function T.dependencies_have_their_own_icon()
     restore()
     assert(text:find("Eager %(2%)%s+1 update"), text)
     assert(text:find("\u{f1b2} direct", 1, true), text)
-    assert(text:find("\u{f192} \u{f1b3} plenary%s+abcdef0%s+%+1 %-> "), text)
+    assert(text:find("\u{f192}  \u{f1b3} plenary%s+abcdef0%s+%+1 %-> "), text)
 end
 
 function T.a_rule_across_the_window_separates_startup_from_the_plugins()

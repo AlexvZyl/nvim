@@ -118,6 +118,17 @@ local subcommands = {
         end
     end,
     clean = M.clean,
+    -- The skill for an agent to update the plugins: copied, or printed for a headless agent.
+    skill = function()
+        local skill = io.open(vim.api.nvim_get_runtime_file("skills/pack-review/SKILL.md", false)[1]):read("a")
+        if headless() then
+            io.stdout:write(skill)
+            io.stdout:flush()
+        else
+            vim.fn.setreg("+", skill)
+            vim.notify("Pack: copied the update skill", vim.log.levels.INFO)
+        end
+    end,
     dashboard = function()
         M.open()
     end,
@@ -171,7 +182,7 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("Pack", run, {
         nargs = "*",
         complete = complete,
-        desc = "Pack dashboard, check, apply, update, or clean",
+        desc = "Pack dashboard, check, apply, update, clean, or skill",
     })
 end
 

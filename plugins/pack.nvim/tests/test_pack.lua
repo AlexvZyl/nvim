@@ -74,6 +74,27 @@ function T.setup_defines_the_command()
     assert(vim.fn.exists(":Pack") == 2)
 end
 
+-- The skill for an agent to update the plugins, copied with a UI, else printed for a headless agent.
+function T.pack_skill_copies_the_update_skill_or_prints_it_headless()
+    local skill_path = vim.api.nvim_get_runtime_file("skills/pack-review/SKILL.md", false)[1]
+    local skill = io.open(skill_path):read("a")
+    local setreg, list_uis, copied = vim.fn.setreg, vim.api.nvim_list_uis, {}
+    vim.fn.setreg = function(register, text)
+        copied[register] = text
+    end
+    vim.api.nvim_list_uis = function()
+        return { {} }
+    end
+    local ok, err = pcall(vim.cmd, "Pack skill")
+    vim.fn.setreg, vim.api.nvim_list_uis = setreg, list_uis
+    assert(ok, err)
+    assert(copied["+"] == skill, vim.inspect(copied))
+    local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(skill_path)))
+    local setup = ("set rtp^=%s,%s/../shared.nvim | lua require('pack').setup({})"):format(root, root)
+    local printed = vim.system({ "nvim", "--clean", "--headless", "-c", setup, "-c", "Pack skill", "-c", "qa" }, { text = true }):wait()
+    assert(printed.stdout == skill, vim.inspect(printed))
+end
+
 -- Runs the function with vim.pack.update recording its arguments, optionally calling hook on each call.
 local function recording_update(fn, hook)
     local update, calls = vim.pack.update, {}
@@ -272,7 +293,7 @@ function T.commands_and_plugin_names_complete()
     local clean_names = vim.fn.getcompletion("Pack clean ", "cmdline")
     local none = vim.fn.getcompletion("Pack dashboard ", "cmdline")
     restore()
-    assert(vim.deep_equal(commands, { "apply", "check", "clean", "dashboard", "update" }), vim.inspect(commands))
+    assert(vim.deep_equal(commands, { "apply", "check", "clean", "dashboard", "skill", "update" }), vim.inspect(commands))
     assert(vim.deep_equal(prefixed, { "update" }), vim.inspect(prefixed))
     assert(vim.deep_equal(names, { "oil.nvim" }), vim.inspect(names))
     assert(vim.deep_equal(check_names, { "oil.nvim" }), vim.inspect(check_names))

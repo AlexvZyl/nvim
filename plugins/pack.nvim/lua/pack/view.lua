@@ -53,6 +53,9 @@ local function short_rev(rev)
     return rev and rev:sub(1, 7) or "-"
 end
 
+-- Marks a row drawn as a line across the window, between sections.
+local rule = "─"
+
 local function heading(icon, text)
     return icon and icon ~= "" and (icon .. " " .. text) or text
 end
@@ -67,7 +70,7 @@ local function content(list, results, checking, locals, updating)
     add(heading(icons.startup, "Startup"), "PackTitle")
     add("  VimEnter", nil, milliseconds(startup.times.VimEnter))
     add("  UIEnter", nil, milliseconds(startup.times.UIEnter))
-    add("")
+    add(rule, "PackSeparator")
     local direct, deps = {}, {}
     local version_width = 0
     for _, plugin in ipairs(list) do
@@ -130,10 +133,10 @@ local function content(list, results, checking, locals, updating)
     end
     add_section(icons.downloaded, "Downloaded", direct)
     if #deps > 0 then
-        add("")
+        add(rule, "PackSeparator")
         add_section(icons.dependencies, "Dependencies", deps)
     end
-    add("")
+    add(rule, "PackSeparator")
     add(heading(icons.locals, ("Local (%d)"):format(#locals)), "PackTitle")
     for _, name in ipairs(locals) do
         add(("  %s %s"):format(icons.empty, name))
@@ -176,7 +179,10 @@ local function lines_of(rows, width)
         local left, right = row[1], row[2]
         local gap = right == "" and 0
             or math.max(width - 4 - vim.fn.strdisplaywidth(left) - vim.fn.strdisplaywidth(right), 2)
-        table.insert(lines, "  " .. left .. (" "):rep(gap) .. right)
+        table.insert(
+            lines,
+            "  " .. (left == rule and rule:rep(width - 4) or left .. (" "):rep(gap) .. right)
+        )
     end
     table.insert(lines, "")
     return lines

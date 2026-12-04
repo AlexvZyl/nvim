@@ -5,6 +5,7 @@ local M = {}
 local groups = {
     PackTitle = "Title",
     PackDim = "Comment",
+    PackSeparator = "FloatBorder",
     PackUpToDate = "DiagnosticOk",
     PackUpdate = "DiagnosticWarn",
 }

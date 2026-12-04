@@ -62,7 +62,7 @@ local function load_time(name, width)
     return ("%" .. width .. "s"):format(load and milliseconds(load.time) or "")
 end
 
--- The startup times beside the plugin counts, two columns of label and value.
+-- The startup times above the plugin counts, as rows of cells in three aligned columns.
 local function startup_grid()
     local plugins_count, deferred_count = 0, 0
     for _, load in pairs(require("pack.add").loads) do
@@ -70,11 +70,31 @@ local function startup_grid()
         deferred_count = deferred_count + (load.deferred and 1 or 0)
     end
     local times = startup.times
-    return {
-        { "VimEnter", milliseconds(times.VimEnter), "Plugins", plugins_count },
-        { "UIEnter", milliseconds(times.UIEnter), "Eager", plugins_count - deferred_count },
-        { "Loaded", milliseconds(times.Loaded), "Deferred", deferred_count },
+    local grid = {
+        {
+            { "VimEnter", milliseconds(times.VimEnter) },
+            { "UIEnter", milliseconds(times.UIEnter) },
+            { "Loaded", milliseconds(times.Loaded) },
+        },
+        {
+            { "Plugins", tostring(plugins_count) },
+            { "Eager", tostring(plugins_count - deferred_count) },
+            { "Deferred", tostring(deferred_count) },
+        },
     }
+    for column = 1, 3 do
+        local label_width, value_width = 0, 0
+        for _, cells in ipairs(grid) do
+            label_width = math.max(label_width, #cells[column][1])
+            value_width = math.max(value_width, #cells[column][2])
+        end
+        for _, cells in ipairs(grid) do
+            cells[column] = ("%-" .. label_width + 2 .. "s%" .. value_width .. "s"):format(
+                unpack(cells[column])
+            )
+        end
+    end
+    return grid
 end
 
 local function heading(icon, text)
@@ -95,7 +115,7 @@ local function content(list, results, checking, locals, updating)
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
     for _, cells in ipairs(startup_grid()) do
-        add(("  %-9s%9s"):format(cells[1], cells[2]), nil, ("%-9s%4d"):format(cells[3], cells[4]))
+        add(cells)
     end
     separate()
     local direct, deps = {}, {}
@@ -201,9 +221,22 @@ local function natural_width(rows)
     local width = 0
     for _, row in ipairs(rows) do
         local right = row[2] == "" and 0 or 2 + vim.fn.strdisplaywidth(row[2])
-        width = math.max(width, vim.fn.strdisplaywidth(row[1]) + right)
+        local left = type(row[1]) == "table" and #table.concat(row[1], "    ") + 2
+            or vim.fn.strdisplaywidth(row[1])
+        width = math.max(width, left + right)
     end
     return width
+end
+
+-- Cells spread over that width: the first at the left edge, the last at the right, the gaps even.
+local function spread(cells, width)
+    local free = width - #table.concat(cells)
+    local line = cells[1]
+    for i = 2, #cells do
+        local gap = math.floor(free / (#cells - i + 1))
+        line, free = line .. (" "):rep(gap) .. cells[i], free - gap
+    end
+    return line
 end
 
 -- The buffer lines in a window that wide, with two columns of padding around them.
@@ -211,6 +244,7 @@ local function lines_of(rows, width)
     local lines = { "" }
     for _, row in ipairs(rows) do
         local left, right = row[1], row[2]
+        left = type(left) == "table" and "  " .. spread(left, width - 6) or left
         local gap = right == "" and 0
             or math.max(width - 4 - vim.fn.strdisplaywidth(left) - vim.fn.strdisplaywidth(right), 2)
         table.insert(

@@ -1,7 +1,7 @@
 require("review").setup({
     forge = {
         enabled = true,
-        integration = "gh",
+        integration = "glab",
         times = true,
         comment_mode = "review",
         rail_col = 1,

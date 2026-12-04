@@ -430,6 +430,26 @@ local function panel_width()
     return width < 1 and math.max(math.floor(vim.o.columns * width), 1) or width
 end
 
+local function first_window(layout)
+    return layout[1] == "leaf" and layout[2] or first_window(layout[2][1])
+end
+
+-- One window of each column of the editor, left to right.
+local function column_windows()
+    local layout = vim.fn.winlayout()
+    local columns = layout[1] == "row" and layout[2] or { layout }
+    return vim.tbl_map(first_window, columns)
+end
+
+-- Splitting takes the width from the window beside it, so each column gives up the same share, the last taking the rest.
+local function share_width(windows, widths, taken)
+    local count = #windows
+    for i = 1, count - 1 do
+        local share = math.floor(taken / count) + (i <= taken % count and 1 or 0)
+        vim.api.nvim_win_set_width(windows[i], widths[i] - share)
+    end
+end
+
 -- Unless just loaded, shows the last load and schedules a reload. Open in another tab, it moves here.
 function M.toggle(just_loaded)
     local here = M.is_here()
@@ -449,12 +469,15 @@ function M.toggle(just_loaded)
     if not (bufnr and vim.api.nvim_buf_is_valid(bufnr)) then
         create_buffer()
     end
+    local columns = column_windows()
+    local widths = vim.tbl_map(vim.api.nvim_win_get_width, columns)
     vim.cmd("topleft vertical " .. panel_width() .. "split")
     winid = vim.api.nvim_get_current_win()
     vim.api.nvim_win_set_buf(winid, bufnr)
     for option, value in pairs(window_options) do
         vim.wo[winid][0][option] = value
     end
+    share_width(columns, widths, vim.api.nvim_win_get_width(winid) + 1)
     draw()
 end
 

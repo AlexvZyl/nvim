@@ -104,6 +104,26 @@ function T.the_width_is_in_columns_or_a_ratio_kept_as_the_editor_resizes()
     )
 end
 
+function T.opening_takes_the_same_width_from_every_column()
+    local main = setup()
+    require("review").panel()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("rightbelow vsplit")
+    vim.cmd("rightbelow vsplit")
+    vim.cmd("wincmd =")
+    local columns = vim.api.nvim_tabpage_list_wins(0)
+    local before = vim.tbl_map(vim.api.nvim_win_get_width, columns)
+    require("review").panel()
+    local after = vim.tbl_map(vim.api.nvim_win_get_width, columns)
+    teardown()
+    local lost = {}
+    for i = 1, #before do
+        lost[i] = before[i] - after[i]
+    end
+    local spread = math.max(unpack(lost)) - math.min(unpack(lost))
+    assert(#columns == 3 and spread <= 1, vim.inspect({ before, after }))
+end
+
 function T.the_panel_opens_on_the_file_it_is_opened_from()
     local main = setup()
     local started = vim.api.nvim_get_current_line()

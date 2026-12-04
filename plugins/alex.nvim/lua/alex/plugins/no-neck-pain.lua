@@ -9,6 +9,7 @@ function M.setup()
             skipEnteringNoNeckPainBuffer = true,
         },
     })
+    require("alex.keymaps").no_neck_pain()
 end
 
 function M.toggle()

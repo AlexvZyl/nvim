@@ -7,3 +7,4 @@ require("review").setup({
         rail_col = 1,
     },
 })
+require("alex.keymaps").review()

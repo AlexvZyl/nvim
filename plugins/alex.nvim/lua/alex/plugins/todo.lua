@@ -25,3 +25,4 @@ require("todo-comments").setup({
         pattern = [[\b(KEYWORDS): | \b(KEYWORDS)\(\S*\):]],
     },
 })
+require("alex.keymaps").todo()

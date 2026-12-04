@@ -182,6 +182,8 @@ vim.api.nvim_create_autocmd("User", {
 TS.load_extension("ui-select")
 TS.load_extension("fzf")
 
+require("alex.keymaps").telescope()
+
 return {
     large_no_preview = large_no_preview,
     small_no_preview = small_no_preview,

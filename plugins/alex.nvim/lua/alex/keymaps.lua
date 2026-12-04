@@ -41,30 +41,25 @@ function M.init()
     M.native()
     M.editing()
     M.lsp()
-    M.treesitter_textobjects()
     M.pack()
-
-    -- Lazyload dependents:
-    M.telescope()
-    M.no_neck_pain()
 end
 
 function M.lsp()
     keymap(n, "RR", function()
         pcall(vim.lsp.buf.rename)
     end, default_settings)
-    keymap(n, "gi", "<Cmd>Telescope lsp_implementations<CR>", default_settings)
     keymap(n, "gh", function()
         pcall(vim.lsp.buf.hover)
     end, default_settings)
     keymap(n_i, "<C-\\>", function()
         pcall(vim.lsp.buf.signature_help, { anchor_bias = "above" })
     end, default_settings)
-
     keymap(n_v, "ca", function()
         pcall(vim.lsp.buf.code_action)
     end, default_settings)
+end
 
+function M.lang()
     keymap(n, "ge", function()
         require("lang").open_diagnostics_float()
     end, default_settings)
@@ -79,6 +74,12 @@ function M.lsp()
     end, default_settings)
     keymap(n, "]D", function()
         require("lang").next_error()
+    end, default_settings)
+    keymap(n, "<leader>d", function()
+        require("lang").toggle_virtual_diagnostics()
+    end, default_settings)
+    keymap(n, "<leader>f", function()
+        require("lang").toggle_format_on_save()
     end, default_settings)
 end
 
@@ -120,12 +121,6 @@ function M.native()
     keymap("c", "<C-h>", function()
         return vim.fn.getcmdline() == "" and "" or "<C-h>"
     end, default_expr)
-    keymap(n, "<leader>d", function()
-        require("lang").toggle_virtual_diagnostics()
-    end, default_settings)
-    keymap(n, "<leader>f", function()
-        require("lang").toggle_format_on_save()
-    end, default_settings)
     keymap(n, "gm", "<Cmd>vertical Man<CR>", default_settings)
     keymap(n, "<leader>r", function()
         require("alex.native.statuscolumn").toggle_relative()
@@ -168,12 +163,6 @@ function M.editing()
         save_file()
     end, default_settings)
     keymap(v, "i", "I", default_settings)
-    keymap(n, "s", function()
-        require("leap").leap({})
-    end)
-    keymap(n, "S", function()
-        require("leap").leap({ backward = true })
-    end)
 end
 
 function M.telescope()
@@ -192,7 +181,6 @@ function M.telescope()
     keymap(n, "fm", function()
         require("telescope.builtin").man_pages({ sections = { "ALL" } })
     end)
-
     keymap(n, "fo", function()
         require("telescope.builtin").oldfiles({ cwd = vim.loop.cwd() })
     end, default_settings)
@@ -202,12 +190,29 @@ function M.telescope()
     keymap(n, "fw", function()
         require("telescope.builtin").current_buffer_fuzzy_find({})
     end, default_settings)
-
     keymap(n, "fW", function()
         require("telescope.builtin").live_grep()
     end, default_settings)
-
     keymap(n, "<C-n>", "<Cmd>Telescope buffers previewer=false<CR>", default_settings)
+    keymap(n, "fd", "<Cmd>Telescope diagnostics line_width=full bufnr=0<CR>", default_settings)
+    keymap(n, "fD", "<Cmd>Telescope diagnostics line_width=full<CR>", default_settings)
+    keymap(n_v, "fr", function()
+        require("telescope.builtin").registers()
+    end, default_settings)
+
+    -- For LSP.
+    keymap(n, "gi", "<Cmd>Telescope lsp_implementations<CR>", default_settings)
+    keymap(n, "fs", "<Cmd>Telescope lsp_document_symbols<CR>", default_settings)
+    keymap(n, "fS", "<Cmd>Telescope lsp_dynamic_workspace_symbols<CR>", default_settings)
+    -- TODO: I don't want this to jump if there is only one entry.
+    keymap(n, "gr", "<Cmd>Telescope lsp_references<CR>", default_settings)
+    keymap(n, "gd", "<Cmd>Telescope lsp_definitions<CR>", default_settings)
+end
+
+function M.review()
+    keymap(n, "fg", function()
+        require("review").files()
+    end, default_settings)
     keymap(n, "<leader>j", function()
         require("review").panel()
     end, default_settings)
@@ -234,16 +239,12 @@ function M.telescope()
     keymap(n, "[T", function()
         require("review").prev_thread_end()
     end, default_settings)
-    keymap(n, "fd", "<Cmd>Telescope diagnostics line_width=full bufnr=0<CR>", default_settings)
-    keymap(n, "fD", "<Cmd>Telescope diagnostics line_width=full<CR>", default_settings)
-
-    keymap(n_v, "fr", function()
-        require("telescope.builtin").registers()
-    end, default_settings)
-
     keymap(n, "ft", function()
         require("review").pick_threads()
     end, default_settings)
+end
+
+function M.todo()
     keymap(n, "fn", function()
         local buf = U.current_buffer_file_relative()
         if buf ~= "" then
@@ -251,13 +252,6 @@ function M.telescope()
         end
     end, default_settings)
     keymap(n, "fN", "<Cmd>TodoTelescope previewer=false wrap_results=false<CR>", default_settings)
-
-    -- For LSP.
-    keymap(n, "fs", "<Cmd>Telescope lsp_document_symbols<CR>", default_settings)
-    keymap(n, "fS", "<Cmd>Telescope lsp_dynamic_workspace_symbols<CR>", default_settings)
-    -- TODO: I don't want this to jump if there is only one entry.
-    keymap(n, "gr", "<Cmd>Telescope lsp_references<CR>", default_settings)
-    keymap(n, "gd", "<Cmd>Telescope lsp_definitions<CR>", default_settings)
 end
 
 function M.treesitter_textobjects()

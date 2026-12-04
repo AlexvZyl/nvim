@@ -37,7 +37,7 @@ pack.add_remote({
         },
     },
     { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
-    "nvim-treesitter/nvim-treesitter-textobjects",
+    { "nvim-treesitter/nvim-treesitter-textobjects", config = config("treesitter-textobjects") },
     { "neovim/nvim-lspconfig", dep = true },
 })
 

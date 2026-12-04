@@ -573,7 +573,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     assert(text:find("Eager (3)", 1, true), text)
     assert(
         text:find(
-            "current[^\n]*\n    \u{f10c}  \u{f07b} a%.nvim%s*\n    \u{f10c}  \u{f07b} b%.nvim%s*\n"
+            "current[^\n]*\n    \u{f111}  \u{f07b} a%.nvim%s*\n    \u{f111}  \u{f07b} b%.nvim%s*\n"
         ),
         text
     )
@@ -588,24 +588,34 @@ function T.without_local_dirs_there_are_no_local_plugins()
     assert(not text:find("\u{f07b}", 1, true), text)
 end
 
--- The group of the line that has the text, over the whole line.
-local function group_of(buf, text)
+-- The groups on the line that has the text: over the whole line, and by the text they cover.
+local function groups_of(buf, text)
     local namespace = vim.api.nvim_create_namespace("pack")
     for i, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
         if line:find(text, 1, true) then
-            local marks = vim.api.nvim_buf_get_extmarks(
-                buf,
-                namespace,
-                { i - 1, 0 },
-                { i - 1, 0 },
-                { details = true }
-            )
-            return marks[1] and marks[1][4].line_hl_group
+            local groups = {}
+            for _, mark in
+                ipairs(
+                    vim.api.nvim_buf_get_extmarks(
+                        buf,
+                        namespace,
+                        { i - 1, 0 },
+                        { i - 1, -1 },
+                        { details = true }
+                    )
+                )
+            do
+                groups.line = groups.line or mark[4].line_hl_group
+                if mark[4].hl_group then
+                    groups[line:sub(mark[3] + 1, mark[4].end_col)] = mark[4].hl_group
+                end
+            end
+            return groups
         end
     end
 end
 
-function T.plugins_are_green_when_up_to_date_and_yellow_when_behind()
+function T.only_the_circles_are_green_when_up_to_date_and_yellow_when_behind()
     local behind, current = repo(), repo()
     commit(behind.upstream, "second")
     local restore = fake_plugins({
@@ -614,13 +624,17 @@ function T.plugins_are_green_when_up_to_date_and_yellow_when_behind()
     })
     local win, text = shown()
     local buf = vim.api.nvim_win_get_buf(win)
-    local groups = {
-        current = group_of(buf, "current  "),
-        behind = group_of(buf, "behind  "),
-    }
+    local current_groups, behind_groups = groups_of(buf, "current  "), groups_of(buf, "behind  ")
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(groups.current == "PackUpToDate" and groups.behind == "PackUpdate", vim.inspect(groups))
+    assert(
+        current_groups.line == nil and current_groups["\u{f111}"] == "PackUpToDate",
+        vim.inspect(current_groups)
+    )
+    assert(
+        behind_groups.line == nil and behind_groups["\u{f192}"] == "PackUpdate",
+        vim.inspect(behind_groups)
+    )
     assert(text:find("\u{f111}  \u{f1b2} current", 1, true), text)
     assert(text:find("\u{f192}  \u{f1b2} behind", 1, true), text)
 end
@@ -935,11 +949,13 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     assert(vim.tbl_contains(rtp, dir) and vim.tbl_contains(rtp, dir .. "/after"), vim.inspect(rtp))
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local win, text = shown()
+    local groups = groups_of(vim.api.nvim_win_get_buf(win), "my-local.nvim")
     vim.api.nvim_win_close(win, true)
     options.local_dirs = {}
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
-    assert(text:find("\u{f10c}  \u{f07b} my-local.nvim", 1, true), text)
+    assert(text:find("\u{f111}  \u{f07b} my-local.nvim", 1, true), text)
+    assert(groups["\u{f111}"] == "PackUpToDate", vim.inspect(groups))
 end
 
 function T.pack_add_handles_nested_and_cyclic_deps()

@@ -89,8 +89,8 @@ local function startup_grid()
             value_width = math.max(value_width, #cells[column][2])
         end
         for _, cells in ipairs(grid) do
-            cells.values = cells.values or {}
-            table.insert(cells.values, cells[column][2])
+            cells.spans = cells.spans or {}
+            table.insert(cells.spans, { cells[column][2], "PackValue" })
             cells[column] = ("%-" .. label_width + 2 .. "s%" .. value_width .. "s"):format(
                 unpack(cells[column])
             )
@@ -103,12 +103,12 @@ local function heading(icon, text)
     return icon and icon ~= "" and (icon .. " " .. text) or text
 end
 
--- The rows as { left, right, group, values }: the right part aligned to the edge, the group over the whole
--- line, and the values, left to right, highlighted as such.
+-- The rows as { left, right, group, spans }: the right part aligned to the edge, the group over the whole
+-- line, and the spans, left to right, as { text, group } highlighting just that text.
 local function content(list, results, checking, locals, updating)
     local rows = {}
-    local function add(left, group, right, values)
-        table.insert(rows, { left, right or "", group, values })
+    local function add(left, group, right, spans)
+        table.insert(rows, { left, right or "", group, spans })
     end
     local function separate()
         add("")
@@ -118,7 +118,7 @@ local function content(list, results, checking, locals, updating)
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
     for _, cells in ipairs(startup_grid()) do
-        add(cells, nil, nil, cells.values)
+        add(cells, nil, nil, cells.spans)
     end
     separate()
     -- Local plugins as entries like the downloaded ones, without a revision.
@@ -181,22 +181,23 @@ local function content(list, results, checking, locals, updating)
             heading(section_icon, ("%s (%d)"):format(title, #items)),
             "PackTitle",
             right,
-            { total and milliseconds(total) }
+            { { total and milliseconds(total) or "", "PackValue" } }
         )
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
             local rev = plugin.is_local and (" "):rep(7) or short_rev(plugin.rev)
             local result = results[name]
-            local icon = icons.empty
+            local icon, icon_group = icons.empty, nil
             local group = not plugin.active and "PackDim" or nil
             local status = ""
-            if updating[name] then
-                icon = icons.dirty
-                group = "PackUpdate"
+            if plugin.is_local then
+                icon, icon_group = icons.clean, "PackUpToDate"
+            elseif updating[name] then
+                icon, icon_group = icons.dirty, "PackUpdate"
                 status = "updating..."
             elseif type(result) == "table" then
                 icon = result.behind > 0 and icons.dirty or icons.clean
-                group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
+                icon_group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
                 if result.behind > 0 then
                     status = ("+%d -> %s"):format(result.behind, result.rev)
                 elseif result.updated_from then
@@ -216,7 +217,7 @@ local function content(list, results, checking, locals, updating)
                 ("  %s  %s %s"):format(icon, type_icon, name),
                 group,
                 { time .. ver .. rev, status },
-                { vim.trim(time) }
+                { { icon, icon_group }, { vim.trim(time), "PackValue" } }
             )
         end
     end
@@ -346,17 +347,17 @@ local function render()
         if row[3] then
             vim.api.nvim_buf_set_extmark(state.buf, namespace, i, 0, { line_hl_group = row[3] })
         end
-        -- Each value is found after the one before it, as they are in order.
+        -- Each span is found after the one before it, as they are in order.
         local from = 1
-        for _, value in ipairs(row[4] or {}) do
-            local first, last = lines[i + 1]:find(value, from, true)
-            if value ~= "" and first then
+        for _, span in ipairs(row[4] or {}) do
+            local first, last = lines[i + 1]:find(span[1], from, true)
+            if span[1] ~= "" and span[2] and first then
                 vim.api.nvim_buf_set_extmark(
                     state.buf,
                     namespace,
                     i,
                     first - 1,
-                    { end_col = last, hl_group = "PackValue" }
+                    { end_col = last, hl_group = span[2] }
                 )
                 from = last + 1
             end

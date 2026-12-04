@@ -648,7 +648,7 @@ function T.the_groups_are_linked_by_the_plugin_and_the_theme_overrides_them()
     )
 end
 
-function T.times_counts_and_totals_are_highlighted_as_values()
+function T.load_times_and_totals_are_highlighted_as_values_but_not_startup()
     local loads = require("pack.add").loads
     loads.current = { time = 1.5, deferred = false }
     startup.times = { VimEnter = 12.34 }
@@ -675,7 +675,7 @@ function T.times_counts_and_totals_are_highlighted_as_values()
     loads.current = nil
     local link = vim.api.nvim_get_hl(0, { name = "PackValue", link = true }).link
     assert(link == "Comment", link)
-    assert(highlighted["12.3 ms"] == 1 and highlighted["1.5 ms"] == 2, vim.inspect(highlighted))
+    assert(highlighted["12.3 ms"] == nil and highlighted["1.5 ms"] == 2, vim.inspect(highlighted))
 end
 
 function T.nothing_behind_shows_no_update_count()

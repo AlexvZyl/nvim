@@ -187,16 +187,16 @@ local function content(list, results, checking, locals, updating)
             local name = plugin.spec.name
             local rev = plugin.is_local and (" "):rep(7) or short_rev(plugin.rev)
             local result = results[name]
-            local icon, icon_group = icons.empty, nil
+            -- The type icon, coloured by the state: up to date, behind, or unchecked.
+            local icon = plugin.is_local and icons.locals
+                or (is_dep(plugin) and icons.dependencies or icons.downloaded)
+            local icon_group = plugin.is_local and "PackUpToDate" or nil
             local group = not plugin.active and "PackDim" or nil
             local status = ""
-            if plugin.is_local then
-                icon, icon_group = icons.clean, "PackUpToDate"
-            elseif updating[name] then
-                icon, icon_group = icons.dirty, "PackUpdate"
+            if updating[name] then
+                icon_group = "PackUpdate"
                 status = "updating..."
             elseif type(result) == "table" then
-                icon = result.behind > 0 and icons.dirty or icons.clean
                 icon_group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
                 if result.behind > 0 then
                     status = ("+%d -> %s"):format(result.behind, result.rev)
@@ -207,14 +207,12 @@ local function content(list, results, checking, locals, updating)
                 group = "PackDim"
                 status = result
             end
-            local type_icon = plugin.is_local and icons.locals
-                or (is_dep(plugin) and icons.dependencies or icons.downloaded)
             local ver = version_width > 0
                     and ("%-" .. version_width .. "s  "):format(version(plugin))
                 or ""
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
             add(
-                ("  %s  %s %s"):format(icon, type_icon, name),
+                ("  %s %s"):format(icon, name),
                 group,
                 { time .. ver .. rev, status },
                 { { icon, icon_group }, { vim.trim(time), "PackValue" } }

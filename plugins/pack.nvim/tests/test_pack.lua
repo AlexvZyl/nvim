@@ -124,11 +124,21 @@ local function recording_update(fn, hook)
     return calls
 end
 
+-- Whether the text has a spinner frame, as it does while fetching or updating.
+local function spinning(text)
+    for _, frame in ipairs({ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }) do
+        if text:find(frame, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 local function wait_done()
     assert(
         vim.wait(10000, function()
             local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-            return not text:find("checking") and not text:find("updating")
+            return not spinning(text) and not text:find("updating")
         end, 5),
         "still busy"
     )
@@ -465,9 +475,7 @@ local function shown()
     local win = vim.api.nvim_get_current_win()
     assert(
         vim.wait(10000, function()
-            return not table
-                .concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-                :find("checking")
+            return not spinning(table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"))
         end, 5),
         "still checking"
     )
@@ -1018,7 +1026,7 @@ function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
     vim.api.nvim_win_close(0, true)
     restore()
     local frame = fetching:match("\n  (%S+) \u{f1b2}  current")
-    assert(frame and ("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"):find(frame, 1, true), fetching)
+    assert(frame and spinning(frame) and not fetching:find("checking", 1, true), fetching)
     assert(done:find("\n    \u{f1b2}  current", 1, true), done)
 end
 

@@ -165,8 +165,7 @@ local function content(list, results, checking, locals, updating)
                 end
             end
         end
-        local suffix = checking and "checking..."
-            or (is_updating and "updating...")
+        local suffix = is_updating and "updating..."
             or (updates_count > 0 and ("%d update%s"):format(
                 updates_count,
                 updates_count == 1 and "" or "s"

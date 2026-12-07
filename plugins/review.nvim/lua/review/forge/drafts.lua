@@ -37,8 +37,9 @@ function Drafts:entry(thread, comment)
 end
 
 -- The buffer to write the thread's comment of the index in, or its reply, or to read it in. Unchanged, it follows
--- the comment. Its first text is no change to undo.
+-- the comment. Its first text is no change to undo. Read-only while sending, as what is typed then would be lost.
 function Drafts:buffer(thread, comment, read_only)
+    read_only = read_only or self:is_sending(Drafts.key(thread, comment))
     local original = comment and thread.comments[comment].body or ""
     local entry = self:entry(thread, comment)
     if entry then
@@ -149,12 +150,22 @@ end
 
 -- Sending
 
+-- Its buffer, if any, writable unless sending.
+function Drafts:lock(key)
+    local entry = self.entries[key]
+    if entry and vim.api.nvim_buf_is_valid(entry.buf) then
+        vim.bo[entry.buf].modifiable = not self:is_sending(key)
+    end
+end
+
 function Drafts:send_started(key)
     self.sending[key] = (self.sending[key] or 0) + 1
+    self:lock(key)
 end
 
 function Drafts:send_done(key)
     self.sending[key] = self.sending[key] - 1
+    self:lock(key)
 end
 
 function Drafts:is_sending(key)

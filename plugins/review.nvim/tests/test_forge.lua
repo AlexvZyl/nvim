@@ -1502,6 +1502,29 @@ function T.enter_while_a_comment_sends_starts_one_thread()
     assert(#threads == 2, vim.inspect(threads))
 end
 
+-- Read-only while sending, as what is typed then would be lost or sent half. Writable again once sent.
+function T.a_reply_is_read_only_while_it_sends()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") }, 300)
+    reply(3, "Sent")
+    local section = vim.api.nvim_get_current_buf()
+    h.input("<CR>")
+    local sending = vim.bo[section].modifiable
+    h.input("Atyped<Esc>")
+    local typed = vim.api.nvim_buf_get_lines(section, 0, -1, false)
+    vim.wait(2000, function()
+        return #stored_comments() == 2 and not require("review.forge.state").drafts:sending_in({ id = 3 })
+    end)
+    vim.wait(100)
+    local reply_buf = require("review.forge.state").open_thread
+        and vim.api.nvim_get_current_buf()
+    local after = reply_buf and vim.bo[reply_buf].modifiable
+    local body = stored_comments()[2].body
+    finish()
+    assert(not sending and vim.deep_equal(typed, { "Sent" }), vim.inspect({ sending, typed }))
+    assert(body == "Sent" and after, vim.inspect({ body, after }))
+end
+
 -- Without comments, the reply is right under the row with the thread's icon.
 function T.a_new_thread_has_only_its_reply_under_its_icon()
     h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))

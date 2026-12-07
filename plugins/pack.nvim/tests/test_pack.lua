@@ -172,7 +172,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         vim.inspect(calls[1][2])
     )
     assert(seen_updating, "did not show updating state")
-    assert(text:find("Eager (2)  \u{f00c} 1\n", 1, true), text)
+    assert(text:find("Eager (2) · \u{f00c} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  behind%s+" .. new_rev:sub(1, 7) .. "\n"), text)
 end
 
@@ -1012,7 +1012,7 @@ function T.dependencies_have_their_own_icon()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Eager (2)  \u{f06b0} 1\n", 1, true), text)
+    assert(text:find("Eager (2) · \u{f06b0} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  direct", 1, true), text)
     assert(text:find("    \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
 end

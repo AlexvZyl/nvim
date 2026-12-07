@@ -141,7 +141,7 @@ local function content(list, results, checking, locals, updating)
         if total then
             right = { ("%" .. time_width .. "s  "):format(milliseconds(total)), "", (" "):rep(7) }
         end
-        add(count > 0 and left .. "  " .. counter or left, "PackTitle", right, {
+        add(count > 0 and left .. " · " .. counter or left, "PackTitle", right, {
             { counter, count_group },
             { total and milliseconds(total) or "", "PackValue" },
         })

@@ -47,14 +47,14 @@ add_oil({ { "stevearc/oil.nvim", config = config("oil-nvim") } })
 pack.defer_remote({
     { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
     { "nvim-treesitter/nvim-treesitter-textobjects", config = config("treesitter-textobjects") },
-    { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
+    -- { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
     { "lukas-reineke/indent-blankline.nvim", config = config("indent-blankline") },
-    {
-        "folke/todo-comments.nvim",
-        config = config("todo"),
-        deps = { "nvim-lua/plenary.nvim" },
-    },
-    { "stevearc/quicker.nvim", config = config("quicker") },
+    -- {
+    --     "folke/todo-comments.nvim",
+    --     config = config("todo"),
+    --     deps = { "nvim-lua/plenary.nvim" },
+    -- },
+    -- { "stevearc/quicker.nvim", config = config("quicker") },
     {
         "nvim-telescope/telescope.nvim",
         config = config("telescope"),
@@ -64,15 +64,15 @@ pack.defer_remote({
             { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
         },
     },
-    {
-        "https://codeberg.org/andyg/leap.nvim",
-        config = config("leap"),
-        deps = { "tpope/vim-repeat" },
-    },
-    {
-        "romus204/tree-sitter-manager.nvim",
-        version = "develop",
-        config = config("tree-sitter-manager"),
-    },
+    -- {
+    --     "https://codeberg.org/andyg/leap.nvim",
+    --     config = config("leap"),
+    --     deps = { "tpope/vim-repeat" },
+    -- },
+    -- {
+    --     "romus204/tree-sitter-manager.nvim",
+    --     version = "develop",
+    --     config = config("tree-sitter-manager"),
+    -- },
     { "aserowy/tmux.nvim", config = config("tmux") },
 })

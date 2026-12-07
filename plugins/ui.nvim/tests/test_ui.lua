@@ -67,6 +67,21 @@ function T.the_cmdline_is_over_the_statusline_from_the_offset_in_half_the_width(
     )
 end
 
+function T.the_cmdline_is_centered_when_the_offset_is_nil()
+    local options = require("ui.config").options.cmdline
+    local original = options.offset
+    options.offset = nil
+    show_cmdline("/", "x")
+    local config = vim.api.nvim_win_get_config(ui2.wins.cmd)
+    hide_cmdline()
+    options.offset = original
+    local width = math.floor(vim.o.columns * options.width)
+    assert(
+        config.width == width and config.col == math.floor((vim.o.columns - width) / 2),
+        vim.inspect(config)
+    )
+end
+
 function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_function()
     local options = require("ui.config").options.cmdline
     local original = vim.deepcopy(options)

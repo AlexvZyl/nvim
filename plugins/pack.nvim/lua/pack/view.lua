@@ -162,10 +162,10 @@ local function content(list, results, checking, locals, updating)
             elseif type(result) == "table" then
                 icon_group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
                 if result.behind > 0 then
-                    rev, rev_group = result.rev, "PackUpdate"
+                    rev, rev_group = short_rev(result.rev), "PackUpdate"
                     status, status_group = "↑" .. result.behind, "PackUpdate"
                 elseif result.updated_from then
-                    rev, rev_group = result.updated_to, "PackUpToDate"
+                    rev, rev_group = short_rev(result.updated_to), "PackUpToDate"
                 end
             elseif type(result) == "string" and result ~= "unchecked" then
                 group, icon_group = "PackDim", "PackError"

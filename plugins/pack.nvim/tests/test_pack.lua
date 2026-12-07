@@ -584,6 +584,27 @@ function T.updates_do_not_move_the_columns()
     assert(plain_width == updates_width and plain == updates, vim.inspect({ plain, updates }))
 end
 
+-- Git lengthens a short hash that is ambiguous, which would push its row out of line.
+function T.target_hashes_are_cut_to_seven_characters()
+    local check_all = updates.check_all
+    updates.check_all = function(list, each, done)
+        each(list[1], { behind = 12, rev = "06aa01dd" })
+        each(list[2], { behind = 0, rev = "abcdef0" })
+        done()
+    end
+    local restore = fake_plugins({ plugin("behind", "", true), plugin("current", "", true) })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    updates.check_all = check_all
+    restore()
+    local behind, current = text:match("([^\n]*behind[^\n]*)"), text:match("([^\n]*current[^\n]*)")
+    assert(
+        behind:find("↑12  06aa01d$")
+            and vim.fn.strdisplaywidth(behind) == vim.fn.strdisplaywidth(current),
+        vim.inspect({ behind, current })
+    )
+end
+
 -- No update count, deferred section or local plugins without any.
 function T.what_there_is_none_of_is_left_out()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })

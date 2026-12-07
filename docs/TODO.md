@@ -4,6 +4,11 @@
 
 - [x] Review against a commit SHA, not only a ref.
 - [ ] Re-review `Buffer`.
+- [ ] Local changes to a reviewed file don't bring it back to the panel. `session.review` saves the HEAD blob hash and
+  `needs_review` compares against HEAD, so uncommitted edits never count, and untracked files save `""` and never
+  come back. Fix: save the hash of the file on disk instead, from `git hash-object --stdin-paths` for files that
+  differ from HEAD or are untracked, written with `-w` so the since_review view can read it. Committing exactly what
+  was reviewed then keeps it reviewed. Check `render.review_changed`, which compares against `head_hashes`.
 - [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
 - [ ] Threads once the diff changed: outdated threads only say so and sit at what replaced their line. Decide
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the

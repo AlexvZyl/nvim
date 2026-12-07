@@ -135,7 +135,7 @@ local function content(list, results, checking, locals, updating)
             count_icon, count, count_group = icons.updated, updated_count, "PackUpToDate"
         end
         local counter = count > 0 and ("%s %d"):format(count_icon, count) or ""
-        local left = heading(section_icon, ("%s (%d)"):format(title, #items))
+        local left = heading(section_icon, ("%s [%d]"):format(title, #items))
         -- Over the plugins' times, blank where their counts and revisions are.
         local right = ""
         if total then

@@ -172,7 +172,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         vim.inspect(calls[1][2])
     )
     assert(seen_updating, "did not show updating state")
-    assert(text:find("Eager (2) · \u{f00c} 1\n", 1, true), text)
+    assert(text:find("Eager [2] · \u{f00c} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  behind%s+" .. new_rev:sub(1, 7) .. "\n"), text)
 end
 
@@ -544,7 +544,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     vim.api.nvim_win_close(win, true)
     options.local_dirs = {}
     restore()
-    assert(text:find("Eager (3)", 1, true), text)
+    assert(text:find("Eager [3]", 1, true), text)
     local hatch = ("\u{2571}"):rep(7)
     assert(
         text:find(
@@ -611,8 +611,8 @@ function T.what_there_is_none_of_is_left_out()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Eager (1)\n", 1, true) and not text:find("update", 1, true), text)
-    assert(not text:find("Deferred (", 1, true), text)
+    assert(text:find("Eager [1]\n", 1, true) and not text:find("update", 1, true), text)
+    assert(not text:find("Deferred [", 1, true), text)
     assert(not text:find("\u{f07b}", 1, true), text)
 end
 
@@ -871,8 +871,8 @@ function T.startup_shows_its_times_on_one_row()
     end
     assert(text:find("Eager  12%.3 ms%s+UIEnter  20%.0 ms%s+Deferred  30%.0 ms\n"), text)
     assert(not text:find("Plugins", 1, true), text)
-    assert(text:find("Eager %(1%)%s+1%.5 ms%s*\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
-    assert(text:find("Deferred %(1%)%s+2%.0 ms%s*\n[^\n]+later"), text)
+    assert(text:find("Eager %[1%]%s+1%.5 ms%s*\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
+    assert(text:find("Deferred %[1%]%s+2%.0 ms%s*\n[^\n]+later"), text)
 end
 
 -- A section's total load time ends where its plugins' times do, not over their revisions.
@@ -1012,7 +1012,7 @@ function T.dependencies_have_their_own_icon()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Eager (2) · \u{f06b0} 1\n", 1, true), text)
+    assert(text:find("Eager [2] · \u{f06b0} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  direct", 1, true), text)
     assert(text:find("    \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
 end

@@ -582,13 +582,14 @@ function Session:move(down)
     self:focus(comment, not down)
 end
 
--- Writes in the editable section nearest, by the key, from above at its start, from below at its end.
+-- Writes in the editable section nearest, by the key. A, I, o and O act as on its line. i and a type at its start
+-- when it is below, else at its end.
 function Session:write(key)
     local comment = self:nearest_editable()
     local below = comment == nil or comment > self.comment
     self:focus(comment, not below)
-    -- Before what is typed after it.
-    vim.api.nvim_feedkeys((key == "o" or key == "O") and key or below and "i" or "A", "ni", false)
+    local exact = vim.list_contains({ "o", "O", "A", "I" }, key)
+    vim.api.nvim_feedkeys(exact and key or below and "i" or "A", "ni", false)
 end
 
 -- Sending

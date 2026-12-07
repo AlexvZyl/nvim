@@ -3271,6 +3271,24 @@ function T.i_goes_to_the_nearest_editable_text()
     assert(vim.deep_equal(from_below, { "" }), vim.inspect(from_below))
 end
 
+-- Like with the cursor on its line, so A goes to its end and I to its start, from above or below.
+function T.a_and_i_act_on_the_nearest_editable_line_as_if_on_it()
+    local _, main = step_to_own_comment(nil, { { author = "reviewer", body = "No" } })
+    local function typed(movement, key)
+        h.input(movement)
+        h.input(key)
+        h.input("!")
+        local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+        h.input("<Esc>")
+        return lines
+    end
+    local appended, inserted = typed("k", "A"), typed("k", "I")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(vim.deep_equal(appended, { "Because!" }), vim.inspect(appended))
+    assert(vim.deep_equal(inserted, { "!Because!" }), vim.inspect(inserted))
+end
+
 -- As their status says they are drafts. Only the Reply placeholder is grey.
 function T.drafts_are_in_the_text_colour()
     local buf, main = step_to_own_comment()

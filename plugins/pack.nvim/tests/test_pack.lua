@@ -553,7 +553,8 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     options.local_dirs = {}
     restore()
     assert(text:find("Eager (3)", 1, true), text)
-    assert(text:find("current[^\n]*\n    \u{f07b}  a%.nvim%s*\n    \u{f07b}  b%.nvim%s*\n"), text)
+    local hatch = ("\u{2571}"):rep(7)
+    assert(text:find("current[^\n]*\n    \u{f07b}  a%.nvim%s+" .. hatch .. "\n    \u{f07b}  b%.nvim"), text)
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
@@ -960,8 +961,9 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     options.local_dirs = {}
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
-    assert(text:find("    \u{f07b}  my-local.nvim", 1, true), text)
-    assert(groups["\u{f07b}"] == "PackUpToDate", vim.inspect(groups))
+    local hatch = ("\u{2571}"):rep(7)
+    assert(text:find("    \u{f07b}  my%-local%.nvim[^\n]+" .. hatch .. "%s*\n"), text)
+    assert(groups["\u{f07b}"] == "PackUpToDate" and groups[hatch] == "PackDim", vim.inspect(groups))
 end
 
 function T.dependencies_have_their_own_icon()

@@ -155,7 +155,8 @@ local function content(list, results, checking, locals, updating)
         )
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
-            local rev = plugin.is_local and (" "):rep(7) or short_rev(plugin.rev)
+            -- Hatched for local plugins, which have none.
+            local rev = plugin.is_local and ("\u{2571}"):rep(7) or short_rev(plugin.rev)
             local result = results[name]
             -- The type icon, coloured by the state: up to date, behind, or unchecked.
             local icon = plugin.is_local and icons.locals
@@ -186,6 +187,7 @@ local function content(list, results, checking, locals, updating)
                 { spinner, "PackSpinner" },
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
+                { plugin.is_local and rev or "", "PackDim" },
             })
         end
     end

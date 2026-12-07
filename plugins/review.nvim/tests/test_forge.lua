@@ -2649,7 +2649,7 @@ function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
     assert(back, back_row)
 end
 
--- Closed on the right like on the left, and without borders a rule in the rail's colour from rail to rail where
+-- Closed on the right like on the left, but on the normal background, and without borders a rule in the rail's colour from rail to rail where
 -- threads touch, so each stands apart.
 function T.threads_have_the_rail_on_both_sides()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
@@ -2666,7 +2666,7 @@ function T.threads_have_the_rail_on_both_sides()
             vim.startswith(text, rail.left)
                 and vim.deep_equal(
                     closing[#closing],
-                    { rail.right, { "ReviewThread", "ReviewThreadRail" } }
+                    { rail.right, "ReviewThreadRail" }
                 ),
             vim.inspect(row)
         )

@@ -174,7 +174,7 @@ function M.rail(thread, layout)
     local placeholder_group = { groups.text, "ReviewThreadPlaceholder" }
     -- The rail's cell, then two spaces, on the threads' background.
     local edge = layout.bare and "" or options.rail.left
-    local right_edge = { layout.bare and "" or options.rail.right, { groups.rail, groups.rail_fg } }
+    local right_edge = { layout.bare and "" or options.rail.right, groups.rail_fg }
     local rail = {
         { edge, { groups.rail, groups.rail_fg } },
         { "  ", groups.rail },

@@ -30,7 +30,7 @@ require("review").setup({
         hide_html_comments = true, -- In others' comments, <!-- -->.
         min_width = 120, -- Columns of a thread, rails included, or below 1 a ratio of the window's. Fits the window.
         max_width = 120,
-        rail = { left = "▏", right = "▕" }, -- One cell each side, like ▏ ▕ hugging the edges, or ┃ │ centered.
+        rail = { left = "▏", right = "▏" }, -- One cell each side, like ▏ on both, ▕ hugging the right edge, or ┃ │ centered.
         rail_col = 0, -- Cells before the rail, like to put it under a statuscolumn's sign.
         border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.

@@ -44,8 +44,9 @@ local defaults = {
         -- Columns of a thread, rails included, or below 1 a ratio of the window's. Threads also fit the window.
         min_width = 120,
         max_width = 120,
-        -- One cell each side, like ▏ ▎ on the left and ▕ 🮇 on the right to hug the thread's edges, or ┃ │ centered.
-        rail = { left = "▏", right = "▕" },
+        -- One cell each side, like ▏ ▎ hugging the thread's left edge on both, ▕ 🮇 on the right to hug its right,
+        -- or ┃ │ centered. The right one is on the window's background.
+        rail = { left = "▏", right = "▏" },
         -- Cells before the rail, like to put it under a statuscolumn's sign.
         rail_col = 0,
         -- Repeated across a row above and below each thread, like ━, or "" for none.

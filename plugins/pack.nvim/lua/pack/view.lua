@@ -136,10 +136,10 @@ local function content(list, results, checking, locals, updating)
         end
         local counter = count > 0 and ("%s %d"):format(count_icon, count) or ""
         local left = heading(section_icon, ("%s (%d)"):format(title, #items))
-        -- Over the plugins' times, blank where their revisions are.
+        -- Over the plugins' times, blank where their counts and revisions are.
         local right = ""
         if total then
-            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)) .. (" "):rep(7), "" }
+            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)), "", (" "):rep(7) }
         end
         add(count > 0 and left .. "  " .. counter or left, "PackTitle", right, {
             { counter, count_group },
@@ -176,12 +176,12 @@ local function content(list, results, checking, locals, updating)
             local fetching = updating[name]
                 or (checking and results[name] == nil and not plugin.is_local)
             local spinner = fetching and state.spinner:frame() or " "
-            add(("%s %s  %s"):format(spinner, icon, name), group, { time .. rev, status }, {
+            add(("%s %s  %s"):format(spinner, icon, name), group, { time, status, rev }, {
                 { spinner, "PackSpinner" },
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
-                { rev, rev_group },
                 { status, status_group },
+                { rev, rev_group },
             })
         end
     end
@@ -193,19 +193,19 @@ local function content(list, results, checking, locals, updating)
     return rows
 end
 
--- Joins the plugin columns, the last one right-justified so the ones before it line up. It is kept
--- even when empty, so updates don't move the columns.
+-- Joins the plugin columns, the status right-justified between the time and the revision. It is
+-- kept even when empty, so updates don't move the columns.
 local function right_parts(rows)
-    local last_width = 3
+    local status_width = 3
     for _, row in ipairs(rows) do
         if type(row[2]) == "table" then
-            last_width = math.max(last_width, vim.fn.strdisplaywidth(row[2][2]))
+            status_width = math.max(status_width, vim.fn.strdisplaywidth(row[2][2]))
         end
     end
     for _, row in ipairs(rows) do
         if type(row[2]) == "table" then
-            local columns, padding = row[2], last_width - vim.fn.strdisplaywidth(row[2][2])
-            row[2] = columns[1] .. "  " .. (" "):rep(padding) .. columns[2]
+            local columns, padding = row[2], status_width - vim.fn.strdisplaywidth(row[2][2])
+            row[2] = columns[1] .. (" "):rep(padding) .. columns[2] .. "  " .. columns[3]
         end
     end
     return rows

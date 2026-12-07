@@ -173,7 +173,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
     )
     assert(seen_updating, "did not show updating state")
     assert(text:find("Eager (2)  \u{f00c} 1\n", 1, true), text)
-    assert(text:find("\u{f1b2}  behind%s+" .. new_rev:sub(1, 7) .. "%s+\n"), text)
+    assert(text:find("\u{f1b2}  behind%s+" .. new_rev:sub(1, 7) .. "\n"), text)
 end
 
 -- Disabled, or by a function asked each time, update and apply touch nothing.
@@ -993,7 +993,7 @@ function T.dependencies_have_their_own_icon()
     restore()
     assert(text:find("Eager (2)  \u{f06b0} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  direct", 1, true), text)
-    assert(text:find("    \u{f1b3}  plenary%s+" .. ("%x"):rep(7) .. "%s+↑1\n"), text)
+    assert(text:find("    \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
 end
 
 function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()

@@ -277,8 +277,9 @@ function M.setup(opts)
     end, {
         nargs = "?",
         complete = function(lead)
+            -- Also past the first slash, as a remote branch is listed after its remote.
             return vim.tbl_filter(function(ref)
-                return vim.startswith(ref, lead)
+                return vim.startswith(ref, lead) or vim.startswith(ref:gsub("^[^/]*/", ""), lead)
             end, git.refs())
         end,
     })

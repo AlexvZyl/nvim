@@ -78,4 +78,14 @@ function T.untracked_repos_inside_are_skipped()
     assert(ok and vim.deep_equal(paths, { "file.txt", "untracked.txt" }), vim.inspect(paths))
 end
 
+-- By the branch's name too, like feat for origin/feature, as remote branches are listed with their remote.
+function T.review_completes_remote_branches_by_their_name()
+    h.repo(h.lines(5), h.lines(6))
+    h.git("update-ref", "refs/remotes/origin/feature", "HEAD")
+    local by_name = vim.fn.getcompletion("Review feat", "cmdline")
+    local by_remote = vim.fn.getcompletion("Review origin/f", "cmdline")
+    assert(vim.deep_equal(by_name, { "origin/feature" }), vim.inspect(by_name))
+    assert(vim.deep_equal(by_remote, { "origin/feature" }), vim.inspect(by_remote))
+end
+
 return T

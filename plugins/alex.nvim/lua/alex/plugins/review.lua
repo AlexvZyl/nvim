@@ -7,11 +7,8 @@ require("review").setup({
         comment_mode = "review",
         rail_col = 1,
         author_name = function(author)
-            local names = {}
-            for name in author:gmatch("[^.]+") do
-                table.insert(names, (name:gsub("%d+$", "")))
-            end
-            return table.concat(names, " ")
+            local first = author:match("^[^.]+") or author
+            return first:sub(1, 1):upper() .. first:sub(2)
         end,
     },
 })

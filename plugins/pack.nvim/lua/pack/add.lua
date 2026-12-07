@@ -11,13 +11,14 @@ M.loads = {}
 local builds, changed_without_build, build_armed = {}, {}, false
 local deferred, defer_armed, deferring = {}, false, false
 
--- Adds the time since start to the plugin's load, marking when the deferred ones finished.
+-- Adds the time since start to the plugin's load, marking when the eager ones finished, not ones added after the
+-- deferred, and when the deferred ones did.
 local function record(name, start)
     local load = M.loads[name] or { time = 0, deferred = deferring }
     load.time = load.time + (vim.uv.hrtime() - start) / 1e6
     M.loads[name] = load
-    if load.deferred then
-        startup.mark("Loaded")
+    if load.deferred or not startup.times.Deferred then
+        startup.mark(load.deferred and "Deferred" or "Eager")
     end
 end
 

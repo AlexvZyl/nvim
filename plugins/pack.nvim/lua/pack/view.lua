@@ -60,7 +60,7 @@ end
 -- The startup times as one row of cells, each a label and its value.
 local function startup_row()
     local cells = { spans = {} }
-    for _, name in ipairs({ "VimEnter", "UIEnter", "Loaded" }) do
+    for _, name in ipairs({ "Eager", "UIEnter", "Deferred" }) do
         local value = milliseconds(startup.times[name])
         table.insert(cells, name .. "  " .. value)
         table.insert(cells.spans, { value, "PackStartupValue" })

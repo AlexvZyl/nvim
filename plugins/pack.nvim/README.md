@@ -29,7 +29,7 @@ require("pack").setup({
 })
 ```
 
-Call it early, as the startup time is measured from here to `VimEnter` and `UIEnter`.
+Call it early, as the startup time is measured from here.
 
 ## Commands
 

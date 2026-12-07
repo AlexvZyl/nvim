@@ -392,12 +392,12 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     )
 end
 
-function T.the_startup_time_is_recorded_at_each_event()
+-- At UIEnter, not VimEnter, as with a terminal UI that is the same time.
+function T.the_startup_time_is_recorded_at_ui_enter()
     startup.start()
     vim.api.nvim_exec_autocmds("VimEnter", {})
     vim.api.nvim_exec_autocmds("UIEnter", {})
-    local vim_enter, ui_enter = startup.times.VimEnter, startup.times.UIEnter
-    assert(vim_enter and ui_enter and ui_enter >= vim_enter, vim.inspect(startup.times))
+    assert(startup.times.UIEnter and not startup.times.VimEnter, vim.inspect(startup.times))
 end
 
 -- How far, with the full revisions it goes from and to.
@@ -467,13 +467,13 @@ function T.times_counts_and_revisions_are_right_aligned()
         plugin("current", current.clone, true),
         plugin("behind", behind.clone, true),
     })
-    startup.times = { VimEnter = 12.34 }
+    startup.times = { UIEnter = 12.34 }
     local win = shown()
     local width = vim.api.nvim_win_get_width(win)
     local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.api.nvim_win_close(win, true)
     restore()
-    for _, text in ipairs({ "VimEnter", "Eager", "current", "behind" }) do
+    for _, text in ipairs({ "UIEnter", "Eager", "current", "behind" }) do
         for _, line in ipairs(lines) do
             if line:find(text, 1, true) then
                 assert(vim.fn.strdisplaywidth(line) == width - 2, vim.inspect({ width, line }))
@@ -633,7 +633,7 @@ end
 function T.load_times_totals_and_startup_values_have_their_groups()
     local loads = require("pack.add").loads
     loads.current = { time = 1.5, deferred = false }
-    startup.times = { VimEnter = 12.34 }
+    startup.times = { UIEnter = 12.34 }
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
     local win = shown()
     local buf = vim.api.nvim_win_get_buf(win)
@@ -808,7 +808,8 @@ function T.loads_are_timed_and_split_into_eager_and_deferred()
     require("pack").add_local({ dir })
     require("pack.add").locals["bare.nvim"] = nil
     assert(loads["bare.nvim"] and not loads["bare.nvim"].deferred, vim.inspect(loads))
-    assert(type(startup.times.Loaded) == "number", vim.inspect(startup.times))
+    local times = startup.times
+    assert(times.Eager and times.Deferred and times.Eager < times.Deferred, vim.inspect(times))
 end
 
 -- And the plugins split into eager and deferred, with their total load time, counted only there.
@@ -819,7 +820,7 @@ function T.startup_shows_its_times_on_one_row()
         loads[name] = nil
     end
     loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
-    startup.times = { VimEnter = 12.34, UIEnter = 20, Loaded = 30 }
+    startup.times = { Eager = 12.34, UIEnter = 20, Deferred = 30 }
     local restore = fake_plugins({
         plugin("current", repo().clone, true),
         plugin("later", repo().clone, true),
@@ -831,7 +832,7 @@ function T.startup_shows_its_times_on_one_row()
     for name, load in pairs(saved) do
         loads[name] = load
     end
-    assert(text:find("VimEnter  12%.3 ms%s+UIEnter  20%.0 ms%s+Loaded  30%.0 ms\n"), text)
+    assert(text:find("Eager  12%.3 ms%s+UIEnter  20%.0 ms%s+Deferred  30%.0 ms\n"), text)
     assert(not text:find("Plugins", 1, true), text)
     assert(text:find("Eager %(1%)%s+1%.5 ms%s*\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
     assert(text:find("Deferred %(1%)%s+2%.0 ms%s*\n[^\n]+later"), text)

@@ -2728,7 +2728,8 @@ function T.replying_in_a_thread_scrolled_past_its_line_opens_over_the_prompt()
 end
 
 -- Closed on the right like on the left, but on the normal background, and without borders a rule in the rail's
--- colour from the left edge to the right rail where threads touch, so each stands apart.
+-- colour between the rails where threads touch, so each stands apart. A cell short of the right rail, as the left
+-- one sits at its cell's left edge, so the gaps match.
 function T.threads_have_the_rail_on_both_sides()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "First", { id = 1 }), thread(3, "Second", { id = 2 }) })
@@ -2755,8 +2756,8 @@ function T.threads_have_the_rail_on_both_sides()
     local text = rule and rail_row(rule) or ""
     assert(
         second.first_row == between + 1
-            and text ~= ""
-            and text:gsub("─", "") == ""
+            and vim.startswith(text, rail.left)
+            and vim.fn.strcharpart(text, 1):gsub("─", "") == " "
             and width_of(rule) == width_of(virt_lines[first.first_row]),
         vim.inspect({ between, second.first_row, rule })
     )

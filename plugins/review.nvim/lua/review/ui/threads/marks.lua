@@ -131,15 +131,17 @@ local function draw_line(bufnr, line, threads, id)
                 first_line[#first_line],
             })
         end
-        -- Where threads touch, without borders between them, a rule from the left edge, where the left rail is, to
-        -- the right rail so each stands apart.
+        -- Where threads touch, without borders between them, a rule between the rails so each stands apart. A cell
+        -- short of the right rail, as the left one sits at its cell's left edge, so the gaps match.
         local options = config.options.forge
         if #rails > 0 and options.border.top == "" and options.border.bottom == "" then
             local rail = options.rail
+            local rail_width = vim.api.nvim_strwidth(rail.left .. rail.right)
             local group = found.thread.resolved and "ReviewThreadResolved" or "ReviewThread"
             table.insert(virt_lines, {
+                { rail.left, { group, group .. "Rail" } },
                 {
-                    string.rep("─", thread_width - vim.api.nvim_strwidth(rail.right)),
+                    string.rep("─", thread_width - rail_width - 1) .. " ",
                     { group, group .. "Rail" },
                 },
                 { rail.right, { group, group .. "Rail" } },

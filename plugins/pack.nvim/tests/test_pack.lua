@@ -156,7 +156,7 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         wait_done()
     end, function(targets)
         local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-        seen_updating = text:find("updating...", 1, true) ~= nil
+        seen_updating = spinning(text)
         behind_plugin.rev = new_rev
         vim.api.nvim_exec_autocmds("PackChanged", {
             data = { kind = "update", spec = { name = targets[1] } },
@@ -172,16 +172,8 @@ function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
         vim.inspect(calls[1][2])
     )
     assert(seen_updating, "did not show updating state")
-    assert(text:find("Eager %(2%)%s+1 updated"), text)
-    assert(
-        text:find(
-            "\u{f1b2}  behind%s+"
-                .. new_rev:sub(1, 7)
-                .. "%s+updated abcdef0 %-> "
-                .. new_rev:sub(1, 7)
-        ),
-        text
-    )
+    assert(text:find("Eager (2)  \u{f00c} 1\n", 1, true), text)
+    assert(text:find("\u{f1b2}  behind%s+" .. new_rev:sub(1, 7) .. "%s+\n"), text)
 end
 
 -- Disabled, or by a function asked each time, update and apply touch nothing.
@@ -460,7 +452,7 @@ local function shown()
     return win, table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
 end
 
-function T.times_counts_and_revisions_are_right_aligned()
+function T.times_and_revisions_are_right_aligned()
     local behind, current = repo(), repo()
     commit(behind.upstream, "second")
     local restore = fake_plugins({
@@ -473,7 +465,7 @@ function T.times_counts_and_revisions_are_right_aligned()
     local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.api.nvim_win_close(win, true)
     restore()
-    for _, text in ipairs({ "UIEnter", "Eager", "current", "behind" }) do
+    for _, text in ipairs({ "UIEnter", "current", "behind" }) do
         for _, line in ipairs(lines) do
             if line:find(text, 1, true) then
                 assert(vim.fn.strdisplaywidth(line) == width - 2, vim.inspect({ width, line }))
@@ -554,7 +546,12 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     restore()
     assert(text:find("Eager (3)", 1, true), text)
     local hatch = ("\u{2571}"):rep(7)
-    assert(text:find("current[^\n]*\n    \u{f07b}  a%.nvim%s+" .. hatch .. "\n    \u{f07b}  b%.nvim"), text)
+    assert(
+        text:find(
+            "current[^\n]*\n    \u{f07b}  a%.nvim%s+" .. hatch .. "%s*\n    \u{f07b}  b%.nvim"
+        ),
+        text
+    )
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
@@ -567,6 +564,24 @@ function T.the_version_is_not_shown()
     vim.api.nvim_win_close(win, true)
     restore()
     assert(text:find("current", 1, true) and not text:find("stable%s+abcdef0"), text)
+end
+
+-- Updates show in a column kept for them, so the window and the columns stay put.
+function T.updates_do_not_move_the_columns()
+    local behind = repo()
+    commit(behind.upstream, "second")
+    local function current_line(list)
+        local restore = fake_plugins(list)
+        local win, text = shown()
+        local width = vim.api.nvim_win_get_width(win)
+        vim.api.nvim_win_close(win, true)
+        restore()
+        return width, text:match("[^\n]*current[^\n]*")
+    end
+    local current = plugin("current", repo().clone, true)
+    local plain_width, plain = current_line({ current })
+    local updates_width, updates = current_line({ current, plugin("behind", behind.clone, true) })
+    assert(plain_width == updates_width and plain == updates, vim.inspect({ plain, updates }))
 end
 
 -- No update count, deferred section or local plugins without any.
@@ -976,9 +991,9 @@ function T.dependencies_have_their_own_icon()
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
-    assert(text:find("Eager %(2%)%s+1 update"), text)
+    assert(text:find("Eager (2)  \u{f06b0} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  direct", 1, true), text)
-    assert(text:find("    \u{f1b3}  plenary%s+abcdef0%s+%+1 %-> "), text)
+    assert(text:find("    \u{f1b3}  plenary%s+" .. ("%x"):rep(7) .. "%s+↑1\n"), text)
 end
 
 function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()

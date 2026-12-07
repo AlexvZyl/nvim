@@ -11,6 +11,7 @@ local groups = {
     PackStartupValue = "NormalFloat",
     PackUpToDate = "DiagnosticOk",
     PackUpdate = "DiagnosticWarn",
+    PackError = "DiagnosticError",
 }
 
 function M.add_local(specs)

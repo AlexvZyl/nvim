@@ -17,7 +17,7 @@ require("pack").setup({
     width = 65,
     -- A share of the editor height, lines when above 1, or nil to fit the content.
     height = nil,
-    -- Shown before each plugin by its type, coloured by its state, and before each section title.
+    -- Shown before each plugin by its type, coloured by its state, before each section title, and for updates and errors.
     icons = {
         downloaded = "\u{f1b2}",
         dependencies = "\u{f1b3}",
@@ -25,6 +25,9 @@ require("pack").setup({
         startup = "\u{f0e7}",
         eager = "\u{f135}",
         deferred = "\u{f017}",
+        update = "\u{f06b0}",
+        updated = "\u{f00c}",
+        error = "\u{f00d}",
     },
 })
 ```

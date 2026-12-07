@@ -120,39 +120,31 @@ local function content(list, results, checking, locals, updating)
         end
     end
     local function add_section(section_icon, title, items)
-        local updates_count, updated_count, is_updating, total = 0, 0, false, totals[items]
+        local updates_count, updated_count, total = 0, 0, totals[items]
         for _, plugin in ipairs(items) do
-            local name = plugin.spec.name
-            if updating[name] then
-                is_updating = true
-            else
-                local result = results[name]
-                if type(result) == "table" then
-                    if result.behind > 0 then
-                        updates_count = updates_count + 1
-                    elseif result.updated_from then
-                        updated_count = updated_count + 1
-                    end
-                end
+            local result = results[plugin.spec.name]
+            if updating[plugin.spec.name] or type(result) == "table" and result.behind > 0 then
+                updates_count = updates_count + 1
+            elseif type(result) == "table" and result.updated_from then
+                updated_count = updated_count + 1
             end
         end
-        local suffix = is_updating and "updating..."
-            or (updates_count > 0 and ("%d update%s"):format(
-                updates_count,
-                updates_count == 1 and "" or "s"
-            ))
-            or (updated_count > 0 and ("%d updated"):format(updated_count))
-        -- Over the plugins' times, blank where their revisions are.
-        local right = suffix or ""
-        if total then
-            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)) .. (" "):rep(7), right }
+        -- The count after the title, so it takes no column of its own.
+        local count_icon, count, count_group = icons.update, updates_count, "PackUpdate"
+        if updates_count == 0 then
+            count_icon, count, count_group = icons.updated, updated_count, "PackUpToDate"
         end
-        add(
-            heading(section_icon, ("%s (%d)"):format(title, #items)),
-            "PackTitle",
-            right,
-            { { total and milliseconds(total) or "", "PackValue" } }
-        )
+        local counter = count > 0 and ("%s %d"):format(count_icon, count) or ""
+        local left = heading(section_icon, ("%s (%d)"):format(title, #items))
+        -- Over the plugins' times, blank where their revisions are.
+        local right = ""
+        if total then
+            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)) .. (" "):rep(7), "" }
+        end
+        add(count > 0 and left .. "  " .. counter or left, "PackTitle", right, {
+            { counter, count_group },
+            { total and milliseconds(total) or "", "PackValue" },
+        })
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
             -- Hatched for local plugins, which have none.
@@ -163,20 +155,21 @@ local function content(list, results, checking, locals, updating)
                 or (is_dep(plugin) and icons.dependencies or icons.downloaded)
             local icon_group = plugin.is_local and "PackUpToDate" or nil
             local group = not plugin.active and "PackDim" or nil
-            local status = ""
+            -- The revision it goes to when behind, or went to when updated, coloured by that.
+            local status, status_group, rev_group = "", nil, plugin.is_local and "PackDim" or nil
             if updating[name] then
                 icon_group = "PackUpdate"
-                status = "updating..."
             elseif type(result) == "table" then
                 icon_group = result.behind > 0 and "PackUpdate" or "PackUpToDate"
                 if result.behind > 0 then
-                    status = ("+%d -> %s"):format(result.behind, result.rev)
+                    rev, rev_group = result.rev, "PackUpdate"
+                    status, status_group = "↑" .. result.behind, "PackUpdate"
                 elseif result.updated_from then
-                    status = ("updated %s -> %s"):format(result.updated_from, result.updated_to)
+                    rev, rev_group = result.updated_to, "PackUpToDate"
                 end
             elseif type(result) == "string" and result ~= "unchecked" then
-                group = "PackDim"
-                status = result
+                group, icon_group = "PackDim", "PackError"
+                status, status_group = icons.error, "PackError"
             end
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
             -- In the indent left of the icon while the state is fetched or updated.
@@ -187,7 +180,8 @@ local function content(list, results, checking, locals, updating)
                 { spinner, "PackSpinner" },
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
-                { plugin.is_local and rev or "", "PackDim" },
+                { rev, rev_group },
+                { status, status_group },
             })
         end
     end
@@ -199,9 +193,10 @@ local function content(list, results, checking, locals, updating)
     return rows
 end
 
--- Joins the plugin columns, the last one right-justified so the ones before it line up.
+-- Joins the plugin columns, the last one right-justified so the ones before it line up. It is kept
+-- even when empty, so updates don't move the columns.
 local function right_parts(rows)
-    local last_width = 0
+    local last_width = 3
     for _, row in ipairs(rows) do
         if type(row[2]) == "table" then
             last_width = math.max(last_width, vim.fn.strdisplaywidth(row[2][2]))
@@ -210,8 +205,7 @@ local function right_parts(rows)
     for _, row in ipairs(rows) do
         if type(row[2]) == "table" then
             local columns, padding = row[2], last_width - vim.fn.strdisplaywidth(row[2][2])
-            row[2] = last_width == 0 and columns[1]
-                or (columns[1] .. "  " .. (" "):rep(padding) .. columns[2])
+            row[2] = columns[1] .. "  " .. (" "):rep(padding) .. columns[2]
         end
     end
     return rows

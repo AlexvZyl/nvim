@@ -1331,6 +1331,18 @@ function T.threads_load_again_on_refresh()
     assert(vim.deep_equal(shown, { { 3, 5 }, { 3, 5 } }), vim.inspect(shown))
 end
 
+-- At once on switching branch, not once the new branch's threads are back, as they are another branch's.
+function T.switching_branch_closes_the_threads_at_once()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Old") }, 300)
+    local shown = vim.tbl_count(marked(buf))
+    h.git("checkout", "-q", "-b", "other")
+    require("review").refresh()
+    local after = { vim.tbl_count(marked(buf)), #forge().threads }
+    finish()
+    assert(shown == 1 and vim.deep_equal(after, { 0, 0 }), vim.inspect({ shown, after }))
+end
+
 -- Until the last load is back, as a forge's process can take longer than the interval, then loads once more for
 -- what changed meanwhile, like a reply posted.
 function T.a_load_waits_for_the_last_one()

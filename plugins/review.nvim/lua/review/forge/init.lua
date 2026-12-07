@@ -194,23 +194,28 @@ M.start = guarded(function()
     M.load()
 end)
 
-function M.stop()
+-- Drops the threads and what waits on them, like on a branch whose threads are not loaded yet.
+function M.reset()
     if state.open_thread then
         state.open_thread:close()
     end
     state.generation = state.generation + 1
     load_again, on_next_load = false, {}
+    marks.clear()
+    locate.clear()
+    state.drafts:wipe()
+    state.threads, state.missing_reason, state.open_counts, state.found = {}, nil, {}, nil
+    state.drafts, state.new_threads = Drafts.new(), {}
+end
+
+function M.stop()
+    M.reset()
     if refresh_timer then
         refresh_timer:close()
         refresh_timer = nil
     end
     vim.api.nvim_clear_autocmds({ group = augroup })
-    marks.clear()
-    locate.clear()
-    state.drafts:wipe()
-    state.integration, state.threads, state.missing_reason, state.open_counts = nil, {}, nil, {}
-    state.found = nil
-    state.drafts, state.cursors, state.new_threads = Drafts.new(), {}, {}
+    state.integration, state.cursors = nil, {}
 end
 
 function M.active()

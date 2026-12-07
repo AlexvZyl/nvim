@@ -148,6 +148,10 @@ function M.refresh()
     if session.branch ~= branch then
         session.load_progress()
         vim.notify("Reviewing " .. session.branch .. " against " .. session.base_ref)
+        -- Another branch's threads, which would stay until the new ones are loaded.
+        if config.options.forge.enabled then
+            require("review.forge").reset()
+        end
     end
     -- Moving HEAD changes which changes are uncommitted.
     local moved = session.merge_base ~= merge_base or session.head_commit ~= head_commit

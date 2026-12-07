@@ -22,6 +22,7 @@ local syntax = require("review.ui.syntax")
 ---@field style_key string? The style deleted lines were drawn with
 ---@field gutter_width integer? Width of the number and sign columns
 ---@field number_padding integer? Cells after the line number
+---@field gutter_measured boolean? Whether a window showing the buffer measured the gutter
 ---@field gutter_layout { lead: integer, statuscolumn: boolean }? Cells before the sign, and if a statuscolumn draws it
 ---@field rendered_lines string[]? What was last rendered
 ---@field rendered_diff Diff?
@@ -457,18 +458,30 @@ end
 
 -- Width of the window's number and sign columns. Until the window draws the buffer, a statuscolumn still has its
 -- width for the buffer before, so it is measured at the last line number, like the window will. A window showing
--- another buffer cannot measure it, so its width is used until it is drawn. Also gives the cells after the number.
+-- another buffer cannot measure it, so its width is used until it is drawn. Also gives the cells after the number,
+-- and whether the window shows the buffer, as otherwise they are a guess.
 local function measure_gutter(winid, bufnr)
     local statuscolumn = vim.wo[winid].statuscolumn
-    if statuscolumn ~= "" and vim.api.nvim_win_get_buf(winid) == bufnr then
+    local shown = vim.api.nvim_win_get_buf(winid) == bufnr
+    if statuscolumn ~= "" and shown then
         local last_line = vim.api.nvim_buf_line_count(bufnr)
         local drawn = vim.api.nvim_eval_statusline(
             statuscolumn,
             { winid = winid, use_statuscol_lnum = last_line }
         )
-        return drawn.width, #drawn.str:match("%s*$")
+        return drawn.width, #drawn.str:match("%s*$"), true
     end
-    return vim.fn.getwininfo(winid)[1].textoff, 1
+    return vim.fn.getwininfo(winid)[1].textoff, 1, shown
+end
+
+-- After a redraw: the window's width, and the cells after the number if they were a guess.
+function Buffer:remeasure_gutter(gutter_width)
+    self.gutter_width = gutter_width
+    if not self.gutter_measured then
+        local _
+        _, self.number_padding, self.gutter_measured =
+            measure_gutter(self:display_window(), self.bufnr)
+    end
 end
 
 -- Multi-line injected languages, like markdown code blocks: { first_row, last_row, lang }, inner ones last.
@@ -637,7 +650,8 @@ function Buffer:draw_deleted_lines()
     local bufnr = self.bufnr
     -- Kept once measured: right after an edit, a statuscolumn is too narrow until the redraw.
     if not self.gutter_width then
-        self.gutter_width, self.number_padding = measure_gutter(self:display_window(), bufnr)
+        self.gutter_width, self.number_padding, self.gutter_measured =
+            measure_gutter(self:display_window(), bufnr)
     end
     local style = self:deleted_style()
     if self.style_key ~= style.key then

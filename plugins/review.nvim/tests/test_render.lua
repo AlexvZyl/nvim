@@ -523,6 +523,24 @@ function T.deleted_lines_are_first_drawn_in_the_gutter_of_a_statuscolumn_or_numb
     first_drawn_gutter("")
 end
 
+-- Attached hidden, the cells after the number are measured again once a window draws it.
+function T.deleted_lines_measure_the_cells_after_the_number_once_drawn()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [4] = false }))
+    vim.cmd("silent! %bwipeout!")
+    vim.wo.number, vim.wo.signcolumn = true, "yes"
+    vim.wo.statuscolumn = "%#LineNr# %*%s%=%{v:lnum}%*  "
+    vim.cmd("redraw")
+    local hidden = vim.fn.bufadd("file.txt")
+    vim.fn.bufload(hidden)
+    assert(require("review.session").start("dev"))
+    require("review.ui.render").attach(hidden)
+    vim.cmd.buffer(hidden)
+    h.flush()
+    local number = h.marks(hidden, "review_deleted", 1, 12)[1][4].virt_lines[1][3][1]
+    vim.wo.number, vim.wo.signcolumn, vim.wo.statuscolumn = false, "auto", ""
+    assert(number:find("•  $"), vim.inspect(number))
+end
+
 -- Like the review starting with longer files loaded but hidden behind a shorter one.
 function T.a_hidden_buffer_attaches_with_a_statuscolumn()
     h.repo(h.lines(2000), h.edit(h.lines(2000), { [3] = false }))

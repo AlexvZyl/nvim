@@ -220,7 +220,7 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_delet
             if
                 buffer
                 and winid == buffer:display_window()
-                and gutter_width ~= buffer.gutter_width
+                and (gutter_width ~= buffer.gutter_width or not buffer.gutter_measured)
             then
                 vim.schedule(function()
                     buffer = Buffer.get(bufnr)
@@ -229,7 +229,7 @@ vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("review_delet
                         and vim.api.nvim_buf_is_valid(bufnr)
                         and vim.api.nvim_win_is_valid(winid)
                     then
-                        buffer.gutter_width = gutter_width
+                        buffer:remeasure_gutter(gutter_width)
                         buffer:refresh()
                         -- Threads draw their gutter too, only when loaded.
                         if package.loaded["review.forge"] then

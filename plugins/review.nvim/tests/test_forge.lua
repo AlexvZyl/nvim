@@ -2467,10 +2467,27 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
     local cursor_row = vim.fn.screenpos(0, vim.fn.line("."), vim.fn.col(".")).row
     finish()
     assert(
-        vim.startswith((rows[1]:gsub("^<<<", "")), "word18 ") and rows[6] == "word58 word59 word60",
+        vim.startswith((rows[1]:gsub("^<<<", "")), "word17 ") and rows[7] == "word59 word60",
         vim.inspect(rows)
     )
     assert(cursor_row == top, vim.inspect({ cursor_row, top }))
+end
+
+-- Two cells after the text like the two before it, also on its widest rows. Not before the statuses at the right.
+function T.text_keeps_two_cells_before_the_right_rail()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, ("word "):rep(80) .. ("x"):rep(300)) })
+    local rows = thread_rows(buf, 3)
+    finish()
+    local right = config.options.forge.rail.right
+    local narrowest
+    for _, row in ipairs(rows) do
+        if row[3][2] ~= "ReviewThreadHeader" then
+            local before = (rail_row(row) .. right):match("( *)" .. vim.pesc(right) .. "$")
+            narrowest = math.min(narrowest or #before, #before)
+        end
+    end
+    assert(narrowest == 2, vim.inspect({ narrowest, rows }))
 end
 
 -- Down through a long comment, every row of its text shows in the float, none cut to @@@.

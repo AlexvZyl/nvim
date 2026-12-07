@@ -135,6 +135,9 @@ function M.cell(icon)
     return icon ~= "" and icon or " "
 end
 
+-- Cells between a text and the rail on its right, like the two on its left.
+local right_padding = 2
+
 local function pad(text, width)
     return text .. string.rep(" ", width - vim.api.nvim_strwidth(text))
 end
@@ -191,8 +194,8 @@ function M.rail(thread, layout)
     local statuses = layout.statuses or {}
     local text_col = vim.api.nvim_strwidth(rail[1][1] .. rail[2][1])
     local text_width = layout.window_width
-    -- The rail and its spaces before the text, and the rail after it, which hugs its cell's right edge.
-    local around_text = text_col + vim.api.nvim_strwidth(right_edge[1])
+    -- The rail and its spaces before the text, as many after it, then the rail.
+    local around_text = text_col + right_padding + vim.api.nvim_strwidth(right_edge[1])
     local room = text_width - around_text
     -- The text's columns of a thread's width.
     local function columns(width)
@@ -229,8 +232,9 @@ function M.rail(thread, layout)
         for _, part in ipairs(header) do
             header_width = header_width + vim.api.nvim_strwidth(part[1])
         end
-        -- Room for the statuses, kept so the thread keeps its width, a space either side of them.
-        local room_width = header_width + 3
+        -- Room for the statuses, kept so the thread keeps its width, a space either side of them, in the text's
+        -- padding.
+        local room_width = header_width + 3 - right_padding
         local body = (layout.edit_drafts or {})[i] or comment.body
         -- Emptied, it is to be deleted.
         local deleted = vim.trim(body) == ""
@@ -264,12 +268,14 @@ function M.rail(thread, layout)
             lines = reply_lines,
             group = empty_draft and placeholder_group or groups.text,
         }
-        widest = math.max(widest, vim.api.nvim_strwidth(reply.header[1][1]) + 3)
+        widest = math.max(widest, vim.api.nvim_strwidth(reply.header[1][1]) + 3 - right_padding)
         for _, line in ipairs(reply.lines) do
             widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
     end
     local inner = math.min(widest, max_inner)
+    -- With the padding after the text, which headers' statuses go in.
+    local outer = inner + right_padding
     local rows = {}
     local function span_group(base, key)
         if not key then
@@ -285,12 +291,12 @@ function M.rail(thread, layout)
         local text = type(line) == "table" and line.text or line
         local spans = type(line) == "table" and line.spans
         if not spans then
-            table.insert(row, { pad(text, inner), group })
+            table.insert(row, { pad(text, outer), group })
         else
             for _, span in ipairs(spans) do
                 table.insert(row, { span[1], span_group(group, span[2]) })
             end
-            local padding = string.rep(" ", inner - vim.api.nvim_strwidth(text))
+            local padding = string.rep(" ", outer - vim.api.nvim_strwidth(text))
             if spans[#spans][2] == nil then
                 row[#row][1] = row[#row][1] .. padding
             else
@@ -304,7 +310,7 @@ function M.rail(thread, layout)
     local function add_header(header, status)
         local row = { unpack(rail) }
         -- Cut to leave a space either side of the status, as no row is wider than the thread.
-        local room, used = inner - 3, 0
+        local room, used = outer - 3, 0
         for _, part in ipairs(header) do
             if used < room then
                 local text = fit(part[1], room - used)
@@ -312,7 +318,7 @@ function M.rail(thread, layout)
                 used = used + vim.api.nvim_strwidth(text)
             end
         end
-        table.insert(row, { string.rep(" ", inner - used - 2), groups.text })
+        table.insert(row, { string.rep(" ", outer - used - 2), groups.text })
         table.insert(row, status or blank)
         table.insert(row, gap)
         table.insert(rows, row)
@@ -322,12 +328,12 @@ function M.rail(thread, layout)
     local texts = {}
     local top_row, used = { rail[1] }, 0
     for _, part in ipairs(top) do
-        local text = fit(part[1], math.max(inner - used, 0))
+        local text = fit(part[1], math.max(outer - used, 0))
         table.insert(top_row, { text, part[2] })
         used = used + vim.api.nvim_strwidth(text)
     end
     vim.list_extend(top_row, {
-        { string.rep(" ", inner - used), groups.text },
+        { string.rep(" ", outer - used), groups.text },
         thread_status,
         gap,
     })

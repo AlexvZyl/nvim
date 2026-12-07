@@ -229,8 +229,8 @@ function M.rail(thread, layout)
         for _, part in ipairs(header) do
             header_width = header_width + vim.api.nvim_strwidth(part[1])
         end
-        -- Room for the statuses, kept so the thread keeps its width, a space after the header.
-        local room_width = header_width + 2
+        -- Room for the statuses, kept so the thread keeps its width, a space either side of them.
+        local room_width = header_width + 3
         local body = (layout.edit_drafts or {})[i] or comment.body
         -- Emptied, it is to be deleted.
         local deleted = vim.trim(body) == ""
@@ -264,7 +264,7 @@ function M.rail(thread, layout)
             lines = reply_lines,
             group = empty_draft and placeholder_group or groups.text,
         }
-        widest = math.max(widest, vim.api.nvim_strwidth(reply.header[1][1]) + 2)
+        widest = math.max(widest, vim.api.nvim_strwidth(reply.header[1][1]) + 3)
         for _, line in ipairs(reply.lines) do
             widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
@@ -299,12 +299,12 @@ function M.rail(thread, layout)
         end
         table.insert(rows, row)
     end
-    local blank = { " ", groups.text }
+    local blank, gap = { " ", groups.text }, { " ", groups.text }
     -- Padded with the text's background, the status at the right.
     local function add_header(header, status)
         local row = { unpack(rail) }
-        -- Cut to leave a space before the statuses, as no row is wider than the thread.
-        local room, used = inner - 2, 0
+        -- Cut to leave a space either side of the status, as no row is wider than the thread.
+        local room, used = inner - 3, 0
         for _, part in ipairs(header) do
             if used < room then
                 local text = fit(part[1], room - used)
@@ -312,8 +312,9 @@ function M.rail(thread, layout)
                 used = used + vim.api.nvim_strwidth(text)
             end
         end
-        table.insert(row, { string.rep(" ", inner - used - 1), groups.text })
+        table.insert(row, { string.rep(" ", inner - used - 2), groups.text })
         table.insert(row, status or blank)
+        table.insert(row, gap)
         table.insert(rows, row)
     end
     -- Where each comment's text is, under a row with the thread's icon right after the rail and its status at its
@@ -326,8 +327,9 @@ function M.rail(thread, layout)
         used = used + vim.api.nvim_strwidth(text)
     end
     vim.list_extend(top_row, {
-        { string.rep(" ", inner + 1 - used), groups.text },
+        { string.rep(" ", inner - used), groups.text },
         thread_status,
+        gap,
     })
     table.insert(rows, top_row)
     for i, comment in ipairs(comments) do

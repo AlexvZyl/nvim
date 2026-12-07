@@ -1714,9 +1714,10 @@ function T.threads_say_at_the_top_right_whether_all_of_them_is_synced()
         vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }),
         vim.inspect(unsynced)
     )
-    -- Last, against the closing rail.
+    -- Last, a space before the closing rail.
     assert(
-        synced_row[#synced_row - 2][2] == "ReviewThreadSynced"
+        synced_row[#synced_row - 3][2] == "ReviewThreadSynced"
+            and synced_row[#synced_row - 2][1] == " "
             and synced_row[#synced_row - 1][1] == config.options.forge.rail.right,
         vim.inspect(synced_row)
     )
@@ -1755,10 +1756,11 @@ function T.only_comments_and_replies_with_changes_show_a_status_at_their_top_rig
             and vim.deep_equal(replied_statuses[3], dirty),
         vim.inspect(replied_statuses)
     )
-    -- Room kept, so the thread keeps its width, in the last cell against the right rail.
+    -- Room kept, so the thread keeps its width, with a space before the right rail.
     assert(vim.deep_equal(widths, dirty_widths), vim.inspect({ widths, dirty_widths }))
     assert(
-        vim.deep_equal(reply_row[#reply_row - 2], dirty)
+        vim.deep_equal(reply_row[#reply_row - 3], dirty)
+            and reply_row[#reply_row - 2][1] == " "
             and reply_row[#reply_row - 1][1] == config.options.forge.rail.right,
         vim.inspect(reply_row)
     )

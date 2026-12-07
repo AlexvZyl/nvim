@@ -16,7 +16,8 @@ local guarded, warn = state.guarded, state.warn
 -- The generation of the load not back yet, as loads wait for it, and whether one was asked for meanwhile.
 local loading_generation
 local load_again = false
--- Called back by the next load to start, with its threads before they are drawn.
+-- Called back by the next load to start, with its threads before they are drawn, or by one under way whose threads
+-- have what it waits for.
 local on_next_load = {}
 -- Loads the threads again every refresh interval.
 local refresh_timer
@@ -51,13 +52,13 @@ local function without_html_comments(body)
 end
 
 -- Loads the threads again, marking them. Calls back with them loaded, before they are drawn, from a load started
--- after this.
-M.load = guarded(function(on_loaded)
+-- after this, or from one under way once has_it is true of its threads, as they may already have what was sent.
+M.load = guarded(function(on_loaded, has_it)
     -- Stopped after an error.
     if not state.integration then
         return
     end
-    table.insert(on_next_load, on_loaded)
+    table.insert(on_next_load, on_loaded and { call = on_loaded, has_it = has_it })
     -- A forge's process can take longer than the refresh interval. Then once more for what changed meanwhile.
     if loading_generation == state.generation then
         load_again = true
@@ -107,8 +108,15 @@ M.load = guarded(function(on_loaded)
                 state.open_counts[thread.path] = (state.open_counts[thread.path] or 0) + 1
             end
         end
-        for _, callback in ipairs(callbacks) do
-            callback()
+        on_next_load = vim.tbl_filter(function(waiting)
+            if waiting.has_it and waiting.has_it(state.threads) then
+                table.insert(callbacks, waiting)
+                return false
+            end
+            return true
+        end, on_next_load)
+        for _, waiting in ipairs(callbacks) do
+            waiting.call()
         end
         marks.mark_all()
         require("review.ui.panel").refresh()

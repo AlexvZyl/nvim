@@ -1525,6 +1525,33 @@ function T.a_reply_is_read_only_while_it_sends()
     assert(body == "Sent" and after, vim.inspect({ body, after }))
 end
 
+-- A load already under way when a new thread is posted, reading the forge after it, shows it once, not again as
+-- still sending.
+function T.a_load_under_way_shows_a_posted_thread_once()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
+    local buf = review({ thread(8, "Other", { id = 8 }) }, 100)
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    local integration = require("review.forge.state").integration
+    local threads = integration.threads
+    -- Reads the forge later, like a forge's process partway through.
+    integration.threads = function(...)
+        local args = { ... }
+        vim.defer_fn(function()
+            threads(integration, unpack(args, 2))
+        end, 150)
+    end
+    comment(4, "Looks off")
+    h.input("<CR>")
+    vim.defer_fn(require("review.forge").load, 50)
+    local most = 0
+    vim.wait(1000, function()
+        most = math.max(most, #vim.tbl_keys(require("review.ui.threads.marks").rails_on(buf, 4)))
+        return false
+    end, 10)
+    finish()
+    assert(most == 1, most)
+end
+
 -- Without comments, the reply is right under the row with the thread's icon.
 function T.a_new_thread_has_only_its_reply_under_its_icon()
     h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))

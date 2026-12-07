@@ -667,9 +667,17 @@ function Session.send(bufnr, line, thread, comment)
             redraw()
             return state.warn(reason)
         end
-        -- Sending until loaded with it, so it spins until shown.
+        -- Sending until loaded with it, so it spins until shown, not twice where a load under way has it.
         require("review.forge").load(function()
             sent(result)
+        end, function(threads)
+            for _, loaded in ipairs(threads) do
+                if thread.new and type(result) == "table" and loaded.id == result.id then
+                    return true
+                elseif not thread.new and loaded.id == thread.id then
+                    return not comment and #loaded.comments > #thread.comments
+                end
+            end
         end)
     end
     local integration = assert(state.integration)

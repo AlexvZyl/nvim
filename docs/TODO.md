@@ -70,6 +70,8 @@
 ## Repo
 
 - [ ] Look into why agent usage sometimes climbs fast, like from long test and bench outputs read in full.
+- [ ] Tests should read values from the plugin's config where it applies, like icons, widths and characters, instead
+  of hard-coding them, so changing a default doesn't break them.
 
 - [x] Add an AGENTS.md in the root, without a CLAUDE.md.
 - [x] Add a disclaimer to the plugins.

@@ -7,7 +7,7 @@ local defaults = {
     -- Of the window, or nil for 'winborder'.
     border = nil,
     -- A share of the editor width, columns when above 1, or nil to fit the content.
-    width = 0.3,
+    width = 65,
     -- A share of the editor height, lines when above 1, or nil to fit the content.
     height = nil,
     -- Shown before each plugin by its type, coloured by its state, and before each section title.

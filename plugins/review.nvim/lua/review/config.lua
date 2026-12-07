@@ -34,6 +34,8 @@ local defaults = {
         -- comments.
         hide_footers = true,
         hide_html_comments = true,
+        -- Optional function(author): string, for the name shown above each comment, like to drop a suffix.
+        author_name = nil,
         -- Whether resolved threads show under their lines and in the threads picker. The quickfix lists them either
         -- way.
         show_resolved = false,
@@ -76,6 +78,12 @@ local defaults = {
 }
 
 local M = require("shared.plugin").config(defaults)
+
+-- The author as shown, which only changes how they are named, not who they are.
+function M.author_name(author)
+    local format = M.options.forge.author_name
+    return format and format(author) or author
+end
 
 function M.set_highlights()
     -- Default links, so colorschemes can override them.

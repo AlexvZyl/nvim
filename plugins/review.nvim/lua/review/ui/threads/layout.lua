@@ -1,4 +1,5 @@
 -- A thread's comments, on a rail of virtual lines under its line or in a float.
+local config = require("review.config")
 local syntax = require("review.ui.syntax")
 
 local M = {}
@@ -155,7 +156,7 @@ end
 -- reply under ours.
 -- Also returns where the reply's and each comment's texts are.
 function M.rail(thread, layout)
-    local options = require("review.config").options.forge
+    local options = config.options.forge
     local groups = thread.resolved
             and {
                 rail = "ReviewThreadResolved",
@@ -217,7 +218,7 @@ function M.rail(thread, layout)
         )
     for i, comment in ipairs(thread.comments) do
         -- The time, then the name bold in the name's colour.
-        local header = { { comment.author, groups.header } }
+        local header = { { config.author_name(comment.author), groups.header } }
         if options.times and comment.time then
             table.insert(header, 1, {
                 when(comment.time, options.time_format) .. " ",
@@ -257,7 +258,9 @@ function M.rail(thread, layout)
             reply_lines = fit_rows(reply_lines, layout.open_rows)
         end
         reply = {
-            header = { { layout.author or "you", groups.header } },
+            header = {
+                { layout.author and config.author_name(layout.author) or "you", groups.header },
+            },
             lines = reply_lines,
             group = empty_draft and placeholder_group or groups.text,
         }
@@ -414,7 +417,7 @@ local function thread_lines(thread)
             table.insert(lines, "")
         end
         table.insert(author_rows, #lines)
-        table.insert(lines, comment.author)
+        table.insert(lines, config.author_name(comment.author))
         vim.list_extend(lines, vim.split(comment.body, "\n"))
     end
     return lines, author_rows

@@ -371,7 +371,7 @@ function M.located()
             line = line or thread.line,
             code = text and line and text:line(line) or "",
             outdated = outdated,
-            label = tags .. first.author .. ": " .. first.body:match("^[^\n]*"),
+            label = tags .. config.author_name(first.author) .. ": " .. first.body:match("^[^\n]*"),
         })
     end
     return located

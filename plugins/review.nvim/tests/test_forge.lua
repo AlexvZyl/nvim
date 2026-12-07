@@ -1145,6 +1145,19 @@ function T.threads_are_of_the_pull_request_into_the_base()
     assert(vim.tbl_contains(shown or {}, "Into dev"), vim.inspect(shown))
 end
 
+-- Only as shown: who wrote a comment stays, to tell ours.
+function T.comments_show_the_author_name_the_option_gives()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    config.options.forge.author_name = function(author)
+        return author:upper()
+    end
+    local buf = review({ thread(3, "Finding", { id = 1 }) })
+    local shown = marked(buf)[3]
+    config.options.forge.author_name = nil
+    finish()
+    assert(vim.deep_equal(shown, { "REVIEWER", "Finding" }), vim.inspect(shown))
+end
+
 -- Others' comments drop what is after their last ---, like a bot's footer, and HTML comments, a line of them too,
 -- each of which can be turned off. Ours keep them to edit.
 function T.comments_drop_footers_and_html_comments_unless_turned_off()

@@ -25,6 +25,7 @@ require("review").setup({
         show_resolved = false, -- Resolved threads under their lines and in the picker. The quickfix lists them either way.
         times = false, -- When each comment was written, as "time author".
         time_format = "%H:%M", -- For os.date, for today's comments. Older ones show days ago.
+        author_name = nil, -- Optional function(author): string for the name shown above each comment.
         hide_footers = true, -- In others' comments, what is after their last --- line, like a bot's footer.
         hide_html_comments = true, -- In others' comments, <!-- -->.
         min_width = 120, -- Columns of a thread, rails included, or below 1 a ratio of the window's. Fits the window.

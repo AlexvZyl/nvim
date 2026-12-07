@@ -6,8 +6,8 @@ local M = {}
 
 -- Progress
 
--- The saved JSON, by repo path: reviewed blob hashes, seen files, and undo/redo snapshots.
-local saved = { reviewed = {}, seen = {}, undo = {}, redo = {} }
+-- The saved JSON, by repo path: reviewed blob hashes, seen files, blob hashes opened at, and undo/redo snapshots.
+local saved = { reviewed = {}, seen = {}, opened = {}, undo = {}, redo = {} }
 
 local function progress_file()
     local name = (M.branch .. ".." .. M.base_ref):gsub("/", "%%")
@@ -34,6 +34,7 @@ function M.load_progress()
     saved = {
         reviewed = reviewed,
         seen = {},
+        opened = type(decoded.opened) == "table" and decoded.opened or {},
         undo = valid_snapshots(decoded.undo),
         redo = valid_snapshots(decoded.redo),
     }
@@ -48,6 +49,7 @@ local function save_progress()
     local encoded = vim.json.encode({
         reviewed = saved.reviewed,
         seen = vim.tbl_keys(saved.seen),
+        opened = saved.opened,
         undo = saved.undo,
         redo = saved.redo,
     })
@@ -70,9 +72,10 @@ function M.needs_review(repo_path)
     return saved.reviewed[repo_path] ~= head_hash(repo_path)
 end
 
+-- Its dot: changed after review and not opened since.
 function M.changed_after_review(repo_path)
-    local reviewed_hash = saved.reviewed[repo_path]
-    return reviewed_hash ~= nil and reviewed_hash ~= head_hash(repo_path)
+    local reviewed_hash, hash = saved.reviewed[repo_path], head_hash(repo_path)
+    return reviewed_hash ~= nil and reviewed_hash ~= hash and saved.opened[repo_path] ~= hash
 end
 
 -- Nil when not reviewed.
@@ -87,8 +90,11 @@ end
 local function snapshot(repo_paths, cursor_line)
     local changes = {}
     for _, repo_path in ipairs(repo_paths) do
-        changes[repo_path] =
-            { reviewed = saved.reviewed[repo_path] or false, seen = saved.seen[repo_path] or false }
+        changes[repo_path] = {
+            reviewed = saved.reviewed[repo_path] or false,
+            seen = saved.seen[repo_path] or false,
+            opened = saved.opened[repo_path] or false,
+        }
     end
     return { changes = changes, cursor = cursor_line }
 end
@@ -99,13 +105,14 @@ function M.review(repo_paths, cursor_line)
     for _, repo_path in ipairs(repo_paths) do
         saved.reviewed[repo_path] = head_hash(repo_path)
         saved.seen[repo_path] = true
+        saved.opened[repo_path] = nil
     end
     save_progress()
 end
 
--- Clears a file's dot: unreviewed and seen.
+-- Clears a file's dot, still diffed against the version reviewed.
 function M.mark_opened(repo_path)
-    saved.reviewed[repo_path] = nil
+    saved.opened[repo_path] = head_hash(repo_path)
     saved.seen[repo_path] = true
     save_progress()
 end
@@ -127,8 +134,10 @@ local function restore(from_stack, to_stack, cursor_line)
             any_changed = any_changed
                 or (saved.reviewed[repo_path] or false) ~= before.reviewed
                 or (saved.seen[repo_path] or false) ~= before.seen
+                or (saved.opened[repo_path] or false) ~= (before.opened or false)
             saved.reviewed[repo_path] = before.reviewed or nil
             saved.seen[repo_path] = before.seen or nil
+            saved.opened[repo_path] = before.opened or nil
         end
     until any_changed or #saved[from_stack] == 0
     save_progress()
@@ -200,7 +209,7 @@ end
 function M.count_lines_since_review(files)
     local to_count = {}
     for _, file in ipairs(files) do
-        local reviewed_hash = file:changed_after_review() and file:reviewed_hash()
+        local reviewed_hash = file:needs_review() and file:reviewed_hash()
         local counted_already = file.since_review and file.since_review.hash == reviewed_hash
         if reviewed_hash and file.lines_added_since_merge_base and not counted_already then
             table.insert(to_count, file)

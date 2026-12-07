@@ -60,6 +60,24 @@ function T.since_review_shows_the_changes_after_the_review()
     )
 end
 
+-- Opening a file changed after review clears its dot, but it still shows the changes since the review, in the file
+-- like in the panel.
+function T.opening_a_file_changed_after_review_keeps_its_changes()
+    local buf, panel = setup(true)
+    require("review").view("since_review")
+    vim.api.nvim_set_current_win(panel)
+    h.press("gg")
+    h.press("<CR>")
+    local since, since_counted = signed(buf), counted(panel)
+    local file = require("review.session").files[1]
+    local dot = file:changed_after_review()
+    finish()
+    assert(
+        vim.deep_equal(since, { 9 }) and since_counted == "+1 -1" and not dot,
+        vim.inspect({ since, since_counted, dot })
+    )
+end
+
 function T.since_review_shows_files_not_reviewed_in_full()
     local buf, panel = setup(false)
     require("review").view("since_review")

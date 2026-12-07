@@ -728,13 +728,45 @@ for key, down in pairs(screen.half_pages) do
         Session.half_page(down)
     end
 end
--- These move the cursor through the code, or from its window, as from the float wincmd moves to the code under it.
-for _, key in ipairs({ "<C-f>", "<C-b>", "<C-w>h", "<C-w>j", "<C-w>k", "<C-w>l" }) do
+-- Leaves the thread for its line in the code's window, for what follows to act on that window.
+local function leave_for_code(open)
+    open:close()
+    go_to_line(open.parent, open.line)
+end
+
+-- These move the cursor through the code, or from its window, as from the float wincmd moves to the code under it, or
+-- change its windows, which the thread's float would split or resize instead.
+local window_keys = { "<C-f>", "<C-b>" }
+local after_wincmd = "h j k l s S v n o c q x r R K J H L T ^ + - < > = _ | "
+    .. "<C-s> <C-v> <C-n> <C-o> <C-x> <C-r>"
+for _, key in ipairs(vim.split(after_wincmd, " ")) do
+    table.insert(window_keys, "<C-w>" .. key)
+end
+for _, key in ipairs(window_keys) do
     handlers[key] = function(open)
         local count = vim.v.count > 0 and vim.v.count or ""
-        open:close()
-        go_to_line(open.parent, open.line)
+        leave_for_code(open)
         vim.cmd("normal! " .. count .. vim.keycode(key))
+    end
+end
+-- Commands that change windows, which then change the code's, as the thread is left before they run.
+local window_commands =
+    vim.split("split vsplit new vnew sview sbuffer sfind only close resize wincmd", " ")
+
+-- On leaving the command line, from the thread's window.
+function Session.cmdline_leave()
+    local open = state.open_thread
+    if
+        not open
+        or vim.v.event.abort
+        or vim.fn.getcmdtype() ~= ":"
+        or vim.api.nvim_get_current_win() ~= open.winid
+    then
+        return
+    end
+    local ok, parsed = pcall(vim.api.nvim_parse_cmd, vim.fn.getcmdline(), {})
+    if ok and vim.list_contains(window_commands, parsed.cmd) then
+        leave_for_code(open)
     end
 end
 local write_keys = { "i", "a", "I", "A", "o", "O" }

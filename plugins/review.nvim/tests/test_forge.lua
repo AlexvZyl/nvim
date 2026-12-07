@@ -2767,6 +2767,36 @@ local function step_to_own_comment(body, more_comments, mock_delay)
     return buf, main
 end
 
+-- From the thread, windows split, resize and close the code's, the thread closing first.
+function T.window_commands_in_a_thread_act_on_the_code_window()
+    local buf, main = step_to_own_comment()
+    local function windows()
+        return vim.tbl_filter(function(winid)
+            return vim.api.nvim_win_get_config(winid).relative == ""
+        end, vim.api.nvim_tabpage_list_wins(0))
+    end
+    local function after(keys)
+        local before = #windows()
+        h.input(keys)
+        local shown = vim.tbl_map(vim.api.nvim_win_get_buf, vim.api.nvim_tabpage_list_wins(0))
+        local result = {
+            added = #windows() - before,
+            thread_shown = vim.tbl_contains(shown, buf) and vim.bo.buftype == "nofile",
+        }
+        vim.cmd("close")
+        vim.api.nvim_set_current_win(main)
+        return result
+    end
+    local keyed = after("<C-w>v")
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    local typed = after(":split<CR>")
+    finish()
+    assert(vim.deep_equal(keyed, { added = 1, thread_shown = false }), vim.inspect(keyed))
+    assert(vim.deep_equal(typed, { added = 1, thread_shown = false }), vim.inspect(typed))
+end
+
 function T.i_on_your_comment_edits_it_over_its_text()
     local buf, main = step_to_own_comment()
     h.input("A")

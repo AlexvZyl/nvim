@@ -2473,6 +2473,32 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
     assert(cursor_row == top, vim.inspect({ cursor_row, top }))
 end
 
+-- Down through a long comment, every row of its text shows in the float, none cut to @@@.
+function T.j_through_a_long_comment_shows_all_its_rows()
+    -- Wider than the text by less than the window's gutter, so it wraps once the gutter is drawn.
+    local body = table.concat({ "Title", "", ("word "):rep(30), ("x"):rep(118) }, "\n")
+    h.repo(h.lines(40), h.edit(h.lines(40), { [3] = "mod 3" }))
+    local buf = review({ thread(3, body) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    local cut = {}
+    for _ = 1, 20 do
+        h.input("j")
+        vim.cmd.redraw()
+        local winid = vim.api.nvim_get_current_win()
+        if winid ~= main then
+            local height = vim.api.nvim_win_get_height(winid)
+            local needed = vim.api.nvim_win_text_height(winid, {}).all
+            if needed > height then
+                table.insert(cut, { line = vim.fn.line("."), height = height, needed = needed })
+            end
+        end
+    end
+    finish()
+    assert(#cut == 0, vim.inspect(cut))
+end
+
 -- Whether the cursor shows in the window, with the view in it too.
 local function cursor_in_window(main)
     vim.cmd.redraw()

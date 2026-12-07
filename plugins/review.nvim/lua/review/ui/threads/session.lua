@@ -161,8 +161,10 @@ function Session:mount(buf)
     self.buf, self.placeholder = buf, nil
     vim.api.nvim_win_set_buf(self.winid, buf)
     self.window_options = {
-        -- Against :set, like a toggle of relative numbers, which option_set puts back.
-        number = false,
+        -- Against :set, like a toggle of relative numbers, which option_set puts back. Numbers on, as then the
+        -- statuscolumn is numberwidth wide from the start, not only once drawn, so its rows count right at once.
+        number = true,
+        numberwidth = gutter,
         relativenumber = false,
         -- The rail and its spaces, drawn by column(), so smoothscroll's <<< goes there rather than over the text.
         statuscolumn = "%{%v:lua.require'review.ui.threads.session'.column()%}",

@@ -800,8 +800,8 @@ function T.loads_are_timed_and_split_into_eager_and_deferred()
     assert(type(startup.times.Loaded) == "number", vim.inspect(startup.times))
 end
 
--- And the plugins split into eager and deferred, with their total load time.
-function T.startup_shows_times_and_plugin_counts_in_three_columns()
+-- And the plugins split into eager and deferred, with their total load time, counted only there.
+function T.startup_shows_its_times_on_one_row()
     local loads = require("pack.add").loads
     local saved = vim.deepcopy(loads)
     for name in pairs(saved) do
@@ -820,8 +820,8 @@ function T.startup_shows_times_and_plugin_counts_in_three_columns()
     for name, load in pairs(saved) do
         loads[name] = load
     end
-    assert(text:find("VimEnter%s+12%.3 ms%s+Loaded%s+30%.0 ms%s+Eager%s+1\n"), text)
-    assert(text:find("UIEnter%s+20%.0 ms%s+Plugins%s+2%s+Deferred%s+1\n"), text)
+    assert(text:find("VimEnter  12%.3 ms%s+UIEnter  20%.0 ms%s+Loaded  30%.0 ms\n"), text)
+    assert(not text:find("Plugins", 1, true), text)
     assert(text:find("Eager %(1%)%s+1%.5 ms\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
     assert(text:find("Deferred %(1%)%s+2%.0 ms\n[^\n]+later"), text)
 end

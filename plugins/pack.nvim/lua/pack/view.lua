@@ -62,41 +62,15 @@ local function load_time(name, width)
     return ("%" .. width .. "s"):format(load and milliseconds(load.time) or "")
 end
 
--- The startup times, then the plugin counts with eager over deferred, as rows of cells in three aligned columns.
-local function startup_grid()
-    local plugins_count, deferred_count = 0, 0
-    for _, load in pairs(require("pack.add").loads) do
-        plugins_count = plugins_count + 1
-        deferred_count = deferred_count + (load.deferred and 1 or 0)
+-- The startup times as one row of cells, each a label and its value.
+local function startup_row()
+    local cells = { spans = {} }
+    for _, name in ipairs({ "VimEnter", "UIEnter", "Loaded" }) do
+        local value = milliseconds(startup.times[name])
+        table.insert(cells, name .. "  " .. value)
+        table.insert(cells.spans, { value, "PackStartupValue" })
     end
-    local times = startup.times
-    local grid = {
-        {
-            { "VimEnter", milliseconds(times.VimEnter) },
-            { "Loaded", milliseconds(times.Loaded) },
-            { "Eager", tostring(plugins_count - deferred_count) },
-        },
-        {
-            { "UIEnter", milliseconds(times.UIEnter) },
-            { "Plugins", tostring(plugins_count) },
-            { "Deferred", tostring(deferred_count) },
-        },
-    }
-    for column = 1, 3 do
-        local label_width, value_width = 0, 0
-        for _, cells in ipairs(grid) do
-            label_width = math.max(label_width, #cells[column][1])
-            value_width = math.max(value_width, #cells[column][2])
-        end
-        for _, cells in ipairs(grid) do
-            cells.spans = cells.spans or {}
-            table.insert(cells.spans, { cells[column][2], "PackStartupValue" })
-            cells[column] = ("%-" .. label_width + 2 .. "s%" .. value_width .. "s"):format(
-                unpack(cells[column])
-            )
-        end
-    end
-    return grid
+    return cells
 end
 
 local function heading(icon, text)
@@ -117,9 +91,8 @@ local function content(list, results, checking, locals, updating)
     end
     local icons = config.options.icons
     add(heading(icons.startup, "Startup"), "PackTitle")
-    for _, cells in ipairs(startup_grid()) do
-        add(cells, nil, nil, cells.spans)
-    end
+    local cells = startup_row()
+    add(cells, nil, nil, cells.spans)
     separate()
     -- Local plugins as entries like the downloaded ones, without a revision.
     local entries = vim.list_extend({}, list)
@@ -252,7 +225,7 @@ local function natural_width(rows)
     local width = 0
     for _, row in ipairs(rows) do
         local right = row[2] == "" and 0 or 2 + vim.fn.strdisplaywidth(row[2])
-        local left = type(row[1]) == "table" and #table.concat(row[1], "    ") + 2
+        local left = type(row[1]) == "table" and #table.concat(row[1], "   ") + 2
             or vim.fn.strdisplaywidth(row[1])
         width = math.max(width, left + right)
     end

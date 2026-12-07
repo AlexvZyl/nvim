@@ -1,4 +1,5 @@
 require("review").setup({
+    percent = false,
     forge = {
         enabled = true,
         integration = "glab",

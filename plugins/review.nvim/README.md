@@ -11,6 +11,7 @@ require("review").setup({
     depth = 2, -- Directory levels the panel groups files under: lua/review/ui/panel.lua under lua/review.
     sign_priority = 6, -- Of the diff signs, below diagnostics' 10.
     view = "since_review", -- Changes since each file was marked reviewed, or "all" for every change against the base.
+    percent = true, -- Whether the panel's progress shows the percentage beside its icon.
     -- One or two cells each: committed and uncommitted changed lines, and the number column of deleted lines.
     signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- Pull request threads, new and off by default.

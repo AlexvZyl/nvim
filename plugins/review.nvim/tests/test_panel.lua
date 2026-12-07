@@ -453,6 +453,17 @@ function T.progress_counts_files_only_changed_locally()
     assert(before == "0" and after == "33", vim.inspect({ before, after }))
 end
 
+function T.the_percentage_can_be_hidden()
+    h.repo(h.lines(5), h.lines(6))
+    h.review()
+    local options = require("review.config").options
+    options.percent = false
+    local winbar = require("review.ui.panel").winbar()
+    options.percent = true
+    teardown()
+    assert(not winbar:find("%%%%") and winbar:find("󰝦", 1, true), vim.inspect(winbar))
+end
+
 function T.an_empty_review_is_done()
     h.repo(h.lines(5), h.lines(5))
     local _, _, panel_buf = h.review()

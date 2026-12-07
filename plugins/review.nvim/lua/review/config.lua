@@ -7,6 +7,8 @@ local defaults = {
     depth = 2,
     -- Below diagnostic signs at 10.
     sign_priority = 6,
+    -- Whether the panel's progress shows the percentage beside its icon.
+    percent = true,
     -- One or two cells each. deleted_number goes where deleted lines have no number.
     signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.

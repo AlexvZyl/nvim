@@ -579,7 +579,7 @@ function M.winbar()
     local icon = done and FULL
         or percent == 0 and EMPTY
         or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
-    local progress = ("%d%%%% %s"):format(percent, icon)
+    local progress = config.options.percent and ("%d%%%% %s"):format(percent, icon) or icon
     if vim.fn.strdisplaywidth(branches .. progress) + 7 > vim.api.nvim_win_get_width(0) then
         branches = " " .. session.base_ref
     end

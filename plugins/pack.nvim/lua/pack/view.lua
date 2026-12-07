@@ -40,11 +40,6 @@ local function local_plugins()
     return names
 end
 
-local function version(plugin)
-    local wanted = plugin.spec.version
-    return wanted and (type(wanted) == "string" and wanted or "range") or ""
-end
-
 local function is_dep(plugin)
     return type(plugin.spec.data) == "table" and plugin.spec.data.dep == true
 end
@@ -111,20 +106,23 @@ local function content(list, results, checking, locals, updating)
     end)
     local loads = require("pack.add").loads
     local eager, deferred = {}, {}
-    local version_width, time_width = 0, 0
+    local time_width = 0
+    -- Each section's total load time, nil without any, as wide as the plugins' column needs.
+    local totals = {}
     for _, plugin in ipairs(entries) do
-        version_width = math.max(version_width, #version(plugin))
         time_width = math.max(time_width, #vim.trim(load_time(plugin.spec.name, 0)))
         local load = loads[plugin.spec.name]
-        table.insert(load and load.deferred and deferred or eager, plugin)
+        local items = load and load.deferred and deferred or eager
+        table.insert(items, plugin)
+        if load then
+            totals[items] = (totals[items] or 0) + load.time
+            time_width = math.max(time_width, #milliseconds(totals[items]))
+        end
     end
     local function add_section(section_icon, title, items)
-        local updates_count, updated_count, is_updating, total = 0, 0, false, nil
+        local updates_count, updated_count, is_updating, total = 0, 0, false, totals[items]
         for _, plugin in ipairs(items) do
             local name = plugin.spec.name
-            if loads[name] then
-                total = (total or 0) + loads[name].time
-            end
             if updating[name] then
                 is_updating = true
             else
@@ -144,11 +142,11 @@ local function content(list, results, checking, locals, updating)
                 updates_count == 1 and "" or "s"
             ))
             or (updated_count > 0 and ("%d updated"):format(updated_count))
-        local right = vim.iter({ suffix or "", total and milliseconds(total) or "" })
-            :filter(function(part)
-                return part ~= ""
-            end)
-            :join("  ")
+        -- Over the plugins' times, blank where their revisions are.
+        local right = suffix or ""
+        if total then
+            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)) .. (" "):rep(7), right }
+        end
         add(
             heading(section_icon, ("%s (%d)"):format(title, #items)),
             "PackTitle",
@@ -179,15 +177,12 @@ local function content(list, results, checking, locals, updating)
                 group = "PackDim"
                 status = result
             end
-            local ver = version_width > 0
-                    and ("%-" .. version_width .. "s  "):format(version(plugin))
-                or ""
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
             -- In the indent left of the icon while the state is fetched or updated.
             local fetching = updating[name]
                 or (checking and results[name] == nil and not plugin.is_local)
             local spinner = fetching and state.spinner:frame() or " "
-            add(("%s %s  %s"):format(spinner, icon, name), group, { time .. ver .. rev, status }, {
+            add(("%s %s  %s"):format(spinner, icon, name), group, { time .. rev, status }, {
                 { spinner, "PackSpinner" },
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },

@@ -557,6 +557,17 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)
 end
 
+-- Not the branch or tag a plugin follows.
+function T.the_version_is_not_shown()
+    local followed = plugin("current", repo().clone, true)
+    followed.spec.version = "stable"
+    local restore = fake_plugins({ followed })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    assert(text:find("current", 1, true) and not text:find("stable%s+abcdef0"), text)
+end
+
 -- No update count, deferred section or local plugins without any.
 function T.what_there_is_none_of_is_left_out()
     local restore = fake_plugins({ plugin("current", repo().clone, true) })
@@ -822,8 +833,23 @@ function T.startup_shows_its_times_on_one_row()
     end
     assert(text:find("VimEnter  12%.3 ms%s+UIEnter  20%.0 ms%s+Loaded  30%.0 ms\n"), text)
     assert(not text:find("Plugins", 1, true), text)
-    assert(text:find("Eager %(1%)%s+1%.5 ms\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
-    assert(text:find("Deferred %(1%)%s+2%.0 ms\n[^\n]+later"), text)
+    assert(text:find("Eager %(1%)%s+1%.5 ms%s*\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
+    assert(text:find("Deferred %(1%)%s+2%.0 ms%s*\n[^\n]+later"), text)
+end
+
+-- A section's total load time ends where its plugins' times do, not over their revisions.
+function T.section_load_time_lines_up_with_the_plugins()
+    local loads = require("pack.add").loads
+    local saved = loads.current
+    loads.current = { time = 1.5, deferred = false }
+    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local win, text = shown()
+    vim.api.nvim_win_close(win, true)
+    restore()
+    loads.current = saved
+    local total = text:match("([^\n]*Eager[^\n]*1%.5 ms)")
+    local row = text:match("([^\n]*current%s+1%.5 ms)")
+    assert(total and row and #total:gsub("[\128-\191]", "") == #row:gsub("[\128-\191]", ""), text)
 end
 
 function T.pack_defer_local_loads_rtp_immediately_and_defers_config()

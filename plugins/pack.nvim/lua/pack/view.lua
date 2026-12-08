@@ -7,6 +7,13 @@ local M = {}
 local namespace = vim.api.nvim_create_namespace("pack")
 local state = { checks = 0, updating = {} }
 
+local window_options = {
+    number = false,
+    relativenumber = false,
+    signcolumn = "no",
+    statuscolumn = "",
+}
+
 local function milliseconds(time)
     return time and ("%.1f ms"):format(time) or "-"
 end
@@ -285,11 +292,24 @@ local function open_window(rows)
         title_pos = "center",
     })
     state.win = vim.api.nvim_open_win(state.buf, true, win_config)
+    local win = state.win
+    local group = vim.api.nvim_create_augroup("pack.view", { clear = true })
+    vim.api.nvim_create_autocmd("OptionSet", {
+        group = group,
+        pattern = vim.tbl_keys(window_options),
+        callback = function(args)
+            if vim.api.nvim_win_is_valid(win) then
+                vim.wo[win][0][args.match] = window_options[args.match]
+            end
+        end,
+    })
     vim.api.nvim_create_autocmd("WinClosed", {
-        pattern = tostring(state.win),
+        group = group,
+        pattern = tostring(win),
         once = true,
         callback = function()
             state.win = nil
+            vim.api.nvim_del_augroup_by_id(group)
         end,
     })
 end

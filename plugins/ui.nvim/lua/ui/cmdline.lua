@@ -55,6 +55,41 @@ function M.patch(ui2)
             width = math.min(width, vim.o.columns - col),
         })
     end
+    local cmdline_hide = cmdline.cmdline_hide
+    cmdline.cmdline_hide = function(...)
+        local api = vim.api
+        local set_cursor, set_lines = api.nvim_win_set_cursor, api.nvim_buf_set_lines
+        local deferred = {}
+        api.nvim_win_set_cursor = function(win, pos)
+            if win ~= ui2.wins.cmd then
+                return set_cursor(win, pos)
+            end
+            table.insert(deferred, function()
+                set_cursor(win, pos)
+            end)
+        end
+        api.nvim_buf_set_lines = function(buf, ...)
+            if buf ~= ui2.bufs.cmd then
+                return set_lines(buf, ...)
+            end
+            local args = { ... }
+            table.insert(deferred, function()
+                set_lines(buf, unpack(args))
+            end)
+        end
+        local ok, err = pcall(cmdline_hide, ...)
+        api.nvim_win_set_cursor, api.nvim_buf_set_lines = set_cursor, set_lines
+        if not ok then
+            error(err, 0)
+        end
+        vim.schedule(function()
+            if cmdline.level == 0 then
+                for _, fn in ipairs(deferred) do
+                    pcall(fn)
+                end
+            end
+        end)
+    end
 end
 
 return M

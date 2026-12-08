@@ -12,6 +12,10 @@ local function tmux(command, ...)
 end
 
 function M.navigate(direction)
+    -- From a float, which has no neighbours, from the window it was opened from.
+    if vim.api.nvim_win_get_config(0).relative ~= "" then
+        vim.cmd.wincmd("p")
+    end
     local winnr = vim.fn.winnr()
     vim.cmd.wincmd(direction)
     if vim.fn.winnr() == winnr then

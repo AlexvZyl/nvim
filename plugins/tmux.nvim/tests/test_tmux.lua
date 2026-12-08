@@ -35,6 +35,38 @@ function T.navigating_goes_to_the_next_window_without_tmux()
     assert(vim.api.nvim_get_current_win() == left and #ran == 0, vim.inspect(ran))
 end
 
+-- A float has no neighbours, so it moves from the window it was opened from, like a review thread's code.
+local function float()
+    local buf = vim.api.nvim_create_buf(false, true)
+    return vim.api.nvim_open_win(
+        buf,
+        true,
+        { relative = "editor", row = 1, col = 1, width = 5, height = 1 }
+    )
+end
+
+function T.navigating_from_a_float_moves_from_the_window_under_it()
+    only()
+    vim.cmd.vsplit()
+    local left = vim.api.nvim_get_current_win()
+    vim.cmd.wincmd("l")
+    local winid = float()
+    tmux.navigate("h")
+    local landed = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_close(winid, true)
+    assert(landed == left, vim.inspect({ landed, left }))
+end
+
+function T.navigating_from_a_float_past_the_last_window_selects_the_tmux_pane()
+    only()
+    local winid = float()
+    local ran = commands(true, function()
+        tmux.navigate("l")
+    end)
+    vim.api.nvim_win_close(winid, true)
+    assert(vim.deep_equal(ran, { "tmux select-pane -t %1 -R" }), vim.inspect(ran))
+end
+
 function T.navigating_past_the_last_window_selects_the_tmux_pane()
     only()
     local ran = commands(true, function()

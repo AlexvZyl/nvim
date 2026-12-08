@@ -26,7 +26,17 @@ function M.patch(ui2)
     cmdline.cmdline_show = function(content, pos, firstc, ...)
         local options = config.options.cmdline
         local icon = options.icons and options.icons[firstc]
-        cmdline_show(content, pos, icon and (firstc .. " ") or firstc, ...)
+        local with = vim._with
+        vim._with = function(context, fn)
+            if not (context.noautocmd and context.o and context.o.splitkeep) then
+                return with(context, fn)
+            end
+        end
+        local ok, err = pcall(cmdline_show, content, pos, icon and (firstc .. " ") or firstc, ...)
+        vim._with = with
+        if not ok then
+            error(err, 0)
+        end
         vim.api.nvim_buf_clear_namespace(ui2.bufs.cmd, icon_namespace, 0, -1)
         if icon then
             vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {
@@ -35,9 +45,6 @@ function M.patch(ui2)
                 hl_group = "UiCmdlineIcon",
             })
         end
-        vim._with({ noautocmd = true, o = { splitkeep = "screen" } }, function()
-            vim.o.cmdheight = 0
-        end)
         local width = width_for(options)
         local col = column(width)
         vim.api.nvim_win_set_config(ui2.wins.cmd, {

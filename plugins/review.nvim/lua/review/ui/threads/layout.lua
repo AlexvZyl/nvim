@@ -23,6 +23,22 @@ end
 
 -- Rail
 
+-- Whether the group links to Normal, or its treesitter fallback does, which the window's 'winhighlight' puts on
+-- the thread's background, so the virtual lines leave it out to match.
+local function links_to_normal(group)
+    while group ~= "Normal" do
+        local hl = vim.api.nvim_get_hl(0, { name = group, link = true, create = false })
+        if hl.link then
+            group = hl.link
+        elseif next(hl) == nil and group:find(".", 1, true) then
+            group = group:gsub("%.[^.]*$", "")
+        else
+            return false
+        end
+    end
+    return true
+end
+
 -- The most of the text's characters that fit the width, at least one. By cells, as wide characters take two.
 local function fit(text, width)
     local head = vim.fn.strcharpart(text, 0, width)
@@ -281,10 +297,13 @@ function M.rail(thread, layout)
         if not key then
             return base
         end
-        if not key:find("\0", 1, true) then
-            return { base, key }
+        local groups = { base }
+        for _, group in ipairs(vim.split(key, "\0", { plain = true })) do
+            if not links_to_normal(group) then
+                table.insert(groups, group)
+            end
         end
-        return vim.list_extend({ base }, vim.split(key, "\0", { plain = true }))
+        return #groups == 1 and base or groups
     end
     local function add(line, group, selected)
         local row = { unpack(selected and selected_rail or rail) }

@@ -1034,6 +1034,31 @@ function T.comments_render_markdown_when_not_focused()
     )
 end
 
+-- Groups linking to Normal, like a code block's, go on the thread's background, as in its window's 'winhighlight'.
+function T.code_blocks_keep_the_threads_background_out_of_its_window()
+    vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
+    vim.api.nvim_set_hl(0, "Normal", { fg = "#ffffff", bg = "#222222" })
+    vim.api.nvim_set_hl(0, "@markup.raw.block.markdown", { link = "Normal" })
+    config.set_highlights()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "```lua\nlocal x = 1\n```") })
+    local backgrounds = {}
+    for _, chunk in ipairs(thread_rows(buf, 3)[3]) do
+        if chunk[1]:find("local", 1, true) then
+            local bg
+            for _, group in ipairs(type(chunk[2]) == "table" and chunk[2] or { chunk[2] }) do
+                bg = vim.api.nvim_get_hl(0, { name = group, link = false }).bg or bg
+            end
+            table.insert(backgrounds, bg or "none")
+        end
+    end
+    finish()
+    vim.cmd("hi clear DiagnosticVirtualLinesInfo | hi clear Normal")
+    vim.api.nvim_set_hl(0, "@markup.raw.block.markdown", {})
+    config.set_highlights()
+    assert(vim.deep_equal(backgrounds, { 0x111111 }), vim.inspect(backgrounds))
+end
+
 -- The thread icon is in the names' colour.
 function T.author_names_are_bold_in_open_and_resolved_threads()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

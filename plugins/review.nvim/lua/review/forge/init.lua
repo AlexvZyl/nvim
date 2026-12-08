@@ -350,6 +350,7 @@ M.submit = guarded(function(event, body)
             ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
         )
     end
+    vim.notify("Submitting the review: " .. event, vim.log.levels.INFO)
     state.integration:submit(
         review_events[event],
         body or "",
@@ -357,7 +358,7 @@ M.submit = guarded(function(event, body)
             if not submitted then
                 return warn(reason)
             end
-            vim.notify("Submitted the review", vim.log.levels.INFO)
+            vim.notify("Submitted the review: " .. event, vim.log.levels.INFO)
             M.load()
         end)
     )

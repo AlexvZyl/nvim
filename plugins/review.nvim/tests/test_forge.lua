@@ -1257,10 +1257,41 @@ function T.submitting_sends_the_pending_review_in_review_mode()
         vim.deep_equal(texts, {
             'Submitting needs forge.comment_mode = "review", on GitHub or GitLab',
             "Unknown review event: merge, use comment, approve or request_changes",
-            "Submitted the review",
-            "Submitted the review",
+            "Submitting the review: approve",
+            "Submitted the review: approve",
+            "Submitting the review: comment",
+            "Submitted the review: comment",
         }),
         vim.inspect(texts)
+    )
+end
+
+-- Says it started before the forge replies, and why it failed.
+function T.submitting_says_when_it_starts_and_fails()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local integration, reply = assert(forge().integration), nil
+    integration.submit = function(_, _, _, callback)
+        reply = callback
+    end
+    config.options.forge.comment_mode = "review"
+    local started = notified(function()
+        require("review").submit("request_changes")
+    end)
+    local failed = notified(function()
+        reply(nil, "Forbidden")
+    end)
+    config.options.forge.comment_mode = "direct"
+    finish()
+    assert(
+        #started == 1
+            and started[1].message == "Submitting the review: request_changes"
+            and started[1].level == vim.log.levels.INFO,
+        vim.inspect(started)
+    )
+    assert(
+        #failed == 1 and failed[1].message:find("Forbidden", 1, true),
+        vim.inspect(failed)
     )
 end
 

@@ -42,18 +42,29 @@ function M.open()
     require("pack.view").open()
 end
 
-local function ensure_updates_enabled()
+local function headless()
+    return #vim.api.nvim_list_uis() == 0
+end
+
+local function updates_enabled()
     local disabled = config.options.disable_updates
     if type(disabled) == "function" then
         disabled = disabled()
     end
-    if disabled then
+    if not disabled then
+        return true
+    end
+    if headless() then
         error("Pack: updates are disabled", 0)
     end
+    vim.notify("Pack: updates are disabled", vim.log.levels.WARN)
+    return false
 end
 
 function M.update(names)
-    ensure_updates_enabled()
+    if not updates_enabled() then
+        return
+    end
     require("pack.view").update(names and #names > 0 and names or nil)
 end
 
@@ -62,7 +73,9 @@ function M.check(names)
 end
 
 function M.apply(targets)
-    ensure_updates_enabled()
+    if not updates_enabled() then
+        return
+    end
     return require("pack.review").apply(targets)
 end
 
@@ -84,10 +97,6 @@ function M.clean(names)
     vim.pack.del(targets)
 end
 
-local function headless()
-    return #vim.api.nvim_list_uis() == 0
-end
-
 local function parse_targets(args)
     if not args or #args == 0 then
         error("Pack: apply requires <name>=<sha> arguments", 2)
@@ -106,6 +115,9 @@ end
 local subcommands = {
     apply = function(args)
         local result = M.apply(parse_targets(args))
+        if not result then
+            return
+        end
         if headless() then
             io.stdout:write(vim.json.encode(result) .. "\n")
             io.stdout:flush()

@@ -109,11 +109,30 @@ function Session:text_rect()
     return rail and marks.text_of(rail, self.comment), rail
 end
 
--- The rows its window shows the text on, wrapped, nil before it opens.
+-- Whether the insert cursor after its line's end is on a row of its own, as the line fills its last row.
+function Session:cursor_wraps()
+    if
+        vim.api.nvim_get_current_win() ~= self.winid
+        or vim.api.nvim_get_mode().mode:sub(1, 1) ~= "i"
+    then
+        return false
+    end
+    local lnum, col = unpack(vim.api.nvim_win_get_cursor(self.winid))
+    local line = vim.api.nvim_buf_get_lines(self.buf, lnum - 1, lnum, false)[1]
+    if line == "" or col < #line then
+        return false
+    end
+    local range = { start_row = lnum - 1, end_row = lnum - 1 }
+    local first = self:row_start(lnum, vim.api.nvim_win_text_height(self.winid, range).all - 1)
+    local width = vim.api.nvim_win_get_width(self.winid) - gutter
+    return vim.fn.strdisplaywidth(line:sub(first + 1)) >= width
+end
+
+-- The rows its window shows the text on, wrapped, with the cursor's, nil before it opens.
 function Session:rows()
     return self.winid
         and vim.api.nvim_win_is_valid(self.winid)
-        and vim.api.nvim_win_text_height(self.winid, {}).all
+        and vim.api.nvim_win_text_height(self.winid, {}).all + (self:cursor_wraps() and 1 or 0)
 end
 
 function Session:text()
@@ -176,15 +195,19 @@ function Session:mount(buf)
         smoothscroll = true,
         foldcolumn = "0",
         signcolumn = "no",
+        -- The rail on the cursor's row past the text, which column() does not draw.
+        fillchars = "eob:" .. layout.cell(require("review.config").options.forge.rail.left),
         -- LineNr under column(), whose rail and icon have no background of their own.
         winhighlight = self.thread.resolved and table.concat({
             "Normal:ReviewThreadResolved",
             "NormalFloat:ReviewThreadResolved",
             "LineNr:ReviewThreadResolved",
+            "EndOfBuffer:ReviewThreadResolvedRail",
         }, ",") or table.concat({
             "Normal:ReviewThreadText",
             "NormalFloat:ReviewThreadText",
             "LineNr:ReviewThread",
+            "EndOfBuffer:ReviewThreadRail",
         }, ","),
     }
     for name, value in pairs(self.window_options) do
@@ -203,6 +226,19 @@ function Session:mount(buf)
                 if open and open.buf == buf then
                     open:changed(args.event ~= "TextChangedI")
                 end
+            end),
+        })
+        -- Entering insert at the end of a full row moves the cursor to a row of its own, without a change.
+        vim.api.nvim_create_autocmd("InsertEnter", {
+            group = augroup,
+            buffer = buf,
+            callback = state.guarded(function()
+                vim.schedule(state.guarded(function()
+                    local open = state.open_thread
+                    if open and open.buf == buf then
+                        open:changed(false)
+                    end
+                end))
             end),
         })
     end

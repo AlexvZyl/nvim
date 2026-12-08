@@ -3023,6 +3023,66 @@ function T.editing_a_wrapped_comment_wraps_over_its_rows()
     assert(col == per_row * 4 * (text.rows - 2), vim.inspect({ col, per_row, text.rows }))
 end
 
+-- A space filling the last row puts the cursor on a row of its own, which shows rather than scrolling the text off.
+function T.typing_to_the_end_of_a_row_shows_the_cursors_row()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
+    local buf = review({ thread(8, "Other", { id = 8 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    comment(4, "")
+    local marks = require("review.ui.threads.marks")
+    local open = assert(require("review.forge.state").open_thread)
+    local width = marks.text_of(marks.rail_of(buf, 4, open.thread)).width
+    h.input("A" .. ("a"):rep(width - 1))
+    local before = vim.api.nvim_win_get_height(0)
+    h.input(" ")
+    local text = marks.text_of(marks.rail_of(buf, 4, open.thread))
+    local height, skipcol = vim.api.nvim_win_get_height(0), vim.fn.winsaveview().skipcol
+    vim.cmd.redraw()
+    local top, left = unpack(vim.fn.win_screenpos(0))
+    local rails = { vim.fn.screenstring(top, left), vim.fn.screenstring(top + 1, left) }
+    h.input("<BS>")
+    local after = vim.api.nvim_win_get_height(0)
+    h.input("<Esc>")
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(
+        before == 1 and height == 2 and text.rows == 2 and skipcol == 0 and after == 1,
+        vim.inspect({ before, height, text.rows, skipcol, after })
+    )
+    local rail = config.options.forge.rail.left
+    assert(rails[1] == rail and rails[2] == rail, vim.inspect(rails))
+end
+
+-- A after a line filling its last row puts the cursor on a row of its own too, which Esc takes away.
+function T.appending_to_a_full_row_shows_the_cursors_row()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
+    local buf = review({ thread(8, "Other", { id = 8 }) })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    comment(4, "")
+    local marks = require("review.ui.threads.marks")
+    local open = assert(require("review.forge.state").open_thread)
+    local width = marks.text_of(marks.rail_of(buf, 4, open.thread)).width
+    h.input("A" .. ("a"):rep(width) .. "<Esc>")
+    local before = vim.api.nvim_win_get_height(0)
+    h.input("A")
+    local height, skipcol = vim.api.nvim_win_get_height(0), vim.fn.winsaveview().skipcol
+    vim.cmd.redraw()
+    local top, left = unpack(vim.fn.win_screenpos(0))
+    local rails = { vim.fn.screenstring(top, left), vim.fn.screenstring(top + 1, left) }
+    h.input("<Esc>")
+    local after = vim.api.nvim_win_get_height(0)
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(
+        before == 1 and height == 2 and skipcol == 0 and after == 1,
+        vim.inspect({ before, height, skipcol, after })
+    )
+    local rail = config.options.forge.rail.left
+    assert(rails[1] == rail and rails[2] == rail, vim.inspect(rails))
+end
+
 -- Normal mode changes, like dw and dd, edit it too.
 function T.changes_on_your_comment_edit_it()
     local _, main = step_to_own_comment("Because of\nreasons")

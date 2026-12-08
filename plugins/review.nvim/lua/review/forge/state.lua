@@ -36,6 +36,37 @@ function M.warn(message)
     vim.notify(message, vim.log.levels.WARN)
 end
 
+-- Says the work started, spinning on one message while Neovim's own vim.notify shows them, as only nvim_echo
+-- updates a message. Returns the call that says how it ended, nil without a message.
+function M.progress(message)
+    local id = "review.progress"
+    if debug.getinfo(vim.notify, "S").source ~= "vim/_core/editor" then
+        vim.notify(message, vim.log.levels.INFO)
+        return function(result, level)
+            if result then
+                vim.notify(result, level or vim.log.levels.INFO)
+            end
+        end
+    end
+    local spinner = require("shared.spinner").new({
+        frames = require("review.config").options.forge.sending_icons,
+        rate = 150,
+    })
+    local function frame()
+        vim.api.nvim_echo({ { spinner:frame() .. " " .. message } }, false, { id = id })
+    end
+    spinner.on_tick = frame
+    frame()
+    spinner:start()
+    return function(result, level)
+        spinner:stop()
+        local group = level == vim.log.levels.ERROR and "ErrorMsg"
+            or level == vim.log.levels.WARN and "WarningMsg"
+            or nil
+        vim.api.nvim_echo({ { result or "", group } }, result ~= nil, { id = id })
+    end
+end
+
 -- Stops the forge on the first error, keeping the review running.
 function M.guarded(fn)
     return function(...)

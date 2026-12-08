@@ -7,6 +7,8 @@ package.path = root .. "/?.lua;" .. package.path
 vim.o.showmode = false
 -- Messages would print in the middle of the results, like "5 fewer lines".
 vim.o.report = 10000
+-- Kept for tests of what Neovim's own does.
+_G.builtin_notify = vim.notify
 vim.notify = function(message)
     io.stdout:write("      " .. message .. "\n")
 end

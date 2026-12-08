@@ -350,18 +350,24 @@ M.submit = guarded(function(event, body)
             ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
         )
     end
-    vim.notify("Submitting the review: " .. event, vim.log.levels.INFO)
-    state.integration:submit(
+    local done = state.progress("Submitting the review: " .. event)
+    local ok, err = pcall(
+        state.integration.submit,
+        state.integration,
         review_events[event],
         body or "",
         guarded(function(submitted, reason)
             if not submitted then
-                return warn(reason)
+                return done(reason, vim.log.levels.WARN)
             end
-            vim.notify("Submitted the review: " .. event, vim.log.levels.INFO)
+            done("Submitted the review: " .. event)
             M.load()
         end)
     )
+    if not ok then
+        done()
+        error(err, 0)
+    end
 end)
 
 -- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.

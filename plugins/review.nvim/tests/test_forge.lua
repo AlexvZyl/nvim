@@ -1266,6 +1266,49 @@ function T.submitting_sends_the_pending_review_in_review_mode()
     )
 end
 
+-- With Neovim's own vim.notify, one message spins until the forge replies, then says how it went.
+function T.submitting_spins_on_one_message_with_neovims_notify()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local integration, reply = assert(forge().integration), nil
+    integration.submit = function(_, _, _, callback)
+        reply = callback
+    end
+    local echoed, echo, notify = {}, vim.api.nvim_echo, vim.notify
+    vim.notify = _G.builtin_notify
+    vim.api.nvim_echo = function(chunks, history, opts)
+        if opts.id == "review.progress" then
+            table.insert(echoed, { text = chunks[1][1], history = history })
+        end
+    end
+    config.options.forge.comment_mode = "review"
+    local ok, err = pcall(function()
+        require("review").submit()
+        vim.wait(500, function()
+            return #echoed > 2
+        end)
+        assert(reply)(true)
+    end)
+    local spun = #echoed
+    vim.wait(400)
+    vim.api.nvim_echo, vim.notify = echo, notify
+    config.options.forge.comment_mode = "direct"
+    finish()
+    assert(ok, err)
+    assert(spun > 3 and #echoed == spun, vim.inspect(echoed))
+    local frames = {}
+    for i = 1, spun - 1 do
+        local frame = echoed[i].text:match("^(.-) Submitting the review: comment$")
+        assert(frame and not echoed[i].history, vim.inspect(echoed[i]))
+        frames[frame] = true
+    end
+    assert(vim.tbl_count(frames) > 1, vim.inspect(echoed))
+    assert(
+        vim.deep_equal(echoed[spun], { text = "Submitted the review: comment", history = true }),
+        vim.inspect(echoed[spun])
+    )
+end
+
 -- Says it started before the forge replies, and why it failed.
 function T.submitting_says_when_it_starts_and_fails()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
@@ -1279,7 +1322,7 @@ function T.submitting_says_when_it_starts_and_fails()
         require("review").submit("request_changes")
     end)
     local failed = notified(function()
-        reply(nil, "Forbidden")
+        assert(reply)(nil, "Forbidden")
     end)
     config.options.forge.comment_mode = "direct"
     finish()

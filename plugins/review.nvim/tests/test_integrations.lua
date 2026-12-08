@@ -572,10 +572,7 @@ function T.glab_draft_notes_are_of_the_merge_request_found_while_another_load_ru
     local threads, reason = unpack(called(function(callback)
         glab:threads("feature", "main", callback)
     end))
-    assert(
-        has(commands[4], "projects/:id/merge_requests/5/draft_notes"),
-        vim.inspect(commands[4])
-    )
+    assert(has(commands[4], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[4]))
     assert(threads and #threads == 0, vim.inspect({ threads, reason }))
 end
 

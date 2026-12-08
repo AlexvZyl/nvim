@@ -1386,10 +1386,7 @@ function T.submitting_says_when_it_starts_and_fails()
             and started[1].level == vim.log.levels.INFO,
         vim.inspect(started)
     )
-    assert(
-        #failed == 1 and failed[1].message:find("Forbidden", 1, true),
-        vim.inspect(failed)
-    )
+    assert(#failed == 1 and failed[1].message:find("Forbidden", 1, true), vim.inspect(failed))
 end
 
 -- Given as a class, like one of the config's own.
@@ -1641,11 +1638,11 @@ function T.a_reply_is_read_only_while_it_sends()
     h.input("Atyped<Esc>")
     local typed = vim.api.nvim_buf_get_lines(section, 0, -1, false)
     vim.wait(2000, function()
-        return #stored_comments() == 2 and not require("review.forge.state").drafts:sending_in({ id = 3 })
+        return #stored_comments() == 2
+            and not require("review.forge.state").drafts:sending_in({ id = 3 })
     end)
     vim.wait(100)
-    local reply_buf = require("review.forge.state").open_thread
-        and vim.api.nvim_get_current_buf()
+    local reply_buf = require("review.forge.state").open_thread and vim.api.nvim_get_current_buf()
     local after = reply_buf and vim.bo[reply_buf].modifiable
     local body = stored_comments()[2].body
     finish()
@@ -2898,10 +2895,7 @@ function T.threads_have_the_rail_on_both_sides()
         local text = rail_row(row)
         assert(
             vim.startswith(text, rail.left)
-                and vim.deep_equal(
-                    closing[#closing],
-                    { rail.right, "ReviewThreadRail" }
-                ),
+                and vim.deep_equal(closing[#closing], { rail.right, "ReviewThreadRail" }),
             vim.inspect(row)
         )
         assert(vim.fn.strdisplaywidth(text) == vim.fn.strdisplaywidth(rail_row(rows[1])), text)

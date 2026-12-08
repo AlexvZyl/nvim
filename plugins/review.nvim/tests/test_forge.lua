@@ -729,8 +729,7 @@ function T.jumping_steps_into_the_next_and_previous_threads()
         local view = require("review.forge.state").open_thread
         table.insert(jumped, { view and view.thread.id, vim.fn.line(".") })
     end
-    -- From inside a thread too, its reply.
-    h.input("G")
+    -- From inside a thread too.
     review_api.next_thread()
     local from_inside = require("review.forge.state").open_thread
     table.insert(jumped, { from_inside and from_inside.thread.id, vim.fn.line(".") })
@@ -3001,6 +3000,32 @@ local function step_to_own_comment(body, more_comments, mock_delay)
     return buf, main
 end
 
+-- From the thread, gg and G go through the code, with a count too, like from the code's window.
+function T.gg_and_g_in_a_thread_move_through_the_code()
+    h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    local landed = {}
+    for _, keys in ipairs({ "gg", "G", "7G" }) do
+        vim.api.nvim_set_current_win(main)
+        h.input("3G")
+        h.input("j")
+        local in_thread = require("review.forge.state").open_thread ~= nil
+        h.input(keys)
+        local open = require("review.forge.state").open_thread
+        table.insert(landed, {
+            in_thread,
+            vim.api.nvim_get_current_win() == main and vim.fn.line(".") or "thread",
+            open == nil,
+        })
+    end
+    finish()
+    assert(
+        vim.deep_equal(landed, { { true, 1, true }, { true, 9, true }, { true, 7, true } }),
+        vim.inspect(landed)
+    )
+end
+
 -- From the thread, windows split, resize and close the code's, the thread closing first.
 function T.window_commands_in_a_thread_act_on_the_code_window()
     local buf, main = step_to_own_comment()
@@ -3703,7 +3728,6 @@ function T.esc_in_a_thread_stays_there()
     h.input("3G")
     h.input("j")
     local view = vim.api.nvim_get_current_win()
-    h.input("G")
     h.input("<Esc>")
     local stayed, row, last_row =
         vim.api.nvim_get_current_win() == view, vim.fn.line("."), vim.fn.line("$")

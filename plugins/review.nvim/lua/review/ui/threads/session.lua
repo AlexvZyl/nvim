@@ -782,7 +782,7 @@ end
 
 -- These move the cursor through the code, or from its window, as from the float wincmd moves to the code under it, or
 -- change its windows, which the thread's float would split or resize instead.
-local window_keys = { "<C-f>", "<C-b>" }
+local window_keys = { "<C-f>", "<C-b>", "gg", "G" }
 local after_wincmd = "h j k l s S v n o c q x r R K J H L T ^ + - < > = _ | "
     .. "<C-s> <C-v> <C-n> <C-o> <C-x> <C-r>"
 for _, key in ipairs(vim.split(after_wincmd, " ")) do

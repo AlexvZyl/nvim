@@ -187,6 +187,10 @@ function M.mark(bufnr)
     vim.api.nvim_buf_clear_namespace(bufnr, M.namespace, 0, -1)
     rails_by_mark[bufnr] = {}
     if not state.shown then
+        -- Virtual lines cut off at a window's bottom stay drawn until the window is redrawn in full.
+        for _, winid in ipairs(vim.fn.win_findbuf(bufnr)) do
+            vim.api.nvim__redraw({ win = winid, valid = false })
+        end
         return
     end
     local by_line, lines = threads_by_line(bufnr)

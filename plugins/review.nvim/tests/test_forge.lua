@@ -565,6 +565,35 @@ function T.toggling_hides_the_threads_and_shows_them_again()
     assert(require("review").threads_shown() == false, "shown after the review stopped")
 end
 
+-- Off the screen too when cut off at the window's bottom, which a redraw alone leaves drawn.
+function T.toggling_off_clears_a_thread_cut_off_at_the_bottom()
+    h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
+    local buf = review({ thread(50, "Why?") })
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.flush()
+    local height = vim.api.nvim_win_get_height(main)
+    h.place(50, height - 8)
+    h.flush()
+    local top, left = unpack(vim.fn.win_screenpos(main))
+    local function screen()
+        vim.cmd.redraw()
+        local text = ""
+        for row = top, top + height - 1 do
+            for col = left, left + vim.api.nvim_win_get_width(main) - 1 do
+                text = text .. vim.fn.screenstring(row, col)
+            end
+        end
+        return text
+    end
+    local before = screen()
+    require("review").toggle_threads()
+    local after = screen()
+    finish()
+    assert(before:find("Why?", 1, true), before)
+    assert(not after:find("Why?", 1, true), after)
+end
+
 -- The counts at the end of the file's panel row.
 local function panel_counts(panel_buf, name)
     for i, text in ipairs(vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)) do

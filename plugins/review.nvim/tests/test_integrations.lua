@@ -554,6 +554,31 @@ function T.glab_threads_have_our_draft_notes_in_review_mode()
     )
 end
 
+-- From the merge request it found, though a load for another branch, like after switching, found none since.
+function T.glab_draft_notes_are_of_the_merge_request_found_while_another_load_runs()
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { { iid = 5 } },
+        {},
+        {},
+    }, { comment_mode = "review" })
+    local run = glab.run
+    glab.run = function(self, command, callback)
+        if #commands == 2 then
+            self.merge = nil
+        end
+        run(self, command, callback)
+    end
+    local threads, reason = unpack(called(function(callback)
+        glab:threads("feature", "main", callback)
+    end))
+    assert(
+        has(commands[4], "projects/:id/merge_requests/5/draft_notes"),
+        vim.inspect(commands[4])
+    )
+    assert(threads and #threads == 0, vim.inspect({ threads, reason }))
+end
+
 -- In review mode, replies and threads are draft notes, edited and deleted as such, and submitting publishes them.
 function T.glab_writes_draft_notes_and_publishes_them_in_review_mode()
     local merge =

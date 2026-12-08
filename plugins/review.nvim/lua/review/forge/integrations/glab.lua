@@ -64,9 +64,10 @@ function Glab:draft_thread(draft)
     }
 end
 
--- The threads with our draft notes, in their discussions or as threads of their own.
-function Glab:with_drafts(threads, callback)
-    self:run(api(self:merge_endpoint() .. "/draft_notes"), function(drafts, reason)
+-- The threads with our draft notes on the merge request, in their discussions or as threads of their own.
+function Glab:with_drafts(iid, threads, callback)
+    local endpoint = ("projects/:id/merge_requests/%d/draft_notes"):format(iid)
+    self:run(api(endpoint), function(drafts, reason)
         if not drafts then
             return callback(nil, reason)
         end
@@ -125,7 +126,7 @@ function Glab:threads(branch, base, callback, on_found)
                     end
                 end
                 if self.comment_mode == "review" then
-                    return self:with_drafts(threads, callback)
+                    return self:with_drafts(merge.iid, threads, callback)
                 end
                 callback(threads)
             end)

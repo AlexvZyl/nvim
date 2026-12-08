@@ -90,6 +90,22 @@ function M.pack()
     keymap(n, "<leader>p", "<Cmd>Pack<CR>", default_settings)
 end
 
+function M.tmux()
+    local tmux = require("tmux")
+    for _, direction in ipairs({ "h", "j", "k", "l" }) do
+        keymap(n, "<C-" .. direction .. ">", function()
+            tmux.navigate(direction)
+        end, default_settings)
+        keymap(t, "<C-" .. direction .. ">", function()
+            vim.cmd.stopinsert()
+            tmux.navigate(direction)
+        end, default_settings)
+        keymap(n, "<A-" .. direction .. ">", function()
+            tmux.resize(direction)
+        end, default_settings)
+    end
+end
+
 function M.no_neck_pain()
     keymap(n, "<leader>n", require("alex.plugins.no-neck-pain").toggle, default_settings)
 end
@@ -97,15 +113,7 @@ end
 function M.native()
     -- Windows
     keymap(n, "<C-w><C-c>", "<Cmd>wincmd c<CR>", default_settings)
-    keymap(n, "<C-h>", "<C-w>h", allow_remap)
-    keymap(n, "<C-j>", "<C-w>j", allow_remap)
-    keymap(n, "<C-k>", "<C-w>k", allow_remap)
-    keymap(n, "<C-l>", "<C-w>l", allow_remap)
     keymap(t, "<C-w><C-c>", "<Cmd>wincmd c<CR>", default_settings)
-    keymap(t, "<C-h>", "<C-\\><C-n><C-w>h", default_settings)
-    keymap(t, "<C-j>", "<C-\\><C-n><C-w>j", default_settings)
-    keymap(t, "<C-k>", "<C-\\><C-n><C-w>k", default_settings)
-    keymap(t, "<C-l>", "<C-\\><C-n><C-w>l", default_settings)
 
     -- Misc
     keymap(n, "<leader>b", function()

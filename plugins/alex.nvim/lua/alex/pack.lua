@@ -28,6 +28,7 @@ pack.add_local({
     { "statusline", config = config("statusline") },
     { "ui", config = config("ui") },
     { "winbar", config = config("winbar") },
+    { "tmux", config = config("tmux") },
 })
 
 pack.defer_local({
@@ -74,5 +75,4 @@ pack.defer_remote({
     --     version = "develop",
     --     config = config("tree-sitter-manager"),
     -- },
-    { "aserowy/tmux.nvim", config = config("tmux") },
 })

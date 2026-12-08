@@ -51,7 +51,8 @@ function T.messages_go_after_the_timeout()
     assert(vim.api.nvim_win_get_config(ui2.wins.msg).hide)
 end
 
-function T.the_cmdline_is_over_the_statusline_from_the_offset_in_half_the_width()
+function T.the_cmdline_is_over_the_statusline_from_the_offset_in_its_width()
+    local width = math.floor(vim.o.columns * require("ui.config").options.cmdline.width)
     show_cmdline("/", "x")
     local config = vim.api.nvim_win_get_config(ui2.wins.cmd)
     local cmdheight = vim.o.cmdheight
@@ -62,7 +63,7 @@ function T.the_cmdline_is_over_the_statusline_from_the_offset_in_half_the_width(
             and config.anchor == "SW"
             and config.row == 1
             and config.col == 10
-            and config.width == 50,
+            and config.width == width,
         vim.inspect({ cmdheight, config })
     )
 end

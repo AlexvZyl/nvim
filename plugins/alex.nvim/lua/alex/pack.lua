@@ -2,8 +2,7 @@ local alexvzyl = require("alexvzyl")
 alexvzyl.load({ "pack" })
 
 local pack = require("pack")
-pack.setup({
-    -- Only headless updates, after a review, so none happen by accident.
+pack.setup({ -- Only headless updates, after a review, so none happen by accident.
     disable_updates = function()
         return #vim.api.nvim_list_uis() > 0
     end,
@@ -48,13 +47,13 @@ add_oil({ { "stevearc/oil.nvim", config = config("oil-nvim") } })
 pack.defer_remote({
     { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
     { "nvim-treesitter/nvim-treesitter-textobjects", config = config("treesitter-textobjects") },
-    -- { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
+    { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
     { "lukas-reineke/indent-blankline.nvim", config = config("indent-blankline") },
-    -- {
-    --     "folke/todo-comments.nvim",
-    --     config = config("todo"),
-    --     deps = { "nvim-lua/plenary.nvim" },
-    -- },
+    {
+        "folke/todo-comments.nvim",
+        config = config("todo"),
+        deps = { "nvim-lua/plenary.nvim" },
+    },
     -- { "stevearc/quicker.nvim", config = config("quicker") },
     {
         "nvim-telescope/telescope.nvim",

@@ -2,9 +2,9 @@ local ui2 = require("vim._core.ui2")
 
 local T = {}
 
-local function show_cmdline(firstc, text)
+local function show_cmdline(firstc, text, prompt)
     ui2.check_targets()
-    require("vim._core.ui2.cmdline").cmdline_show({ { 0, text } }, #text, firstc, "", 0, 1, 0)
+    require("vim._core.ui2.cmdline").cmdline_show({ { 0, text } }, #text, firstc, prompt or "", 0, 1, 0)
 end
 
 local function hide_cmdline()
@@ -129,6 +129,25 @@ function T.prompts_are_concealed_as_their_icons_followed_by_a_space()
     assert(other:find("^=foo"), other)
     local hl = vim.api.nvim_get_hl(0, { name = "UiCmdlineIcon" })
     assert(hl.link == "Special", vim.inspect(hl))
+end
+
+function T.the_new_name_prompt_is_concealed_as_its_icon()
+    show_cmdline("", "foo", "New Name: ")
+    local marks = vim.api.nvim_buf_get_extmarks(ui2.bufs.cmd, -1, 0, -1, { details = true })
+    hide_cmdline()
+    local details
+    for _, mark in ipairs(marks) do
+        if mark[4].conceal then
+            details = mark[4]
+        end
+    end
+    assert(
+        details
+            and details.conceal == "\u{f040}"
+            and details.end_col == 1
+            and details.hl_group == "UiCmdlineIcon",
+        vim.inspect(marks)
+    )
 end
 
 function T.messages_keep_no_border_and_highlight_when_recreated_inside_filetype()

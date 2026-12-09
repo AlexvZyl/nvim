@@ -12,6 +12,11 @@ local defaults = {
             ["/"] = "\u{eb6e}",
             ["?"] = "\u{eb71}",
         },
+        -- Shown instead of an input prompt's text, keyed by the text without trailing whitespace. Trailing spaces
+        -- in the icon are kept as padding before the input.
+        prompts = {
+            ["New Name:"] = "\u{f040}  ",
+        },
     },
     -- Gives the separator cell next to a winbar its background, with a float over it.
     winbar_separator = false,

@@ -23,16 +23,23 @@ end
 function M.patch(ui2)
     local cmdline = require("vim._core.ui2.cmdline")
     local cmdline_show = cmdline.cmdline_show
-    cmdline.cmdline_show = function(content, pos, firstc, ...)
+    cmdline.cmdline_show = function(content, pos, firstc, prompt, indent, level, hl_id)
         local options = config.options.cmdline
         local icon = options.icons and options.icons[firstc]
+        local prompt_text = prompt:match("^(.-)%s*$")
+        local prompt_icon = options.prompts and options.prompts[prompt_text]
+        local prompt_padding
+        if prompt_icon then
+            prompt_icon, prompt_padding = prompt_icon:match("^(.-)(%s*)$")
+            prompt, hl_id = " " .. prompt_padding, 0
+        end
         local with = vim._with
         vim._with = function(context, fn)
             if not (context.noautocmd and context.o and context.o.splitkeep) then
                 return with(context, fn)
             end
         end
-        local ok, err = pcall(cmdline_show, content, pos, icon and (firstc .. " ") or firstc, ...)
+        local ok, err = pcall(cmdline_show, content, pos, icon and (firstc .. " ") or firstc, prompt, indent, level, hl_id)
         vim._with = with
         if not ok then
             error(err, 0)
@@ -42,6 +49,12 @@ function M.patch(ui2)
             vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {
                 end_col = 1,
                 conceal = icon,
+                hl_group = "UiCmdlineIcon",
+            })
+        elseif prompt_icon then
+            vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {
+                end_col = 1,
+                conceal = prompt_icon,
                 hl_group = "UiCmdlineIcon",
             })
         end

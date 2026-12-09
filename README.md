@@ -12,6 +12,9 @@ This repository started as my personal neovim config.  I ended up hand-rolling s
 
 I keep my own plugins in [plugins](plugins), my config being one of them.
 
+<details>
+<summary>Plugins</summary>
+
 | Plugin | Description |
 |---|---|
 | [alex.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/alex.nvim) | My personal config. |
@@ -23,6 +26,8 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [tmux.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/tmux.nvim) | Moves between and resizes Neovim windows, and the tmux panes past them. |
 | [ui.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/ui.nvim) | Minor tweaks and improvements to Neovim's UI. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A minimal local winbar. |
+
+</details>
 
 ## Installing
 

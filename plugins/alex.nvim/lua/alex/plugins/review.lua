@@ -1,5 +1,6 @@
 require("review").setup({
     percent = false,
+    depth = 3,
     forge = {
         enabled = true,
         integration = "glab",

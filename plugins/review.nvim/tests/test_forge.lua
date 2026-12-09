@@ -2599,12 +2599,14 @@ function T.scrolling_in_a_thread_on_the_last_line_keeps_threads_on()
 end
 
 -- A wrapped comment's rows scroll off the top one by one, leaving its last rows shown, the cursor on the first row
--- still shown, and smoothscroll's marker before the text rather than over it.
+-- still shown, and smoothscroll's marker before the text rather than over it, unseen on the thread's background.
 function T.a_wrapped_comment_scrolls_off_by_rows()
     local words = {}
     for i = 1, 60 do
         table.insert(words, "word" .. i)
     end
+    vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
+    config.set_highlights()
     h.repo(h.lines(100), h.edit(h.lines(100), { [50] = "mod 50" }))
     local buf = review({ thread(50, table.concat(words, " ")) })
     local main = vim.fn.win_findbuf(buf)[1]
@@ -2639,12 +2641,28 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
     end
     h.input("2<C-e>")
     local rows = screen_rows()
+    local first_row = ""
+    for col = left, left + 59 do
+        first_row = first_row .. vim.fn.screenstring(top, col)
+    end
     local cursor_row = vim.fn.screenpos(0, vim.fn.line("."), vim.fn.col(".")).row
+    local rail_win = require("review.forge.state").open_thread.rail.winid
+    local cell_group = vim.wo[rail_win].winhighlight:match("NormalFloat:(%w+)")
+    local rail_bg = vim.api.nvim_get_hl(0, { name = cell_group, link = false }).bg
+    local hidden = vim.wo.winhighlight:match("NonText:(%w+)")
+    local marker = hidden and vim.api.nvim_get_hl(0, { name = hidden, link = false }) or {}
     finish()
+    vim.cmd("hi clear DiagnosticVirtualLinesInfo")
+    config.set_highlights()
     assert(
-        vim.startswith((rows[1]:gsub("^<<<", "")), "word17 ") and rows[7] == "word59 word60",
+        vim.startswith((rows[1]:gsub("^<+", "")), "word17 ") and rows[7] == "word59 word60",
         vim.inspect(rows)
     )
+    assert(marker.fg == 0x111111 and marker.bg == 0x111111, vim.inspect({ hidden, marker }))
+    -- The rail kept over the marker's first cell.
+    local rail = vim.pesc(config.options.forge.rail.left)
+    assert(first_row:gsub("<", " "):find(rail .. "%s*word17 "), first_row)
+    assert(rail_bg == 0x111111, vim.inspect({ cell_group, rail_bg }))
     assert(cursor_row == top, vim.inspect({ cursor_row, top }))
 end
 

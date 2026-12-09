@@ -133,6 +133,11 @@ function M.set_highlights()
             bold = true,
         },
         ReviewThreadText = { fg = hl("Normal").fg, bg = thread.bg },
+        -- Unseen on the thread, like smoothscroll's <<<.
+        ReviewThreadHidden = { fg = thread.bg, bg = thread.bg },
+        -- The rail on the thread's background, where nothing is under it, like over smoothscroll's <<<.
+        ReviewThreadRailCell = { fg = thread.fg, bg = thread.bg },
+        ReviewThreadResolvedRailCell = { fg = comment.fg, bg = thread.bg },
         ReviewThreadHeader = { fg = author.fg, bg = thread.bg, bold = true },
         ReviewThreadSynced = { fg = added.fg, bg = thread.bg },
         ReviewThreadUnsynced = { fg = author.fg, bg = thread.bg },

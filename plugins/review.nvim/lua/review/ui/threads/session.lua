@@ -13,6 +13,7 @@ local state = require("review.forge.state")
 ---@field comment integer? The section's comment index, nil for the reply
 ---@field buf integer The section's buffer
 ---@field winid integer
+---@field rail table A shared.cell over the rail's cell, which smoothscroll's <<< covers on the top row
 ---@field drawn_rows integer? The rows its virtual lines keep for the window
 ---@field dirty boolean? Whether its section was changed when last drawn
 ---@field placeholder string|false? The placeholder shown over its section
@@ -185,7 +186,8 @@ function Session:mount(buf)
         number = true,
         numberwidth = gutter,
         relativenumber = false,
-        -- The rail and its spaces, drawn by column(), so smoothscroll's <<< goes there rather than over the text.
+        -- The rail and its spaces, drawn by column(), so smoothscroll's <<< goes there rather than over the text,
+        -- where NonText hides it.
         statuscolumn = "%{%v:lua.require'review.ui.threads.session'.column()%}",
         wrap = true,
         linebreak = true,
@@ -203,11 +205,13 @@ function Session:mount(buf)
             "NormalFloat:ReviewThreadResolved",
             "LineNr:ReviewThreadResolved",
             "EndOfBuffer:ReviewThreadResolvedRail",
+            "NonText:ReviewThreadHidden",
         }, ",") or table.concat({
             "Normal:ReviewThreadText",
             "NormalFloat:ReviewThreadText",
             "LineNr:ReviewThread",
             "EndOfBuffer:ReviewThreadRail",
+            "NonText:ReviewThreadHidden",
         }, ","),
     }
     for name, value in pairs(self.window_options) do
@@ -365,6 +369,19 @@ function Session:show_from(skipped, height)
     vim.api.nvim_win_call(winid, function()
         vim.fn.winrestview({ topline = topline, skipcol = (skipped - above) * width })
     end)
+    self:place_rail(skipped > above)
+end
+
+-- The rail over smoothscroll's <<<, which hides the rest of it, while the top row is scrolled into.
+function Session:place_rail(shown)
+    if not shown then
+        return self.rail:hide()
+    end
+    self.rail:show(
+        require("review.config").options.forge.rail.left,
+        { relative = "win", win = self.winid, row = 0, col = 0 },
+        self.thread.resolved and "ReviewThreadResolvedRailCell" or "ReviewThreadRailCell"
+    )
 end
 
 -- Over the section's text, only its rows in the code's window. Hidden while its line is off screen. Closes once
@@ -406,6 +423,8 @@ function Session:place()
     })
     if shown > 0 then
         self:show_from(skipped, shown)
+    else
+        self:place_rail(false)
     end
 end
 
@@ -416,6 +435,7 @@ function Session:close()
     if self.leave_autocmd then
         pcall(vim.api.nvim_del_autocmd, self.leave_autocmd)
     end
+    self.rail:close()
     if self.winid and vim.api.nvim_win_is_valid(self.winid) then
         if vim.api.nvim_get_current_win() == self.winid then
             vim.cmd.stopinsert()
@@ -844,10 +864,14 @@ function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
     if state.open_thread then
         state.open_thread:close()
     end
-    local self = setmetatable(
-        { parent = parent, bufnr = bufnr, line = line, thread = thread, comment = comment },
-        Session
-    )
+    local self = setmetatable({
+        parent = parent,
+        bufnr = bufnr,
+        line = line,
+        thread = thread,
+        comment = comment,
+        rail = require("shared.cell").new({ zindex = 36 }),
+    }, Session)
     state.open_thread = self
     marks.mark_line(bufnr, line)
     local text, rail = self:text_rect()

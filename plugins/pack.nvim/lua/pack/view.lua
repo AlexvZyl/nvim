@@ -280,6 +280,8 @@ local function layout(rows)
     }
 end
 
+local render
+
 local function open_window(rows)
     state.buf = vim.api.nvim_create_buf(false, true)
     vim.bo[state.buf].bufhidden = "wipe"
@@ -303,6 +305,19 @@ local function open_window(rows)
             end
         end,
     })
+    vim.api.nvim_create_autocmd("User", {
+        group = group,
+        pattern = "PackDeferred",
+        callback = function()
+            if not state.render_scheduled then
+                state.render_scheduled = true
+                vim.schedule(function()
+                    state.render_scheduled = false
+                    render()
+                end)
+            end
+        end,
+    })
     vim.api.nvim_create_autocmd("WinClosed", {
         group = group,
         pattern = tostring(win),
@@ -314,10 +329,24 @@ local function open_window(rows)
     })
 end
 
-local function render()
+-- Deferred plugins load after the list was taken, so whether each is active is read again.
+local function refresh_active()
+    local active = {}
+    for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
+        active[plugin.spec.name] = plugin.active
+    end
+    for _, plugin in ipairs(state.list) do
+        if active[plugin.spec.name] ~= nil then
+            plugin.active = active[plugin.spec.name]
+        end
+    end
+end
+
+function render()
     if not (state.buf and vim.api.nvim_buf_is_valid(state.buf)) then
         return
     end
+    refresh_active()
     local rows = right_parts(
         content(state.list, state.results, state.checking, state.locals, state.updating)
     )

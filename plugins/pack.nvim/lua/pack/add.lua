@@ -211,6 +211,7 @@ function M.defer(fn)
         deferring = true
         local ok, err = pcall(inner)
         deferring = false
+        vim.api.nvim_exec_autocmds("User", { pattern = "PackDeferred", modeline = false })
         assert(ok, err)
     end
     if vim.v.vim_did_enter == 1 then

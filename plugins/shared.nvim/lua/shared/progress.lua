@@ -50,8 +50,12 @@ function Progress:say(message)
     end
 end
 
--- Ends it with the result, at the level, or clears the message without one.
+-- Ends it with the result, at the level, or clears the message without one. Once, later calls do nothing.
 function Progress:done(result, level)
+    if self.finished then
+        return
+    end
+    self.finished = true
     if not self.spinner then
         if result then
             vim.notify(result, level or vim.log.levels.INFO)

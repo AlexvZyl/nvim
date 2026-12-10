@@ -11,6 +11,7 @@
 ---@field drafts review.Drafts
 ---@field open_thread review.Session? The thread the cursor is in
 ---@field cursors table<integer, table> Where the cursor was by window, and the view, to step into threads it moves past
+---@field progresses table<table, true> Running, to end on reset
 ---@field generation integer Bumped on stop, so callbacks of a stopped forge are dropped
 local M = {
     threads = {},
@@ -19,6 +20,7 @@ local M = {
     shown = true,
     drafts = require("review.forge.drafts").new(),
     cursors = {},
+    progresses = {},
     generation = 0,
 }
 
@@ -39,7 +41,9 @@ end
 
 -- Says the work started, on one message the forge's progress all shares.
 function M.progress(message)
-    return require("shared.progress").new("review.progress", message)
+    local progress = require("shared.progress").new("review.progress", message)
+    M.progresses[progress] = true
+    return progress
 end
 
 -- Stops the forge on the first error, keeping the review running.

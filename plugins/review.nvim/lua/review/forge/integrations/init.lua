@@ -75,8 +75,15 @@ end
 -- Runs the command, calling back with its JSON output decoded, true when it has none, or nil and why it failed.
 -- Tests replace it to answer without the forge.
 function Integration:run(command, callback)
+    self.jobs = self.jobs or {}
+    local job
     local started, reason = pcall(vim.system, command, { text = true }, function(result)
         vim.schedule(function()
+            -- Cancelled.
+            if not self.jobs[job] then
+                return
+            end
+            self.jobs[job] = nil
             if result.code ~= 0 then
                 return callback(nil, Integration.failure(command, result))
             end
@@ -92,12 +99,25 @@ function Integration:run(command, callback)
             callback(decoded)
         end)
     end)
+    if started then
+        job = reason
+        self.jobs[job] = true
+        return
+    end
     -- Like the command not installed, said without where it was raised.
-    if not started then
+    do
         vim.schedule(function()
             callback(nil, command[1] .. " failed: " .. tostring(reason):gsub("^[^:]+:%d+: ", ""))
         end)
     end
+end
+
+-- Kills the commands running, never calling them back, like on switching branch.
+function Integration:cancel()
+    for job in pairs(self.jobs or {}) do
+        job:kill("sigterm")
+    end
+    self.jobs = {}
 end
 
 -- Seconds since the epoch of an ISO 8601 time like forges give, in UTC or with an offset.

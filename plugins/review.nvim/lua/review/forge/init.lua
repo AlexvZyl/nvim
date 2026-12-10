@@ -73,6 +73,9 @@ M.load = guarded(function(on_loaded, has_it)
     -- Progress on the first load, as later ones refresh quietly, or on finding another pull request.
     local progress
     local loaded = guarded(function(threads, reason)
+        if loading ~= state.generation then
+            return
+        end
         if progress then
             progress:done(
                 not reason and "Loaded threads" .. (state.found and " of " .. state.found or "")
@@ -80,9 +83,6 @@ M.load = guarded(function(on_loaded, has_it)
             )
         end
         state.checked = true
-        if loading ~= state.generation then
-            return
-        end
         loading_generation = nil
         if load_again then
             load_again = false
@@ -242,6 +242,15 @@ function M.reset()
         state.open_thread:close()
     end
     state.generation = state.generation + 1
+    -- Ended at once, not left spinning until what they wait on comes back for the old branch.
+    for progress in pairs(state.progresses) do
+        progress:done()
+    end
+    state.progresses = {}
+    -- A class given in the options may not extend Integration.
+    if state.integration and state.integration.cancel then
+        state.integration:cancel()
+    end
     load_again, on_next_load = false, {}
     marks.clear()
     locate.clear()
@@ -385,6 +394,7 @@ M.submit = guarded(function(event, body)
             ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
         )
     end
+    local submitting = state.generation
     local progress = state.progress("Submitting the review: " .. event)
     local ok, err = pcall(
         state.integration.submit,
@@ -392,6 +402,9 @@ M.submit = guarded(function(event, body)
         review_events[event],
         body or "",
         guarded(function(submitted, reason)
+            if submitting ~= state.generation then
+                return
+            end
             if not submitted then
                 return progress:done(reason, vim.log.levels.WARN)
             end

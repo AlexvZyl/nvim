@@ -344,6 +344,18 @@ function T.gh_starts_threads_at_the_pull_requests_head()
     assert(refused[1] == nil and refused[2]:find("push", 1, true), vim.inspect(refused))
 end
 
+-- Like on switching branch, killed without calling back.
+function T.cancelling_kills_the_running_commands()
+    local integration, got = setmetatable({}, Integration), false
+    integration:run({ "sleep", "5" }, function()
+        got = true
+    end)
+    local job = next(integration.jobs)
+    integration:cancel()
+    vim.wait(300)
+    assert(job and job:is_closing() and not got and next(integration.jobs) == nil)
+end
+
 -- With what the forge said was wrong, not only its status.
 -- Like gh not installed, which vim.system raises.
 function T.a_missing_command_says_so()

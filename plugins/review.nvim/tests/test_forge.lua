@@ -1548,6 +1548,55 @@ function T.switching_branch_closes_the_threads_at_once()
     assert(shown == 1 and vim.deep_equal(after, { 0, 0 }), vim.inspect({ shown, after }))
 end
 
+-- The old branch's progress ends at once, and its load coming back after says nothing over the new one's.
+function T.switching_branch_ends_the_old_progress_for_the_new()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    forge().reset()
+    local integration, replies = assert(forge().integration), {}
+    integration.threads = function(_, branch, _, callback, on_found)
+        on_found("pull request of " .. branch)
+        replies[branch] = callback
+    end
+    local echoed, echo, notify = {}, vim.api.nvim_echo, vim.notify
+    vim.notify = _G.builtin_notify
+    vim.api.nvim_echo = function(chunks, history, opts)
+        if opts.id == "review.progress" then
+            table.insert(echoed, { text = chunks[1][1], history = history })
+        end
+    end
+    local ok, err = pcall(function()
+        forge().load()
+        h.git("checkout", "-q", "-b", "other")
+        require("review").refresh()
+        assert(replies.branch and replies.other)
+        local switched = #echoed
+        replies.branch({ thread(3, "Old") })
+        vim.wait(200)
+        local stale = vim.list_slice(echoed, switched + 1)
+        replies.other({})
+        vim.wait(50)
+        return stale
+    end)
+    vim.api.nvim_echo, vim.notify = echo, notify
+    finish()
+    assert(ok, err)
+    for _, echo in ipairs(err) do
+        assert(echo.text:find("pull request of other", 1, true), vim.inspect(echoed))
+    end
+    local cleared = vim.iter(echoed):any(function(echo)
+        return echo.text == ""
+    end)
+    assert(cleared, vim.inspect(echoed))
+    assert(
+        vim.deep_equal(
+            echoed[#echoed],
+            { text = "\u{f0e1e} Loaded threads of pull request of other", history = true }
+        ),
+        vim.inspect(echoed)
+    )
+end
+
 -- Until the last load is back, as a forge's process can take longer than the interval, then loads once more for
 -- what changed meanwhile, like a reply posted.
 function T.a_load_waits_for_the_last_one()

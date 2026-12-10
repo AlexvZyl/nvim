@@ -139,6 +139,17 @@ function T.the_panel_opens_on_the_file_it_is_opened_from()
     )
 end
 
+-- Without a ref, back against the configured base rather than the last one given.
+function T.review_without_a_ref_goes_back_to_the_configured_base()
+    setup()
+    require("review").start("HEAD")
+    local given = require("review.session").base_ref
+    require("review").start()
+    local after = require("review.session").base_ref
+    teardown()
+    assert(given == "HEAD" and after == "dev", vim.inspect({ given, after }))
+end
+
 -- One panel, which moves to the tab it is toggled or the review started in.
 function T.the_panel_opens_in_the_tab_it_is_toggled_in()
     local _, _, panel_buf = setup()

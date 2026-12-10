@@ -233,7 +233,7 @@ end
 -- Starts or switches the review, and opens the panel.
 function M.start(base_ref)
     local panel = require("review.ui.panel")
-    base_ref = base_ref or session.base_ref or config.options.base
+    base_ref = base_ref or config.options.base
     local started = base_ref ~= session.base_ref
     if started then
         local switching = session.active()

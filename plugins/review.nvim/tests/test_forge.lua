@@ -1184,6 +1184,36 @@ function T.a_branch_without_a_pull_request_says_so()
     assert(listing[1].message == "No pull request from branch into dev", vim.inspect(listing))
 end
 
+-- Pull requests are between branches, so against a commit, HEAD, or from a detached HEAD, none is looked for,
+-- saying so once.
+function T.threads_are_only_looked_for_between_branches()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    store({
+        { id = 1, branch = "branch", threads = { thread(3, "Hi") } },
+        { id = 2, branch = "HEAD", threads = {} },
+    })
+    config.options.forge.enabled = true
+    local found = {}
+    local function check(base)
+        local messages = notified(function()
+            require("review").stop()
+            require("review").start(base)
+            wait_for_threads()
+        end)
+        local said = #messages == 1 and messages[1].level == vim.log.levels.INFO
+        table.insert(found, { base, #forge().threads, said })
+    end
+    check(vim.trim(h.git("rev-parse", "dev")))
+    check("HEAD")
+    check("@")
+    h.git("checkout", "-q", "--detach")
+    check("dev")
+    finish()
+    for _, result in ipairs(found) do
+        assert(result[2] == 0 and result[3], vim.inspect(found))
+    end
+end
+
 -- Of the pull request from the branch into the review's base, not another from the branch.
 function T.threads_are_of_the_pull_request_into_the_base()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

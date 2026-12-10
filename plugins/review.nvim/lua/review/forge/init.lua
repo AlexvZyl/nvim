@@ -22,11 +22,15 @@ local on_next_load = {}
 -- Loads the threads again every refresh interval.
 local refresh_timer
 
--- The review's base as a branch, as pull requests are into one: main for origin/main too. Nil for a tag or commit.
+-- The review's base as a branch, as pull requests are into one: main for origin/main too. Nil for a tag, a commit
+-- or what only points at a branch, like HEAD.
 local function base_branch()
-    local ref = vim.trim(
-        require("review.git").run("rev-parse", "--symbolic-full-name", session.base_ref) or ""
-    )
+    local base_ref = session.base_ref
+    local ref =
+        vim.trim(require("review.git").run("rev-parse", "--symbolic-full-name", base_ref) or "")
+    if ref ~= base_ref and not vim.endswith(ref, "/" .. base_ref) then
+        return nil
+    end
     return ref:match("^refs/heads/(.+)$") or ref:match("^refs/remotes/[^/]+/(.+)$")
 end
 
@@ -121,9 +125,15 @@ M.load = guarded(function(on_loaded, has_it)
         marks.mark_all()
         require("review.ui.panel").refresh()
     end)
-    local base = base_branch()
+    local base = session.branch ~= "HEAD" and base_branch()
     if not base then
-        return loaded(nil, "Threads need a branch to review against, not " .. session.base_ref)
+        local reason = "Not loading threads, as the review is not between branches"
+        -- Said once as info, not warned, as reviewing a commit is not a mistake.
+        if reason ~= state.missing_reason then
+            vim.notify(reason, vim.log.levels.INFO)
+            state.missing_reason = reason
+        end
+        return loaded(nil, reason)
     end
     -- Once, not on every load of the same one.
     local found = guarded(function(name)

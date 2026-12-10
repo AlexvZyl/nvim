@@ -79,6 +79,7 @@ local function gh_response(threads)
 end
 
 -- Current threads at the head, outdated ones where they were written, none on removed lines or a whole file.
+-- Comments in our pending review are drafts.
 function T.gh_threads_are_the_pull_requests_on_new_lines()
     local gh, commands = faked("gh", {
         gh_response({
@@ -89,7 +90,12 @@ function T.gh_threads_are_the_pull_requests_on_new_lines()
                 originalLine = 2,
                 diffSide = "RIGHT",
                 comments = {
-                    nodes = { gh_comment(1, "them", "Why?"), gh_comment(2, "me", "Because") },
+                    nodes = {
+                        gh_comment(1, "them", "Why?"),
+                        vim.tbl_extend("force", gh_comment(2, "me", "Because"), {
+                            state = "PENDING",
+                        }),
+                    },
                 },
             },
             {
@@ -139,6 +145,7 @@ function T.gh_threads_are_the_pull_requests_on_new_lines()
             author = "me",
             body = "Because",
             time = Integration.epoch("2026-03-04T05:06:07Z"),
+            draft = true,
         }),
         vim.inspect(current.comments)
     )

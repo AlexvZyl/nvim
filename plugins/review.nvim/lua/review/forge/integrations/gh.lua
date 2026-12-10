@@ -33,6 +33,7 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
                 author { login }
                 body
                 createdAt
+                state
                 originalCommit { oid }
               }
             }
@@ -58,6 +59,7 @@ local function comment_of(node)
         author = node.author and node.author.login or node.user and node.user.login or "ghost",
         body = node.body or "",
         time = Gh.epoch(node.createdAt or node.created_at),
+        draft = node.state == "PENDING" or nil,
     }
 end
 

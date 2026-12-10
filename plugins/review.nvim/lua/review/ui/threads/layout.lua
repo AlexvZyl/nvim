@@ -221,10 +221,18 @@ function M.rail(thread, layout)
     local max_inner =
         math.max(math.min(layout.full_width and room or columns(options.max_width), room), 1)
     -- The thread's icon at the top left, by its state, and room for its status after it.
-    local icon = thread.resolved and options.resolved_icon
-        or layout.outdated and options.outdated_icon
-        or options.thread_icon
-    local top = { { icon, groups.header } }
+    local pending = vim.iter(thread.comments):any(function(comment)
+        return comment.draft
+    end)
+    local icon, icon_group = options.thread_icon, nil
+    if thread.resolved then
+        icon, icon_group = options.resolved_icon, "ReviewThreadResolvedIcon"
+    elseif pending then
+        icon, icon_group = options.pending_icon, "ReviewThreadPendingIcon"
+    elseif layout.outdated then
+        icon, icon_group = options.outdated_icon, "ReviewThreadOutdatedIcon"
+    end
+    local top = { { icon, icon_group and { groups.header, icon_group } or groups.header } }
     local top_width = vim.api.nvim_strwidth(icon)
     -- Each comment as its header, then its lines. The section the cursor is in fits its window's rows.
     local active = layout.active or {}

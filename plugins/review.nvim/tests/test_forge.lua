@@ -3648,9 +3648,11 @@ function T.u_after_saving_an_edit_brings_back_the_text_before_as_a_draft()
     h.input("A")
     h.input(" more<Esc>")
     h.input("<CR>")
+    -- Until sent, as the comment is read-only while sending.
     vim.wait(1000, function()
         return stored_comments()[2].body == "Because more"
             and rows_under(buf, 3)[5] == "Because more"
+            and vim.bo.modifiable
     end)
     h.input("u")
     local row, status, stored =

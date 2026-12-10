@@ -9,7 +9,7 @@
       "src": "https://github.com/lukas-reineke/indent-blankline.nvim"
     },
     "no-neck-pain.nvim": {
-      "rev": "02a835c850a4059cc3c3b7b23ab78f286d56cef8",
+      "rev": "c8fd09491f66be7b8efb7e95d56ed587e2028bff",
       "src": "https://github.com/shortcuts/no-neck-pain.nvim"
     },
     "nvim-lspconfig": {
@@ -25,7 +25,7 @@
       "src": "https://github.com/nvim-tree/nvim-web-devicons"
     },
     "oil.nvim": {
-      "rev": "b01b38ee78db96404c139f6c8f50a44be55fe66e",
+      "rev": "a4f13bead0adbae0744ed8b9920144c9852e8a0f",
       "src": "https://github.com/stevearc/oil.nvim"
     },
     "plenary.nvim": {

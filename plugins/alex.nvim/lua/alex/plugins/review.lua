@@ -1,4 +1,5 @@
 require("review").setup({
+    base = "HEAD",
     percent = false,
     depth = 3,
     forge = {

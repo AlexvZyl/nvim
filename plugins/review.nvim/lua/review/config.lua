@@ -10,7 +10,7 @@ local defaults = {
     -- Whether the panel's progress shows the percentage beside its icon.
     percent = true,
     -- One or two cells each. deleted_number goes where deleted lines have no number.
-    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "▏", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
     -- Comments on the branch's pull request. Off by default while it is new.
@@ -97,10 +97,11 @@ function M.set_highlights()
         ReviewSignDelete = "Removed",
         ReviewSignLocalAdd = "ReviewSignAdd",
         ReviewSignLocalDelete = "ReviewSignDelete",
-        ReviewLocalAdd = "ReviewAdd",
-        ReviewLocalAddNr = "ReviewAddNr",
-        ReviewLocalDelete = "ReviewDelete",
-        ReviewLocalDeleteNr = "ReviewDeleteNr",
+        -- Uncommitted lines only show their sign.
+        ReviewLocalAdd = {},
+        ReviewLocalAddNr = "LineNr",
+        ReviewLocalDelete = {},
+        ReviewLocalDeleteNr = "LineNr",
         ReviewPanelLine = "CursorLine",
         ReviewPanelDir = "Directory",
         ReviewPanelNr = "CursorLineNr",

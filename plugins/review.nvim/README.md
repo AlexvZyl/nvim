@@ -13,7 +13,7 @@ require("review").setup({
     view = "since_review", -- Changes since each file was marked reviewed, or "all" for every change against the base.
     percent = true, -- Whether the panel's progress shows the percentage beside its icon.
     -- One or two cells each: committed and uncommitted changed lines, and the number column of deleted lines.
-    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "▏", deleted_number = "•" },
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,

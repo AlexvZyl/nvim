@@ -1384,6 +1384,7 @@ function T.submitting_spins_on_one_message_with_neovims_notify()
     for i = 1, spun - 1 do
         local frame = echoed[i].text:match("^(.-) Submitting the review: comment$")
         assert(frame and not echoed[i].history, vim.inspect(echoed[i]))
+        assert(vim.tbl_contains({ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }, frame), frame)
         frames[frame] = true
     end
     assert(vim.tbl_count(frames) > 1, vim.inspect(echoed))

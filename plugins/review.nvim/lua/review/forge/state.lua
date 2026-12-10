@@ -48,10 +48,7 @@ function M.progress(message)
             end
         end
     end
-    local spinner = require("shared.spinner").new({
-        frames = require("review.config").options.forge.sending_icons,
-        rate = 150,
-    })
+    local spinner = require("shared.spinner").new({})
     local function frame()
         vim.api.nvim_echo({ { spinner:frame() .. " " .. message } }, false, { id = id })
     end

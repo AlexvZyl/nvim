@@ -1297,10 +1297,55 @@ function T.finding_a_pull_request_says_it_is_loading_it()
         vim.wait(100)
     end)
     finish()
-    local loading = vim.tbl_filter(function(message)
-        return message.message == "Loading threads of pull request 1"
+    local texts = vim.tbl_map(function(message)
+        return message.message
     end, messages)
-    assert(#loading == 1 and loading[1].level == vim.log.levels.INFO, vim.inspect(messages))
+    assert(
+        vim.deep_equal(texts, {
+            "Checking for a pull request from branch into dev",
+            "Loading threads of pull request 1",
+            "Loaded threads of pull request 1",
+        }),
+        vim.inspect(messages)
+    )
+end
+
+-- With Neovim's own vim.notify, finding one spins until its threads load, then says they did.
+function T.loading_threads_spins_on_one_message_with_neovims_notify()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local integration, reply = assert(forge().integration), nil
+    integration.threads = function(_, _, _, callback, on_found)
+        on_found("pull request 2")
+        reply = callback
+    end
+    local echoed, echo, notify = {}, vim.api.nvim_echo, vim.notify
+    vim.notify = _G.builtin_notify
+    vim.api.nvim_echo = function(chunks, history, opts)
+        if opts.id == "review.progress" then
+            table.insert(echoed, { text = chunks[1][1], history = history })
+        end
+    end
+    local ok, err = pcall(function()
+        require("review.forge").load()
+        vim.wait(500, function()
+            return #echoed > 2
+        end)
+        assert(reply)({ thread(3, "Why?") })
+    end)
+    local spun = #echoed
+    vim.wait(200)
+    vim.api.nvim_echo, vim.notify = echo, notify
+    finish()
+    assert(ok, err)
+    assert(spun > 3 and #echoed == spun, vim.inspect(echoed))
+    for i = 1, spun - 1 do
+        assert(echoed[i].text:match("^.- Loading threads of pull request 2$"), vim.inspect(echoed))
+    end
+    assert(
+        vim.deep_equal(echoed[spun], { text = "Loaded threads of pull request 2", history = true }),
+        vim.inspect(echoed[spun])
+    )
 end
 
 -- Only in review mode, as direct comments have no review to submit, then as the event and loading what it made public.
@@ -1450,7 +1495,10 @@ function T.an_unreadable_mock_file_warns()
         wait_for_threads()
     end)
     finish()
-    -- Then that there is no pull request, as it reads none.
+    -- After checking, then that there is no pull request, as it reads none.
+    messages = vim.tbl_filter(function(message)
+        return message.level == vim.log.levels.WARN
+    end, messages)
     assert(
         messages[1].level == vim.log.levels.WARN
             and messages[1].message:find("mock-forge.json", 1, true),

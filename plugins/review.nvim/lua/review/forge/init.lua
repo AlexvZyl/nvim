@@ -70,7 +70,13 @@ M.load = guarded(function(on_loaded, has_it)
     end
     local loading, callbacks = state.generation, on_next_load
     loading_generation, on_next_load = loading, {}
+    -- Progress on the first load, as later ones refresh quietly, or on finding another pull request.
+    local done, say
     local loaded = guarded(function(threads, reason)
+        if done then
+            done(not reason and "Loaded threads" .. (state.found and " of " .. state.found or ""))
+        end
+        state.checked = true
         if loading ~= state.generation then
             return
         end
@@ -135,14 +141,29 @@ M.load = guarded(function(on_loaded, has_it)
         end
         return loaded(nil, reason)
     end
+    if not state.checked then
+        local message = ("Checking for a pull request from %s into %s"):format(session.branch, base)
+        done, say = state.progress(message)
+    end
     -- Once, not on every load of the same one.
     local found = guarded(function(name)
         if loading == state.generation and name ~= state.found then
             state.found = name
-            vim.notify("Loading threads of " .. name, vim.log.levels.INFO)
+            if say then
+                say("Loading threads of " .. name)
+            else
+                done, say = state.progress("Loading threads of " .. name)
+            end
         end
     end)
-    state.integration:threads(session.branch, base, loaded, found)
+    local integration = state.integration
+    local ok, err = pcall(integration.threads, integration, session.branch, base, loaded, found)
+    if not ok then
+        if done then
+            done()
+        end
+        error(err, 0)
+    end
 end)
 
 local function autocmd(events, callback)
@@ -223,6 +244,7 @@ function M.reset()
     locate.clear()
     state.drafts:wipe()
     state.threads, state.missing_reason, state.open_counts, state.found = {}, nil, {}, nil
+    state.checked = false
     state.drafts, state.new_threads = Drafts.new(), {}
 end
 

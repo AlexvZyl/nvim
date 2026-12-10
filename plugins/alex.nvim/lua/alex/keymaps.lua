@@ -141,10 +141,6 @@ function M.native()
     keymap(n, "Y", [[<Cmd>let @+ = expand("%") . ":" . line(".")<CR>]])
     keymap(v, "Y", [[:<C-u>let @+ = expand("%") . ":" . line("'<") . "-" . line("'>")<CR>]])
 
-    -- Quickfix.
-    keymap(n, "}", "<Cmd>cnext<CR>zz_", default_settings)
-    keymap(n, "{", "<Cmd>cprevious<CR>zz_", default_settings)
-
     -- HACK: Don't copy selected region back into registers.
     vim.keymap.set(v, "p", '"_dP', default_settings)
     vim.keymap.set(v, "P", '"_dP', default_settings)

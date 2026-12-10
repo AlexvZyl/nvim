@@ -1125,7 +1125,7 @@ function T.thread_icons_are_coloured_by_state()
         vim.deep_equal(icons, {
             { options.thread_icon, fg("ReviewThreadAuthor") },
             { options.resolved_icon, fg("DiagnosticOk") },
-            { options.pending_icon, fg("Changed") },
+            { options.pending_icon, fg("Statement") },
             { options.outdated_icon, fg("DiagnosticWarn") },
         }),
         vim.inspect(icons)

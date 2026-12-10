@@ -120,7 +120,7 @@ function M.set_highlights()
         ReviewThreadPlaceholder = "Comment",
         ReviewThreadTime = "Comment",
         ReviewThreadResolvedIcon = "DiagnosticOk",
-        ReviewThreadPendingIcon = "Changed",
+        ReviewThreadPendingIcon = "Statement",
         ReviewThreadOutdatedIcon = "DiagnosticWarn",
         ReviewDeleteNumber = "ReviewDeleteNr",
         ReviewLocalDeleteNumber = "ReviewLocalDeleteNr",

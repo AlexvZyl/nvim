@@ -51,6 +51,53 @@ function T.editing_from_the_panel_opens_in_the_previous_window()
     teardown()
 end
 
+function T.stepping_in_the_panel_opens_the_next_and_previous_file()
+    local main, panel, panel_buf = setup()
+    vim.api.nvim_set_current_win(panel)
+    vim.api.nvim_win_set_cursor(panel, { 1, 0 })
+    local function opened()
+        return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main)), ":t")
+    end
+    h.press(h.key("next_file"))
+    local line = vim.api.nvim_win_get_cursor(panel)[1]
+    local next_name = opened()
+    h.press(h.key("next_file"))
+    local after_two = vim.api.nvim_win_get_cursor(panel)[1]
+    h.press(h.key("prev_file"))
+    local back = vim.api.nvim_win_get_cursor(panel)[1]
+    local back_name = opened()
+    local in_panel = vim.api.nvim_get_current_win() == panel
+    teardown()
+    assert(line == 2 and after_two == 3 and back == 2, line .. after_two .. back)
+    assert(next_name ~= "" and back_name == next_name, next_name .. back_name)
+    assert(in_panel, "focus left the panel")
+end
+
+function T.stepping_works_from_the_file_window_and_the_keys_are_given_back()
+    local main, panel = setup()
+    local next_key, prev_key = h.key("next_file"), h.key("prev_file")
+    require("review").panel()
+    vim.keymap.set("n", next_key, "<Nop>")
+    require("review").panel()
+    vim.api.nvim_set_current_win(main)
+    local start = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
+    h.press(next_key)
+    local first = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
+    local in_main = vim.api.nvim_get_current_win() == main
+    local line = vim.api.nvim_win_get_cursor(vim.fn.win_getid(1))[1]
+    h.press(prev_key)
+    local back = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
+    local panel_win = vim.fn.win_getid(1)
+    require("review").panel()
+    local gone = vim.fn.maparg(prev_key, "n") == ""
+    local restored = vim.fn.maparg(next_key, "n") == "<Nop>"
+    vim.keymap.del("n", next_key)
+    teardown()
+    assert(panel_win ~= main and in_main and first ~= "" and line >= 1, first)
+    assert(first ~= start and back == start, start .. first .. back)
+    assert(gone and restored, "keys not given back")
+end
+
 -- Like a plugin putting a buffer in the panel without autocmds, before the panel was ever left.
 function T.a_buffer_put_in_the_panel_without_autocmds_opens_in_the_previous_window()
     local main, panel, panel_buf = setup()

@@ -343,8 +343,8 @@ local function target_window()
     return vim.api.nvim_get_current_win()
 end
 
--- Opens the file at its first hunk, keeping focus in the panel.
-local function open_file(file, target_win)
+-- Opens the file at its first hunk, keeping focus in the window it was asked from.
+local function open_file(file, target_win, focus_win)
     vim.api.nvim_set_current_win(target_win)
     if file.is_deleted then
         vim.api.nvim_win_set_buf(target_win, deleted.open(file.path))
@@ -357,11 +357,11 @@ local function open_file(file, target_win)
             render.reveal(vim.api.nvim_get_current_buf())
         end
     end
-    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_set_current_win(focus_win)
 end
 
-local function open_selected_row()
-    local line = vim.fn.line(".")
+-- From another window, it opens in that one.
+local function open_row(line, from_win)
     local file = rows[line] and rows[line].file
     if not file then
         return
@@ -371,7 +371,7 @@ local function open_selected_row()
     if has_dot then
         session.mark_opened(file.repo_path)
     end
-    local target = target_window()
+    local target = from_win or target_window()
     if deleted.repo_path(vim.api.nvim_win_get_buf(target)) == file.repo_path then
         return has_dot and draw(line)
     end
@@ -381,10 +381,69 @@ local function open_selected_row()
     else
         mark_selected()
     end
+    if from_win then
+        vim.api.nvim_win_set_cursor(winid, { line, 0 })
+    end
     opening = true
-    local ok, err = pcall(open_file, file, target)
+    local ok, err = pcall(open_file, file, target, from_win or winid)
     opening = false
     assert(ok, err)
+end
+
+local function open_selected_row()
+    open_row(vim.fn.line("."))
+end
+
+local function selected_line()
+    for i, row in ipairs(rows) do
+        if row.file.repo_path == selected_repo_path then
+            return i
+        end
+    end
+end
+
+local function step_file(step)
+    if not M.is_open() then
+        return
+    end
+    local current = vim.api.nvim_get_current_win()
+    local in_panel = current == winid
+    local from = in_panel and vim.fn.line(".") or selected_line() or (step > 0 and 0 or #rows + 1)
+    local line = math.min(math.max(from + step, 1), #rows)
+    if rows[line] then
+        if in_panel then
+            vim.api.nvim_win_set_cursor(winid, { line, 0 })
+        end
+        open_row(line, not in_panel and current or nil)
+    end
+end
+
+-- Global while the panel exists, so they work from any buffer, giving back what they replaced.
+local global_keys
+
+local function remove_global_keys()
+    for lhs, previous in pairs(global_keys or {}) do
+        pcall(vim.keymap.del, "n", lhs)
+        if not vim.tbl_isempty(previous) then
+            vim.fn.mapset("n", false, previous)
+        end
+    end
+    global_keys = nil
+end
+
+local function set_global_keys()
+    remove_global_keys()
+    global_keys = {}
+    local keymaps = config.options.keymaps
+    for _, key in ipairs({ { keymaps.next_file, 1 }, { keymaps.prev_file, -1 } }) do
+        local lhs, step = key[1], key[2]
+        if lhs then
+            global_keys[lhs] = vim.fn.maparg(lhs, "n", false, true)
+            vim.keymap.set("n", lhs, function()
+                step_file(step)
+            end)
+        end
+    end
 end
 
 function M.operator()
@@ -491,10 +550,17 @@ function M.toggle(just_loaded)
     end
     share_width(columns, widths, vim.api.nvim_win_get_width(winid) + 1)
     draw()
+    set_global_keys()
+    vim.api.nvim_create_autocmd("WinClosed", {
+        pattern = tostring(winid),
+        once = true,
+        callback = remove_global_keys,
+    })
 end
 
 -- The last window cannot close, so it shows an empty buffer instead, forgotten first so guard leaves it.
 function M.close()
+    remove_global_keys()
     if M.is_open() and not pcall(vim.api.nvim_win_close, winid, false) then
         local lone = winid
         winid = nil

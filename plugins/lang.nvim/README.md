@@ -1,6 +1,6 @@
 # lang.nvim
 
-Diagnostics, formatting, completion and treesitter for the built-in LSP client.
+Diagnostics, formatting, completion, treesitter and request progress for the built-in LSP client.
 
 ## Setup
 
@@ -8,6 +8,20 @@ Diagnostics, formatting, completion and treesitter for the built-in LSP client.
 require("lang").setup({
     -- The client to format a filetype with, like { kotlin = { client = "efm", async = true } }, else every client.
     format_clients = {},
+    -- A spinning message while slow LSP requests wait, once they took the delay in milliseconds.
+    progress = {
+        enabled = true,
+        delay = 300,
+        -- What to say while waiting and once done, by method.
+        methods = {
+            ["textDocument/rename"] = { "Renaming", "Renamed" },
+            ["textDocument/references"] = { "Finding references", "Found references" },
+            ["textDocument/implementation"] = { "Finding implementations", "Found implementations" },
+            ["textDocument/codeAction"] = { "Getting code actions", "Got code actions" },
+            ["textDocument/formatting"] = { "Formatting", "Formatted" },
+            ["workspace/executeCommand"] = { "Running the command", "Ran the command" },
+        },
+    },
 })
 ```
 

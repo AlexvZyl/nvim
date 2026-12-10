@@ -1,4 +1,4 @@
--- Diagnostics, formatting, completion and treesitter, on Neovim's own LSP client.
+-- Diagnostics, formatting, completion, treesitter and request progress, on Neovim's own LSP client.
 local config = require("lang.config")
 local diagnostics = require("lang.diagnostics")
 local format = require("lang.format")
@@ -31,6 +31,7 @@ function M.setup(opts)
     diagnostics.setup()
     require("lang.completion").setup()
     require("lang.treesitter").setup()
+    require("lang.progress").setup()
     -- Below treesitter, whose highlights are better.
     vim.hl.priorities.semantic_tokens = 99
     require("vim.lsp.log").set_level("error")

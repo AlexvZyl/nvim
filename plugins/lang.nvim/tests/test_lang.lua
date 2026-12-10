@@ -228,4 +228,64 @@ function T.lsp_log_opens_the_log()
     assert(vim.api.nvim_buf_get_name(0) == vim.lsp.log.get_filename(), vim.api.nvim_buf_get_name(0))
 end
 
+-- Progress
+
+-- Fires LspRequest as the client would for a request of the method.
+local function request(id, type, method)
+    vim.api.nvim_exec_autocmds("LspRequest", {
+        modeline = false,
+        data = {
+            client_id = 99,
+            request_id = id,
+            request = { type = type, bufnr = 0, method = method },
+        },
+    })
+end
+
+-- The progress messages echoed while running fn.
+local function echoed(fn)
+    local texts = {}
+    with(vim.api, "nvim_echo", function(chunks, _, opts)
+        if opts.id == "lang.progress" then
+            table.insert(texts, chunks[1][1])
+        end
+    end, fn)
+    return texts
+end
+
+function T.a_slow_request_spins_until_done()
+    local texts = echoed(function()
+        request(1, "pending", "textDocument/rename")
+        vim.wait(500)
+        request(1, "complete")
+    end)
+    assert(#texts > 2 and texts[1]:find(" Renaming %(LSP%)$"), vim.inspect(texts))
+    assert(texts[#texts] == "\u{f0e1e} Renamed", vim.inspect(texts))
+end
+
+-- Quick ones would only flash, and other methods, like completion, are too frequent to show.
+function T.quick_and_unlisted_requests_show_nothing()
+    local texts = echoed(function()
+        request(2, "pending", "textDocument/rename")
+        request(2, "complete")
+        request(3, "pending", "textDocument/completion")
+        vim.wait(400)
+        request(3, "complete")
+    end)
+    assert(#texts == 0, vim.inspect(texts))
+end
+
+-- Ends once the last is back, a cancelled one cleared without a result.
+function T.overlapping_requests_share_one_message()
+    local texts = echoed(function()
+        request(4, "pending", "textDocument/rename")
+        request(5, "pending", "textDocument/references")
+        vim.wait(400)
+        request(4, "complete")
+        request(5, "cancel")
+    end)
+    assert(texts[#texts - 1]:find("Finding references %(LSP%)$"), vim.inspect(texts))
+    assert(texts[#texts] == "", vim.inspect(texts))
+end
+
 return T

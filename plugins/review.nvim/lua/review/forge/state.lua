@@ -64,7 +64,9 @@ function M.progress(message)
         local group = level == vim.log.levels.ERROR and "ErrorMsg"
             or level == vim.log.levels.WARN and "WarningMsg"
             or nil
-        vim.api.nvim_echo({ { result or "", group } }, result ~= nil, { id = id })
+        -- In the spinner's place when it went well.
+        local text = result and (group and result or "\u{f0e1e} " .. result) or ""
+        vim.api.nvim_echo({ { text, group } }, result ~= nil, { id = id })
     end, function(text)
         message = text
         frame()

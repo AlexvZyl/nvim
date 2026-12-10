@@ -1343,7 +1343,10 @@ function T.loading_threads_spins_on_one_message_with_neovims_notify()
         assert(echoed[i].text:match("^.- Loading threads of pull request 2$"), vim.inspect(echoed))
     end
     assert(
-        vim.deep_equal(echoed[spun], { text = "Loaded threads of pull request 2", history = true }),
+        vim.deep_equal(
+            echoed[spun],
+            { text = "\u{f0e1e} Loaded threads of pull request 2", history = true }
+        ),
         vim.inspect(echoed[spun])
     )
 end
@@ -1434,7 +1437,10 @@ function T.submitting_spins_on_one_message_with_neovims_notify()
     end
     assert(vim.tbl_count(frames) > 1, vim.inspect(echoed))
     assert(
-        vim.deep_equal(echoed[spun], { text = "Submitted the review: comment", history = true }),
+        vim.deep_equal(
+            echoed[spun],
+            { text = "\u{f0e1e} Submitted the review: comment", history = true }
+        ),
         vim.inspect(echoed[spun])
     )
 end

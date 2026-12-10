@@ -75,8 +75,8 @@ local defaults = {
     keymaps = {
         -- In the panel.
         open = "<CR>",
-        next_file = "}",
-        prev_file = "{",
+        next_file = "]f",
+        prev_file = "[f",
         mark_reviewed = "d",
         undo = "u",
         redo = "<C-r>",

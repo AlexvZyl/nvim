@@ -48,8 +48,8 @@ require("review").setup({
     -- False to unmap one.
     keymaps = {
         open = "<CR>", -- In the panel: opens the file.
-        next_file = "}", -- Select and open the next or previous file, from the panel or any window while it is open.
-        prev_file = "{",
+        next_file = "]f", -- Select and open the next or previous file, from the panel or any window while it is open.
+        prev_file = "[f",
         mark_reviewed = "d", -- In the panel: an operator marking files reviewed, like dd or dj, and in visual mode.
         undo = "u", -- In the panel: undoes and redoes marking.
         redo = "<C-r>",

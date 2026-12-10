@@ -117,6 +117,11 @@ function M.attach(bufnr, files)
     files = files or File.read_each({ vim.api.nvim_buf_get_name(bufnr) }, revisions())[1]
     -- The reviewed version replaces the merge base, when git still has it.
     local head, base = files[1], files[3] and files[3].text and files[3] or files[2]
+    if files[3] and not files[3].text then
+        session.warn_missing_reviewed(
+            session.cwd_prefix .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":.")
+        )
+    end
     local exists = head and head.text or base and base.text
     local binary = head and head:is_binary() or base and base:is_binary()
     -- Untracked files are all added, unless binary, which have no counts.

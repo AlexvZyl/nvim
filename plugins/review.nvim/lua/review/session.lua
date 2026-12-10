@@ -63,8 +63,13 @@ function M.reset_progress()
     M.load_progress()
 end
 
--- Empty when not in HEAD.
+-- The file as in HEAD, or as on disk when tracking content, but for links, as git stores their target. Empty when
+-- in neither.
 local function head_hash(repo_path)
+    local file = M.by_repo_path[repo_path]
+    if config.options.tracking == "content" and not (file and file.link) then
+        return M.content_hashes()[repo_path] or ""
+    end
     return M.head_hashes()[repo_path] or ""
 end
 
@@ -81,6 +86,23 @@ end
 -- Nil when not reviewed.
 function M.reviewed_hash(repo_path)
     return saved.reviewed[repo_path]
+end
+
+-- Reviewed hashes already warned about.
+local warned_missing = {}
+
+-- Once per version, as content tracking keeps blobs no commit has, which git gc can prune.
+function M.warn_missing_reviewed(repo_path)
+    local hash = saved.reviewed[repo_path]
+    if hash and hash ~= "" and not warned_missing[hash] then
+        warned_missing[hash] = true
+        vim.notify(
+            "The reviewed version of "
+                .. repo_path
+                .. " is gone from git, likely pruned by git gc, so all its changes show",
+            vim.log.levels.WARN
+        )
+    end
 end
 
 function M.is_unseen(repo_path)
@@ -100,10 +122,16 @@ local function snapshot(repo_paths, cursor_line)
 end
 
 function M.review(repo_paths, cursor_line)
+    -- Kept in git, as the since_review view reads the version reviewed.
+    local written = config.options.tracking == "content"
+            and git.content_hashes(vim.tbl_map(function(repo_path)
+                return repo_path:sub(#M.cwd_prefix + 1)
+            end, repo_paths), M.cwd_prefix, true)()
+        or {}
     table.insert(saved.undo, snapshot(repo_paths, cursor_line))
     saved.redo = {}
     for _, repo_path in ipairs(repo_paths) do
-        saved.reviewed[repo_path] = head_hash(repo_path)
+        saved.reviewed[repo_path] = written[repo_path] or head_hash(repo_path)
         saved.seen[repo_path] = true
         saved.opened[repo_path] = nil
     end
@@ -243,7 +271,9 @@ function M.count_lines_since_review(files)
     for i, file in ipairs(to_count) do
         file.since_review = { hash = file:reviewed_hash() }
         local reviewed_content = contents[i][1]
-        if reviewed_content then
+        if not reviewed_content then
+            M.warn_missing_reviewed(file.repo_path)
+        else
             -- Against the file on disk like git's counts, without carriage returns like the blob.
             local handle = io.open(file.path, "rb")
             local current_content = handle and handle:read("*a"):gsub("\r\n", "\n") or ""
@@ -284,6 +314,8 @@ local function clear()
     M.head_hashes = function()
         return {}
     end
+    -- The hash of each file on disk, by repo path.
+    M.content_hashes = M.head_hashes
 end
 
 clear()
@@ -297,9 +329,12 @@ local function set_files(entries)
         M.total_progress_weight = M.total_progress_weight + file.progress_weight
     end
     -- Waited for when needed.
-    M.head_hashes = git.head_hashes(vim.tbl_map(function(entry)
+    local paths = vim.tbl_map(function(entry)
         return entry.path
-    end, entries))
+    end, entries)
+    M.head_hashes = git.head_hashes(paths)
+    -- Hashed when first needed, so in the git mode never, and after switching mode still.
+    M.content_hashes = git.content_hashes(paths, M.cwd_prefix)
 end
 
 -- Not an error, which vim.cmd would raise.

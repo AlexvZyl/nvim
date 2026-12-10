@@ -270,6 +270,34 @@ function M.head_hashes(paths)
     end
 end
 
+-- Waits for the blob hash of each file on disk, by repo path, like git would commit it, hashed on the first call,
+-- then caches them. Not links, which git stores as their target. With write, git keeps the blobs, to read back.
+function M.content_hashes(paths, prefix, write)
+    local hashes
+    return function()
+        if hashes then
+            return hashes
+        end
+        hashes = {}
+        local files = vim.tbl_filter(function(path)
+            local stat = vim.uv.fs_lstat(path)
+            return stat and stat.type == "file"
+        end, paths)
+        if #files == 0 then
+            return hashes
+        end
+        local args = write and { "hash-object", "-w", "--", unpack(files) }
+            or { "hash-object", "--", unpack(files) }
+        local output = spawn(args, function(output)
+            return vim.split(output, "\n", { trimempty = true })
+        end)()
+        for i, hash in ipairs(output or {}) do
+            hashes[prefix .. files[i]] = hash
+        end
+        return hashes
+    end
+end
+
 -- Watching HEAD
 
 local timer, watcher, on_change

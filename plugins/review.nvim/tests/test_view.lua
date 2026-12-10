@@ -60,6 +60,36 @@ function T.since_review_shows_the_changes_after_the_review()
     )
 end
 
+-- Content tracking keeps blobs no commit has, so git gc can prune the reviewed one, which shows everything and warns
+-- once.
+function T.a_pruned_reviewed_version_shows_all_and_warns()
+    h.repo(h.lines(12), h.edit(h.lines(12), { [3] = "mod 3" }))
+    h.write("file.txt", h.edit(h.lines(12), { [3] = "mod 3", [5] = "local 5" }))
+    local main = h.review()
+    vim.fn.cursor(vim.fn.search("file.txt$"), 1)
+    h.mark_reviewed()
+    require("review").stop()
+    h.write("file.txt", h.edit(h.lines(12), { [3] = "mod 3", [9] = "mod 9" }))
+    h.git("prune", "--expire=now")
+    local warnings = {}
+    local notify = vim.notify
+    vim.notify = function(message, level)
+        if level == vim.log.levels.WARN then
+            table.insert(warnings, message)
+        end
+    end
+    h.review()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.edit("file.txt")
+    h.flush()
+    require("review").refresh()
+    local shown = signed(vim.api.nvim_get_current_buf())
+    vim.notify = notify
+    finish()
+    assert(vim.deep_equal(shown, { 3, 9 }), vim.inspect(shown))
+    assert(#warnings == 1 and warnings[1]:find("git gc"), vim.inspect(warnings))
+end
+
 -- Opening a file changed after review clears its dot, but it still shows the changes since the review, in the file
 -- like in the panel.
 function T.opening_a_file_changed_after_review_keeps_its_changes()

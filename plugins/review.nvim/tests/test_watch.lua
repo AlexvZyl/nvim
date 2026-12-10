@@ -157,6 +157,51 @@ function T.a_reviewed_file_comes_back_changed_once_committed_again()
     )
 end
 
+-- Reviewed as on disk, so saving an edit brings it back, unless tracking git, where only a commit does.
+function T.saving_an_edit_brings_a_reviewed_file_back_when_tracking_content()
+    local config = require("review.config").options
+    local back = {}
+    for _, tracking in ipairs({ "content", "git" }) do
+        config.tracking = tracking
+        h.repo(h.lines(5), h.lines(6))
+        local main = h.review()
+        vim.fn.cursor(vim.fn.search("file.txt$"), 1)
+        h.mark_reviewed()
+        vim.api.nvim_set_current_win(main)
+        vim.cmd.edit("file.txt")
+        vim.api.nvim_buf_set_lines(0, 0, 1, false, { "edited" })
+        vim.cmd("silent write")
+        back[tracking] = vim.wait(1000, function()
+            return panel_lines():match("file.txt") ~= nil
+        end, 20)
+        require("review").stop()
+    end
+    config.tracking = "content"
+    assert(back.content and not back.git, vim.inspect(back))
+end
+
+-- Both modes keep git blob hashes, so progress carries over either way while the file is committed as reviewed.
+function T.switching_tracking_keeps_what_was_reviewed()
+    local config = require("review.config").options
+    h.repo(h.lines(5), h.lines(6))
+    h.commit({ ["other.txt"] = { "a" } })
+    config.tracking = "git"
+    h.review()
+    vim.fn.cursor(vim.fn.search("file.txt$"), 1)
+    h.mark_reviewed()
+    config.tracking = "content"
+    vim.fn.cursor(vim.fn.search("other.txt$"), 1)
+    h.mark_reviewed()
+    local listed = {}
+    for _, tracking in ipairs({ "git", "content" }) do
+        config.tracking = tracking
+        require("review").refresh()
+        listed[tracking] = panel_lines()
+    end
+    require("review").stop()
+    assert(listed.git == "" and listed.content == "", vim.inspect(listed))
+end
+
 -- A file that comes in once the review was saved is marked new until opened.
 function T.a_file_added_later_is_new_until_opened()
     h.repo(h.lines(5), h.lines(6))

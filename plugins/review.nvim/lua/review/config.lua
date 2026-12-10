@@ -13,6 +13,9 @@ local defaults = {
     signs = { committed = "▏", uncommitted = "▏", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
+    -- What marking reviewed keeps: "content", the file as on disk, so later edits bring it back, or "git", the file
+    -- as in HEAD, so only commits do. Both keep git blob hashes, so progress carries over when switching.
+    tracking = "content",
     -- Comments on the branch's pull request. Off by default while it is new.
     forge = {
         enabled = false,

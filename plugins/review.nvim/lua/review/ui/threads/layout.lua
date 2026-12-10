@@ -231,6 +231,10 @@ function M.rail(thread, layout)
         icon, icon_group = options.pending_icon, "ReviewThreadPendingIcon"
     elseif layout.outdated then
         icon, icon_group = options.outdated_icon, "ReviewThreadOutdatedIcon"
+    elseif thread.new then
+        icon = options.local_icon
+        icon_group = options.comment_mode == "review" and "ReviewThreadPendingIcon"
+            or "ReviewThreadLocalIcon"
     end
     local top = { { icon, icon_group and { groups.header, icon_group } or groups.header } }
     local top_width = vim.api.nvim_strwidth(icon)

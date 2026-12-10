@@ -65,10 +65,11 @@ local defaults = {
         -- Spun through from the first while sending, like the panel's progress.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" },
         -- In place of the thread icon on resolved threads, then with a comment in our pending review, then on
-        -- outdated ones.
+        -- outdated ones, then on ones started here and not posted, in the pending colour in review mode.
         resolved_icon = "\u{f017f}",
         pending_icon = "\u{f11bf}",
-        outdated_icon = "\u{f017d}",
+        outdated_icon = "\u{f0817}",
+        local_icon = "\u{f0182}",
     },
     -- False to unmap.
     keymaps = {
@@ -122,6 +123,7 @@ function M.set_highlights()
         ReviewThreadResolvedIcon = "DiagnosticOk",
         ReviewThreadPendingIcon = "Statement",
         ReviewThreadOutdatedIcon = "DiagnosticWarn",
+        ReviewThreadLocalIcon = "DiagnosticWarn",
         ReviewDeleteNumber = "ReviewDeleteNr",
         ReviewLocalDeleteNumber = "ReviewLocalDeleteNr",
     }

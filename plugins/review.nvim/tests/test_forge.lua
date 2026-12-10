@@ -1088,7 +1088,7 @@ function T.author_names_are_bold_in_open_and_resolved_threads()
     assert(icon_group == open_group, vim.inspect({ icon_group, open_group }))
 end
 
--- Each state's icon in its own colour, a pending one by any comment in our pending review.
+-- Each state's icon in its own colour, a pending one by any comment in our pending review, and one started here.
 function T.thread_icons_are_coloured_by_state()
     h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
     local base = vim.trim(h.git("rev-parse", "dev"))
@@ -1100,8 +1100,12 @@ function T.thread_icons_are_coloured_by_state()
         pending,
         thread(3, "Old", { id = 3, commit = base }),
     })
+    vim.api.nvim_win_set_cursor(0, { 8, 0 })
+    require("review").comment()
+    vim.cmd.stopinsert()
+    vim.cmd.wincmd("p")
     local options, icons = config.options.forge, {}
-    for _, line in ipairs({ 1, 5, 6, 3 }) do
+    for _, line in ipairs({ 1, 5, 6, 3, 8 }) do
         local chunks = top_row(buf, line)
         for _, chunk in ipairs(chunks) do
             local group = top_group(chunk[2])
@@ -1110,6 +1114,7 @@ function T.thread_icons_are_coloured_by_state()
                 options.resolved_icon,
                 options.pending_icon,
                 options.outdated_icon,
+                options.local_icon,
             }, chunk[1]) then
                 local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
                 table.insert(icons, { chunk[1], hl.fg })
@@ -1127,9 +1132,31 @@ function T.thread_icons_are_coloured_by_state()
             { options.resolved_icon, fg("DiagnosticOk") },
             { options.pending_icon, fg("Statement") },
             { options.outdated_icon, fg("DiagnosticWarn") },
+            { options.local_icon, fg("DiagnosticWarn") },
         }),
         vim.inspect(icons)
     )
+end
+
+-- In review mode it goes to our pending review, so it is in the pending colour.
+function T.a_new_thread_in_review_mode_is_in_the_pending_colour()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    config.options.forge.comment_mode = "review"
+    local buf = review({})
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    require("review").comment()
+    vim.cmd.stopinsert()
+    vim.cmd.wincmd("p")
+    local group
+    for _, chunk in ipairs(top_row(buf, 3)) do
+        if chunk[1] == config.options.forge.local_icon then
+            group = top_group(chunk[2])
+        end
+    end
+    config.options.forge.comment_mode = "direct"
+    finish()
+    assert(group == "ReviewThreadPendingIcon", vim.inspect(group))
 end
 
 function T.resolved_threads_are_dimmed()
@@ -1858,7 +1885,7 @@ function T.a_new_thread_has_only_its_reply_under_its_icon()
     comment(4, "")
     local rows = vim.tbl_map(row_text, h.marks(buf, "review_threads", 4, 4)[1][4].virt_lines)
     finish()
-    local icon = config.options.forge.thread_icon
+    local icon = config.options.forge.local_icon
     assert(vim.deep_equal(rows, { icon, "test", "Reply", "" }), vim.inspect(rows))
 end
 

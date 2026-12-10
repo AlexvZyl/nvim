@@ -42,7 +42,8 @@ require("review").setup({
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
         pending_icon = "\u{f11bf}", -- Then with a comment in your pending review.
-        outdated_icon = "\u{f017d}", -- Then on outdated ones, whose line changed since.
+        outdated_icon = "\u{f0817}", -- Then on outdated ones, whose line changed since.
+        local_icon = "\u{f0182}", -- Then on ones started here and not posted.
     },
     -- False to unmap one.
     keymaps = {

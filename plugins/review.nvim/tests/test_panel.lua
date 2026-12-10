@@ -381,6 +381,64 @@ function T.files_are_grouped_by_directory_whatever_their_names()
     )
 end
 
+-- A file under a directory replaced by a link is deleted, and a file replaced by a link stays selected,
+-- though both open through the link as another listed file.
+function T.files_replaced_by_links_select_their_own_row()
+    h.repo(h.lines(5), h.lines(5))
+    h.commit({
+        ["a.txt"] = { "a" },
+        ["b.txt"] = { "b" },
+        ["d/u.txt"] = { "x" },
+        ["e/u.txt"] = { "y" },
+    })
+    h.git("checkout", "-q", "dev")
+    h.git("merge", "-q", "branch")
+    h.git("checkout", "-q", "branch")
+    os.remove("a.txt")
+    vim.uv.fs_symlink("b.txt", "a.txt")
+    h.write("b.txt", { "b2" })
+    h.git("rm", "-rq", "d")
+    vim.uv.fs_symlink("e", "d")
+    h.write("e/u.txt", { "y2" })
+    h.git("add", "-A")
+    h.git("commit", "-qm", "links")
+    local main, panel, panel_buf = h.review()
+    local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    local selected = {}
+    -- The targets first, as Neovim only opens a link as its target's buffer when that is loaded.
+    -- Listed as d's then e's u.txt, so e's is the last row.
+    for _, pick in ipairs({
+        { "b.txt", "^\\S\\+ b.txt$" },
+        { "a.txt", "a.txt -> b.txt$" },
+        { "e/u.txt", "\\%$" },
+        { "d/u.txt", "u.txt$" },
+    }) do
+        local name = pick[1]
+        vim.api.nvim_set_current_win(panel)
+        vim.fn.cursor(1, 1)
+        vim.fn.cursor(vim.fn.search(pick[2], "c"), 1)
+        h.press(h.key("open"))
+        local mark = vim.iter(h.marks(panel_buf, "review_panel_selected", 1, 99)):find(function(m)
+            return m[4].line_hl_group == "ReviewPanelLine"
+        end)
+        selected[name] = {
+            row = mark and mark[2] + 1,
+            line = vim.fn.line("."),
+            buf = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main)),
+        }
+    end
+    teardown()
+    for name, at in pairs(selected) do
+        assert(at.row == at.line, vim.inspect({ name, selected }))
+    end
+    assert(selected["d/u.txt"].buf:match("^review://d/u.txt$"), vim.inspect(selected))
+    -- With where they link to, and a directory's icon for a link to one.
+    assert(
+        vim.tbl_contains(listed, " a.txt -> b.txt") and vim.tbl_contains(listed, "\u{f07c} d -> e"),
+        vim.inspect(listed)
+    )
+end
+
 -- Right aligned, under the selected file's line highlight too, and nothing for a binary file. Untracked files
 -- show as added, but ignored ones not at all.
 function T.files_show_the_lines_they_added_and_removed()

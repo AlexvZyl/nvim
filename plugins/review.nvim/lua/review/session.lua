@@ -163,9 +163,20 @@ end
 ---@field progress_weight integer Its share of the progress %: changed lines, at least 1
 ---@field is_deleted boolean
 ---@field is_untracked boolean New and not added to git, so in neither HEAD nor the base
+---@field link string? Where it links to, when a symlink
+---@field links_to_dir boolean
 ---@field since_review { hash: string, lines_added: integer?, lines_removed: integer? }? Set by count_lines_since_review
 local ChangedFile = {}
 ChangedFile.__index = ChangedFile
+
+-- Gone, or under a directory replaced by a link, which would open another file.
+local function is_gone(path)
+    if not vim.uv.fs_stat(path) then
+        return true
+    end
+    local dir = vim.fs.dirname(path)
+    return dir ~= "." and vim.uv.fs_realpath(dir) ~= vim.uv.fs_realpath(".") .. "/" .. dir
+end
 
 function ChangedFile.new(path, lines_added, lines_removed, untracked)
     return setmetatable({
@@ -174,8 +185,10 @@ function ChangedFile.new(path, lines_added, lines_removed, untracked)
         lines_added_since_merge_base = lines_added,
         lines_removed_since_merge_base = lines_removed,
         progress_weight = math.max((lines_added or 0) + (lines_removed or 0), 1),
-        is_deleted = (lines_added or 0) == 0 and vim.uv.fs_stat(path) == nil,
+        is_deleted = (lines_added or 0) == 0 and is_gone(path),
         is_untracked = untracked or false,
+        link = vim.uv.fs_readlink(path) or nil,
+        links_to_dir = (vim.uv.fs_stat(path) or {}).type == "directory",
     }, ChangedFile)
 end
 

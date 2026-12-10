@@ -17,8 +17,8 @@ local FULL = "󰪥"
 local ICON = ""
 
 local bufnr, winid
--- The file last opened.
-local selected_repo_path
+-- The file last opened, and whether it is opening, as a link opens as its target's buffer.
+local selected_repo_path, opening
 -- The panel's view before another buffer replaced it.
 local saved_view
 -- As last drawn.
@@ -52,26 +52,31 @@ end
 local FOLDER = ""
 local DONE = "󰄴"
 
--- How each file is shown, by path. Reset when the grouping depth changes.
+-- How each file is shown, by path and where it links to. Reset when the grouping depth changes.
 local layouts, layouts_depth = {}, nil
 
-local function layout(path)
+local function layout(file)
     if layouts_depth ~= config.options.depth then
         layouts, layouts_depth = {}, config.options.depth
     end
-    if not layouts[path] then
+    local path = file.path
+    local key = file.link and path .. "\0" .. file.link or path
+    if not layouts[key] then
         local dirs = vim.split(vim.fs.dirname(path), "/", { plain = true })
         local name = vim.fn.fnamemodify(path, ":t")
         local icon, icon_hl = require("nvim-web-devicons").get_icon(name, nil, { default = true })
-        layouts[path] = {
+        if file.links_to_dir then
+            icon, icon_hl = FOLDER, "ReviewPanelDir"
+        end
+        layouts[key] = {
             dir = dirs[1] == "." and ""
                 or table.concat(dirs, "/", 1, math.min(config.options.depth, #dirs)),
-            text = icon .. " " .. name,
+            text = icon .. " " .. name .. (file.link and " -> " .. file.link or ""),
             icon_end = #icon,
             icon_hl = icon_hl,
         }
     end
-    return layouts[path]
+    return layouts[key]
 end
 
 -- Pending files by directory, and the directories sorted.
@@ -79,7 +84,7 @@ local function group_by_dir(files)
     local by_dir, dirs = {}, {}
     for _, file in ipairs(files) do
         if file:needs_review() then
-            local dir = layout(file.path).dir
+            local dir = layout(file).dir
             if not by_dir[dir] then
                 by_dir[dir] = {}
                 table.insert(dirs, dir)
@@ -118,7 +123,7 @@ end
 
 -- A row's extmarks as { col, opts }: icon highlight, dot, directory header, strikethrough and counts.
 local function extmarks(file, text, header)
-    local file_layout = layout(file.path)
+    local file_layout = layout(file)
     local dot = file:changed_after_review() and "ReviewChanged" or file:is_unseen() and "ReviewNew"
     local found = {
         {
@@ -168,7 +173,7 @@ local function build_rows(files)
         for i, file in ipairs(by_dir[dir]) do
             table.insert(
                 rows,
-                { file = file, text = layout(file.path).text, header = i == 1 and dir or nil }
+                { file = file, text = layout(file).text, header = i == 1 and dir or nil }
             )
         end
         rows[#rows].ends_group = true
@@ -372,7 +377,10 @@ local function open_selected_row()
     else
         mark_selected()
     end
-    open_file(file, target)
+    opening = true
+    local ok, err = pcall(open_file, file, target)
+    opening = false
+    assert(ok, err)
 end
 
 function M.operator()
@@ -522,7 +530,7 @@ end
 
 function M.follow(entered_buf)
     local repo_path = deleted.repo_path(entered_buf)
-    if repo_path ~= selected_repo_path and session.by_repo_path[repo_path] then
+    if not opening and repo_path ~= selected_repo_path and session.by_repo_path[repo_path] then
         selected_repo_path = repo_path
         if M.is_open() then
             mark_selected()

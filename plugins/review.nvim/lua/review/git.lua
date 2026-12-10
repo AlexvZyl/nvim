@@ -56,12 +56,15 @@ end
 ---@field chunks string[] Output not yet parsed
 ---@field received integer Bytes in chunks
 ---@field exited boolean
+---@field reading boolean While a read waits, which runs callbacks that may read too
 local ObjectReader = {}
 ObjectReader.__index = ObjectReader
 
 function ObjectReader.new(cwd)
-    local self =
-        setmetatable({ cwd = cwd, chunks = {}, received = 0, exited = false }, ObjectReader)
+    local self = setmetatable(
+        { cwd = cwd, chunks = {}, received = 0, exited = false, reading = false },
+        ObjectReader
+    )
     local ok, process = pcall(vim.system, { "git", "-C", cwd, "cat-file", "--batch" }, {
         stdin = true,
         stdout = function(_, data)
@@ -115,7 +118,10 @@ function ObjectReader:read(objects)
         rest = rest:sub(position)
         return answered == #objects or self.exited
     end
-    if not vim.wait(10000, parse, 1) or answered < #objects then
+    self.reading = true
+    local done = vim.wait(10000, parse, 1)
+    self.reading = false
+    if not done or answered < #objects then
         self:close()
         return nil
     end
@@ -142,6 +148,13 @@ end
 -- Started again when git exited or the cwd changed.
 local function read_objects(objects)
     local cwd = vim.fn.getcwd()
+    -- Its answers would mix with the waiting read's.
+    if reader and reader.reading then
+        local nested = ObjectReader.new(cwd)
+        local contents = nested:read(objects)
+        nested:close()
+        return contents or {}
+    end
     for _ = 1, 2 do
         if not reader or reader.exited or reader.cwd ~= cwd then
             M.close_reader()

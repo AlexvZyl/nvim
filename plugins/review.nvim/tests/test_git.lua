@@ -53,6 +53,22 @@ function T.reads_follow_HEAD_when_it_moves()
     assert(content == table.concat(h.lines(7), "\n") .. "\n", content)
 end
 
+-- A read waits with vim.wait, which runs callbacks like a refresh that reads too, each getting its own answers.
+function T.reads_started_while_another_waits_get_their_own_answers()
+    h.repo(h.lines(5), h.lines(6))
+    git.close_reader()
+    local nested
+    vim.schedule(function()
+        nested = git.show("file.txt", "dev")
+    end)
+    local outer = git.show_each({ "file.txt", "file.txt" }, { "HEAD" })
+    git.close_reader()
+    local base = table.concat(h.lines(5), "\n") .. "\n"
+    local head = table.concat(h.lines(6), "\n") .. "\n"
+    assert(nested == base, nested)
+    assert(outer[1][1] == head and outer[2][1] == head, vim.inspect(outer))
+end
+
 -- Larger than a pipe passes at once, with a missing object in between.
 function T.reads_large_and_missing_objects_together()
     local lines = h.lines(100000)

@@ -50,6 +50,8 @@ end
 -- Rows
 
 local FOLDER = ""
+local LINK_DIR = "\u{eaed}"
+local LINK_FILE = "\u{eaee}"
 local DONE = "󰄴"
 
 -- How each file is shown, by path and where it links to. Reset when the grouping depth changes.
@@ -66,7 +68,9 @@ local function layout(file)
         local name = vim.fn.fnamemodify(path, ":t")
         local icon, icon_hl = require("nvim-web-devicons").get_icon(name, nil, { default = true })
         if file.links_to_dir then
-            icon, icon_hl = FOLDER, "ReviewPanelDir"
+            icon, icon_hl = LINK_DIR, "ReviewPanelDir"
+        elseif file.link then
+            icon = LINK_FILE
         end
         layouts[key] = {
             dir = dirs[1] == "." and ""

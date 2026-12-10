@@ -432,9 +432,10 @@ function T.files_replaced_by_links_select_their_own_row()
         assert(at.row == at.line, vim.inspect({ name, selected }))
     end
     assert(selected["d/u.txt"].buf:match("^review://d/u.txt$"), vim.inspect(selected))
-    -- With where they link to, and a directory's icon for a link to one.
+    -- With where they link to, and a link icon for a file or a directory.
     assert(
-        vim.tbl_contains(listed, " a.txt -> b.txt") and vim.tbl_contains(listed, "\u{f07c} d -> e"),
+        vim.tbl_contains(listed, "\u{eaee} a.txt -> b.txt")
+            and vim.tbl_contains(listed, "\u{eaed} d -> e"),
         vim.inspect(listed)
     )
 end

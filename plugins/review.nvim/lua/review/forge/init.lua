@@ -71,10 +71,13 @@ M.load = guarded(function(on_loaded, has_it)
     local loading, callbacks = state.generation, on_next_load
     loading_generation, on_next_load = loading, {}
     -- Progress on the first load, as later ones refresh quietly, or on finding another pull request.
-    local done, say
+    local progress
     local loaded = guarded(function(threads, reason)
-        if done then
-            done(not reason and "Loaded threads" .. (state.found and " of " .. state.found or ""))
+        if progress then
+            progress:done(
+                not reason and "Loaded threads" .. (state.found and " of " .. state.found or "")
+                    or nil
+            )
         end
         state.checked = true
         if loading ~= state.generation then
@@ -143,24 +146,24 @@ M.load = guarded(function(on_loaded, has_it)
     end
     if not state.checked then
         local message = ("Checking for a pull request from %s into %s"):format(session.branch, base)
-        done, say = state.progress(message)
+        progress = state.progress(message)
     end
     -- Once, not on every load of the same one.
     local found = guarded(function(name)
         if loading == state.generation and name ~= state.found then
             state.found = name
-            if say then
-                say("Loading threads of " .. name)
+            if progress then
+                progress:say("Loading threads of " .. name)
             else
-                done, say = state.progress("Loading threads of " .. name)
+                progress = state.progress("Loading threads of " .. name)
             end
         end
     end)
     local integration = state.integration
     local ok, err = pcall(integration.threads, integration, session.branch, base, loaded, found)
     if not ok then
-        if done then
-            done()
+        if progress then
+            progress:done()
         end
         error(err, 0)
     end
@@ -382,7 +385,7 @@ M.submit = guarded(function(event, body)
             ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
         )
     end
-    local done = state.progress("Submitting the review: " .. event)
+    local progress = state.progress("Submitting the review: " .. event)
     local ok, err = pcall(
         state.integration.submit,
         state.integration,
@@ -390,14 +393,14 @@ M.submit = guarded(function(event, body)
         body or "",
         guarded(function(submitted, reason)
             if not submitted then
-                return done(reason, vim.log.levels.WARN)
+                return progress:done(reason, vim.log.levels.WARN)
             end
-            done("Submitted the review: " .. event)
+            progress:done("Submitted the review: " .. event)
             M.load()
         end)
     )
     if not ok then
-        done()
+        progress:done()
         error(err, 0)
     end
 end)

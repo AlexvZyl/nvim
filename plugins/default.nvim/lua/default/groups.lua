@@ -138,6 +138,8 @@ return {
         bg = U.blend(P.diff.delete, review_red_dim, P.bg),
         bold = true,
     },
+    ReviewSignLocalAdd = { fg = P.green, bold = true },
+    ReviewSignLocalDelete = { fg = P.red, bold = true },
     ReviewThreadPlaceholder = { fg = P.gray2, bg = P.bg_float, italic = true },
 
     -- Statusline.

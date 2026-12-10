@@ -39,6 +39,14 @@ function T.messages_show_bottom_left_without_a_border()
     )
 end
 
+-- Like a spinner's message going shorter, which ui2 alone leaves at the longest width.
+function T.a_message_replaced_by_a_shorter_one_shrinks_the_window()
+    vim.api.nvim_echo({ { "a much longer message than the next" } }, false, { id = "shrink" })
+    vim.api.nvim_echo({ { "short" } }, false, { id = "shrink" })
+    local width = vim.api.nvim_win_get_width(ui2.wins.msg)
+    assert(width == #"short", width)
+end
+
 function T.messages_go_after_the_timeout()
     vim.notify("gone soon")
     vim.wait(1000, function()

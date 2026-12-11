@@ -300,6 +300,7 @@ function T.the_viewed_window_lists_reviewed_files_and_marking_there_brings_them_
     end
     local all = count(panel_buf)
     local winbar = vim.wo[viewed].winbar
+    local fillchars = vim.wo[panel].fillchars
     local height = vim.api.nvim_win_get_height(viewed)
     local column = height + vim.api.nvim_win_get_height(panel)
     h.press("gg")
@@ -322,6 +323,7 @@ function T.the_viewed_window_lists_reviewed_files_and_marking_there_brings_them_
     teardown()
     options.viewed.enabled = false
     assert(height == math.floor(column * options.viewed.height), vim.inspect({ height, column }))
+    assert(fillchars:find("horiz: ,"), fillchars)
     assert(winbar:find("Viewed") and winbar:find(options.viewed.icon, 1, true), winbar)
     assert(after_dd[1] == all - 1 and after_dd[2] == 1, vim.inspect({ all, after_dd }))
     assert(#viewed_counts == 1, "no diff counts in the viewed window")

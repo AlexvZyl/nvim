@@ -48,6 +48,15 @@ function M.is_open()
         and vim.api.nvim_win_get_buf(winid) == bufnr
 end
 
+-- No line between the panel and the viewed window, its winbar parts them, and the column's border runs straight on.
+local function no_horizontal_line(win)
+    local global = vim.o.fillchars
+    local vert = global:match("vert:([^,]+)") or "│"
+    vim.wo[win][0].fillchars = (global ~= "" and global .. "," or "")
+        .. "horiz: ,horizup: ,horizdown: ,vertleft:"
+        .. vert
+end
+
 local function viewed_window_options()
     return vim.tbl_extend("force", window_options, {
         statuscolumn = " %=%{%v:lua.require'review.ui.panel'.viewed_number()%}%#WinSeparator# ",
@@ -653,6 +662,8 @@ function M.toggle(just_loaded)
             vim.wo[viewed_winid][0][option] = value
         end
         vim.api.nvim_win_set_height(viewed_winid, viewed_height())
+        no_horizontal_line(winid)
+        no_horizontal_line(viewed_winid)
         vim.api.nvim_set_current_win(winid)
     end
     draw()

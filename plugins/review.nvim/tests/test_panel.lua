@@ -361,18 +361,45 @@ function T.the_viewed_window_shows_the_diff_reviewed_not_the_total()
     assert(counts == "+2 ", vim.inspect(counts))
 end
 
-function T.the_panel_cannot_be_split()
-    local _, panel = setup()
-    local windows = #vim.api.nvim_tabpage_list_wins(0)
+function T.opening_a_file_changed_after_review_goes_to_the_change_even_when_already_open()
+    h.repo(h.lines(5), h.edit(h.lines(30), { [2] = "mod 2" }))
+    local main, panel, panel_buf = h.review()
+    h.mark_reviewed()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.edit("file.txt")
+    vim.api.nvim_buf_set_lines(0, 24, 25, false, { "mod 25" })
+    vim.cmd("silent write")
+    vim.api.nvim_win_set_cursor(main, { 1, 0 })
+    local back = vim.wait(2000, function()
+        return vim.api.nvim_buf_get_lines(panel_buf, 0, 1, false)[1]:match("file.txt$") ~= nil
+    end, 20)
     vim.api.nvim_set_current_win(panel)
-    vim.cmd("vsplit")
-    h.flush()
-    vim.cmd("split")
-    h.flush()
-    local after = #vim.api.nvim_tabpage_list_wins(0)
-    local focused = vim.api.nvim_get_current_win() == panel
+    h.pick("file.txt")
+    local cursor = vim.api.nvim_win_get_cursor(main)[1]
     teardown()
-    assert(after == windows and focused, vim.inspect({ windows, after }))
+    assert(back and cursor == 25, vim.inspect({ back, cursor }))
+end
+
+function T.the_panel_cannot_be_split()
+    local sizes = {}
+    for _, viewed in ipairs({ false, true }) do
+        require("review.config").options.viewed.enabled = viewed
+        local _, panel = setup()
+        local layout = vim.fn.winrestcmd()
+        vim.api.nvim_set_current_win(panel)
+        for _, split in ipairs({ "vsplit", "split", "new", "vnew" }) do
+            vim.cmd(split)
+            h.flush()
+            table.insert(sizes, { split, viewed, vim.fn.winrestcmd() == layout })
+        end
+        sizes.focused = vim.api.nvim_get_current_win() == panel
+        teardown()
+    end
+    require("review.config").options.viewed.enabled = false
+    for _, size in ipairs(sizes) do
+        assert(size[3], vim.inspect(sizes))
+    end
+    assert(sizes.focused, "focus left the panel")
 end
 
 function T.reviewing_files_hides_them_until_undone()

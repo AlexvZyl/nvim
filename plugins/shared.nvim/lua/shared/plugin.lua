@@ -19,12 +19,26 @@ function M.link(groups)
 end
 
 -- Closes windows split from the window while it shows its current buffer, unless allowed, for windows a plugin lays
--- out itself.
+-- out itself. The sizes go back to before the split, as closing gives its space to a neighbour.
 function M.no_splits(win, allow)
     local buf = vim.api.nvim_win_get_buf(win)
+    local layout, closing = vim.fn.winrestcmd(), false
+    local function guarding()
+        return vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf
+    end
+    vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
+        callback = function()
+            if not guarding() then
+                return true
+            end
+            if not closing and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
+                layout = vim.fn.winrestcmd()
+            end
+        end,
+    })
     vim.api.nvim_create_autocmd("WinNew", {
         callback = function()
-            if not (vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf) then
+            if not guarding() then
                 return true
             end
             local new = vim.api.nvim_get_current_win()
@@ -33,13 +47,16 @@ function M.no_splits(win, allow)
                 and vim.fn.win_getid(vim.fn.winnr("#")) == win
                 and not (allow and allow())
             then
+                closing = true
                 vim.schedule(function()
                     if vim.api.nvim_win_is_valid(new) then
                         pcall(vim.api.nvim_win_close, new, true)
                     end
                     if vim.api.nvim_win_is_valid(win) then
                         vim.api.nvim_set_current_win(win)
+                        vim.cmd(layout)
                     end
+                    closing = false
                 end)
             end
         end,

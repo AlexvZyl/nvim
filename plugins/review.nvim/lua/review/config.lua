@@ -12,7 +12,7 @@ local defaults = {
     -- Whether the panel's progress shows the percentage beside its icon.
     percent = true,
     -- One or two cells each. deleted_number goes where deleted lines have no number.
-    signs = { committed = "▏", uncommitted = "▏", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- "since_review": changes since each file was reviewed. "all": changes since the merge base.
     view = "since_review",
     -- What marking reviewed keeps: "content", the file as on disk, so later edits bring it back, or "git", the file

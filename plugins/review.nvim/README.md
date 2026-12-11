@@ -15,7 +15,7 @@ require("review").setup({
     tracking = "content", -- Reviewed as on disk, so edits bring a file back, or "git" for as in HEAD, so only commits do.
     percent = true, -- Whether the panel's progress shows the percentage beside its icon.
     -- One or two cells each: committed and uncommitted changed lines, and the number column of deleted lines.
-    signs = { committed = "▏", uncommitted = "▏", deleted_number = "•" },
+    signs = { committed = "▏", uncommitted = "", deleted_number = "•" },
     -- Pull request threads, new and off by default.
     forge = {
         enabled = false,

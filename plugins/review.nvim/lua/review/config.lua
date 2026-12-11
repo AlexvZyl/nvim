@@ -129,8 +129,6 @@ function M.set_highlights()
         ReviewThreadPendingIcon = "Statement",
         ReviewThreadOutdatedIcon = "DiagnosticWarn",
         ReviewThreadLocalIcon = "DiagnosticWarn",
-        ReviewDeleteNumber = "ReviewDeleteNr",
-        ReviewLocalDeleteNumber = "ReviewLocalDeleteNr",
     }
     require("shared.plugin").link(groups)
     local function hl(name)
@@ -140,6 +138,9 @@ function M.set_highlights()
     require("shared.plugin").link({
         ReviewSignAdd = { fg = hl("Added").fg, bg = hl("ReviewAdd").bg },
         ReviewSignDelete = { fg = hl("Removed").fg, bg = hl("ReviewDelete").bg },
+        -- Like the line numbers, on the deleted line's background.
+        ReviewDeleteNumber = { fg = hl("LineNr").fg, bg = hl("ReviewDeleteNr").bg },
+        ReviewLocalDeleteNumber = { fg = hl("LineNr").fg, bg = hl("ReviewLocalDeleteNr").bg },
     })
     local thread, comment, author, added =
         hl("ReviewThread"), hl("Comment"), hl("ReviewThreadAuthor"), hl("Added")

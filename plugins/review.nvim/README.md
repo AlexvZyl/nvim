@@ -47,7 +47,7 @@ require("review").setup({
         local_icon = "\u{f0182}", -- Then on ones started here and not posted.
     },
     viewed = {
-        enabled = false, -- A window under the panel listing reviewed files. Marking one there brings it back.
+        enabled = true, -- A window under the panel listing reviewed files. Marking one there brings it back.
         icon = "\u{f0208}", -- Beside "Viewed" in its winbar.
         height = 0.33, -- Rows, or below 1 a ratio of the panel's column.
     },

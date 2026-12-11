@@ -12,6 +12,7 @@ _G.builtin_notify = vim.notify
 vim.notify = function(message)
     io.stdout:write("      " .. message .. "\n")
 end
-require("review").setup({})
+-- Most tests are of the panel alone.
+require("review").setup({ viewed = { enabled = false } })
 
 require("shared.test").run(root)

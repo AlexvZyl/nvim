@@ -3,6 +3,7 @@ require("review").setup({
     percent = false,
     depth = 3,
     keymaps = { next_file = "}", prev_file = "{" },
+    viewed = { enabled = true },
     forge = {
         enabled = true,
         integration = "glab",

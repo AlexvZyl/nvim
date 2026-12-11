@@ -767,6 +767,37 @@ function T.the_cursor_line_number_shows_only_in_its_window()
     )
 end
 
+function T.gitsigns_hides_its_signs_during_a_review_when_loaded()
+    local state = { signs = true, numhl = true, linehl = false, word_diff = false, deleted = false }
+    local gitsigns = {}
+    for name in pairs(state) do
+        gitsigns["toggle_" .. name] = function(value)
+            if value == nil then
+                state[name] = not state[name]
+            else
+                state[name] = value
+            end
+            return state[name]
+        end
+    end
+    local options = require("review.config").options
+    local shown = {}
+    for _, disable in ipairs({ true, false }) do
+        options.disable_gitsigns = disable
+        h.repo(h.lines(5), h.lines(6))
+        h.review()
+        package.loaded.gitsigns = gitsigns
+        vim.cmd.edit("file.txt")
+        table.insert(shown, { state.signs, state.numhl, state.linehl })
+        require("review").stop()
+        table.insert(shown, { state.signs, state.numhl, state.linehl })
+        package.loaded.gitsigns = nil
+    end
+    options.disable_gitsigns = true
+    local on, off = { true, true, false }, { false, false, false }
+    assert(vim.deep_equal(shown, { off, on, on, on }), vim.inspect(shown))
+end
+
 function T.diagnostic_signs_on_changed_lines_get_the_review_background()
     h.repo(h.lines(12), h.edit(h.lines(12), { [10] = "mod 10" }))
     h.review("file.txt")

@@ -10,6 +10,7 @@ require("review").setup({
     width = 60, -- Panel columns, or below 1 a ratio of the editor's, like 0.25.
     depth = 2, -- Directory levels the panel groups files under: lua/review/ui/panel.lua under lua/review.
     sign_priority = 6, -- Of the diff signs, below diagnostics' 10.
+    disable_gitsigns = true, -- Hides gitsigns' signs and highlights during a review, when it is loaded.
     view = "since_review", -- Changes since each file was marked reviewed, or "all" for every change against the base.
     tracking = "content", -- Reviewed as on disk, so edits bring a file back, or "git" for as in HEAD, so only commits do.
     percent = true, -- Whether the panel's progress shows the percentage beside its icon.

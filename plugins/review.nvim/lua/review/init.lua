@@ -187,6 +187,35 @@ local function with_buf(fn)
     end
 end
 
+-- Gitsigns' toggles turned off during the review, with what they were, to give back.
+local GITSIGNS_TOGGLES = { "toggle_signs", "toggle_numhl", "toggle_linehl", "toggle_word_diff", "toggle_deleted" }
+local gitsigns_before
+
+local function hide_gitsigns()
+    local gitsigns = config.options.disable_gitsigns and not gitsigns_before and package.loaded.gitsigns
+    if not gitsigns then
+        return
+    end
+    gitsigns_before = {}
+    for _, toggle in ipairs(GITSIGNS_TOGGLES) do
+        if gitsigns[toggle] then
+            -- They return the new value only, so flipping gives the old one.
+            gitsigns_before[toggle] = not gitsigns[toggle]()
+            gitsigns[toggle](false)
+        end
+    end
+end
+
+local function restore_gitsigns()
+    local gitsigns = gitsigns_before and package.loaded.gitsigns
+    if gitsigns then
+        for toggle, value in pairs(gitsigns_before) do
+            gitsigns[toggle](value)
+        end
+    end
+    gitsigns_before = nil
+end
+
 local function create_autocmds()
     local panel = require("review.ui.panel")
     local render = require("review.ui.render")
@@ -195,6 +224,8 @@ local function create_autocmds()
         require("review.ui.diagnostics").recolor()
     end)
     autocmd("BufEnter", with_buf(panel.follow))
+    -- Lazy loaded gitsigns can load after the review started.
+    autocmd("BufEnter", hide_gitsigns)
     -- BufEnter too, as unloaded files get focus back after BufWinEnter.
     autocmd({ "BufEnter", "BufWinEnter" }, panel.guard)
     autocmd("BufWinEnter", with_buf(render.reveal))
@@ -256,6 +287,7 @@ function M.start(base_ref)
             require("review.forge").start()
         end
         if not switching then
+            hide_gitsigns()
             vim.api.nvim_exec_autocmds("User", { pattern = "ReviewStart" })
         end
     end
@@ -272,6 +304,7 @@ function M.stop()
     end
     teardown()
     session.stop()
+    restore_gitsigns()
     vim.api.nvim_exec_autocmds("User", { pattern = "ReviewStop" })
 end
 

@@ -7,6 +7,8 @@ local defaults = {
     depth = 2,
     -- Below diagnostic signs at 10.
     sign_priority = 6,
+    -- Whether gitsigns, when loaded, hides its signs and highlights during a review, as they diff against another base.
+    disable_gitsigns = true,
     -- Whether the panel's progress shows the percentage beside its icon.
     percent = true,
     -- One or two cells each. deleted_number goes where deleted lines have no number.
@@ -105,8 +107,6 @@ function M.set_highlights()
         ReviewAddNr = "DiffAdd",
         ReviewDelete = "DiffDelete",
         ReviewDeleteNr = "DiffDelete",
-        ReviewSignAdd = "Added",
-        ReviewSignDelete = "Removed",
         ReviewSignLocalAdd = "ReviewSignAdd",
         ReviewSignLocalDelete = "ReviewSignDelete",
         ReviewLocalAdd = "ReviewAdd",
@@ -137,6 +137,11 @@ function M.set_highlights()
     local function hl(name)
         return vim.api.nvim_get_hl(0, { name = name, link = false })
     end
+    -- The sign in its colour on the line's background, so the gutter reads as part of the changed line.
+    require("shared.plugin").link({
+        ReviewSignAdd = { fg = hl("Added").fg, bg = hl("ReviewAdd").bg },
+        ReviewSignDelete = { fg = hl("Removed").fg, bg = hl("ReviewDelete").bg },
+    })
     local thread, comment, author, added =
         hl("ReviewThread"), hl("Comment"), hl("ReviewThreadAuthor"), hl("Added")
     local derived = {

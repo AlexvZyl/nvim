@@ -18,4 +18,32 @@ function M.link(groups)
     end
 end
 
+-- Closes windows split from the window while it shows its current buffer, unless allowed, for windows a plugin lays
+-- out itself.
+function M.no_splits(win, allow)
+    local buf = vim.api.nvim_win_get_buf(win)
+    vim.api.nvim_create_autocmd("WinNew", {
+        callback = function()
+            if not (vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf) then
+                return true
+            end
+            local new = vim.api.nvim_get_current_win()
+            if
+                vim.api.nvim_win_get_config(new).relative == ""
+                and vim.fn.win_getid(vim.fn.winnr("#")) == win
+                and not (allow and allow())
+            then
+                vim.schedule(function()
+                    if vim.api.nvim_win_is_valid(new) then
+                        pcall(vim.api.nvim_win_close, new, true)
+                    end
+                    if vim.api.nvim_win_is_valid(win) then
+                        vim.api.nvim_set_current_win(win)
+                    end
+                end)
+            end
+        end,
+    })
+end
+
 return M

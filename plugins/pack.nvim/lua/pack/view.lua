@@ -294,6 +294,7 @@ local function open_window(rows)
         title_pos = "center",
     })
     state.win = vim.api.nvim_open_win(state.buf, true, win_config)
+    require("shared.plugin").no_splits(state.win)
     local win = state.win
     local group = vim.api.nvim_create_augroup("pack.view", { clear = true })
     vim.api.nvim_create_autocmd("OptionSet", {

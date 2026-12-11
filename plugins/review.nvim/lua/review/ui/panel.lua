@@ -444,6 +444,15 @@ local function target_window()
     return vim.api.nvim_get_current_win()
 end
 
+local function go_to_first_hunk()
+    local first_hunk = render.first_hunk(vim.api.nvim_get_current_buf())
+    if first_hunk then
+        vim.api.nvim_win_set_cursor(0, { math.max(first_hunk.new_start, 1), 0 })
+        vim.cmd("normal! zz")
+        render.reveal(vim.api.nvim_get_current_buf())
+    end
+end
+
 -- Opens the file at its first hunk, keeping focus in the window it was asked from.
 local function open_file(file, target_win, focus_win)
     vim.api.nvim_set_current_win(target_win)
@@ -451,12 +460,7 @@ local function open_file(file, target_win, focus_win)
         vim.api.nvim_win_set_buf(target_win, deleted.open(file.path))
     else
         vim.cmd.edit(vim.fn.fnameescape(file.path))
-        local first_hunk = render.first_hunk(vim.api.nvim_get_current_buf())
-        if first_hunk then
-            vim.api.nvim_win_set_cursor(0, { math.max(first_hunk.new_start, 1), 0 })
-            vim.cmd("normal! zz")
-            render.reveal(vim.api.nvim_get_current_buf())
-        end
+        go_to_first_hunk()
     end
     vim.api.nvim_set_current_win(focus_win)
 end
@@ -474,8 +478,15 @@ local function open_row(list, line, from_win)
     end
     local focus = vim.api.nvim_get_current_win()
     local target = from_win or target_window()
+    -- Already open, it only goes to what changed since review.
     if deleted.repo_path(vim.api.nvim_win_get_buf(target)) == file.repo_path then
-        return has_dot and draw_at(line)
+        if has_dot then
+            draw_at(line)
+            if not file.is_deleted then
+                vim.api.nvim_win_call(target, go_to_first_hunk)
+            end
+        end
+        return
     end
     selected_repo_path = file.repo_path
     if has_dot then

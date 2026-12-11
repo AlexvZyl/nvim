@@ -71,6 +71,10 @@ local defaults = {
         outdated_icon = "\u{f0817}",
         local_icon = "\u{f0182}",
     },
+    -- A window under the panel listing the reviewed files, where marking reviewed brings them back. Off by default
+    -- while it is new.
+    -- height is in rows, or below 1 a ratio of the panel's column.
+    viewed = { enabled = false, icon = "\u{f0208}", height = 0.33 },
     -- False to unmap.
     keymaps = {
         -- In the panel.

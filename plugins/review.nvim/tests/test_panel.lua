@@ -287,6 +287,92 @@ function T.setting_line_numbers_keeps_the_branches()
     assert(shown:find("├─", 1, true) and not relative, vim.inspect({ shown, relative }))
 end
 
+function T.the_viewed_window_lists_reviewed_files_and_marking_there_brings_them_back()
+    local options = require("review.config").options
+    options.viewed.enabled = true
+    local main, panel, panel_buf = setup()
+    local viewed = vim.fn.win_getid(vim.fn.winnr("j"))
+    local viewed_buf = vim.api.nvim_win_get_buf(viewed)
+    local function count(buf)
+        return #vim.tbl_filter(function(line)
+            return line ~= ""
+        end, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+    end
+    local all = count(panel_buf)
+    local winbar = vim.wo[viewed].winbar
+    local height = vim.api.nvim_win_get_height(viewed)
+    local column = height + vim.api.nvim_win_get_height(panel)
+    h.press("gg")
+    h.mark_reviewed()
+    local after_dd = { count(panel_buf), count(viewed_buf) }
+    local viewed_counts = vim.tbl_filter(function(mark)
+        return mark[4].virt_text_pos == "right_align"
+    end, h.marks(viewed_buf, "review_panel", 1, 1))
+    vim.api.nvim_set_current_win(viewed)
+    h.press("gg" .. h.key("open"))
+    local opened = vim.api.nvim_get_current_win() == viewed
+        and vim.api.nvim_win_get_buf(main) ~= panel_buf
+    h.mark_reviewed()
+    local after_back = { count(panel_buf), count(viewed_buf) }
+    h.press(h.key("undo"))
+    local after_undo = { count(panel_buf), count(viewed_buf) }
+    vim.api.nvim_set_current_win(panel)
+    require("review").panel()
+    local closed = not vim.api.nvim_win_is_valid(viewed) and not vim.api.nvim_win_is_valid(panel)
+    teardown()
+    options.viewed.enabled = false
+    assert(height == math.floor(column * options.viewed.height), vim.inspect({ height, column }))
+    assert(winbar:find("Viewed") and winbar:find(options.viewed.icon, 1, true), winbar)
+    assert(after_dd[1] == all - 1 and after_dd[2] == 1, vim.inspect({ all, after_dd }))
+    assert(#viewed_counts == 1, "no diff counts in the viewed window")
+    assert(opened, "opening from the viewed window")
+    assert(after_back[1] == all and after_back[2] == 0, vim.inspect(after_back))
+    assert(after_undo[1] == all - 1 and after_undo[2] == 1, vim.inspect(after_undo))
+    assert(closed, "windows left open")
+end
+
+function T.the_viewed_window_shows_the_diff_reviewed_not_the_total()
+    local options = require("review.config").options
+    options.viewed.enabled = true
+    h.repo(h.lines(5), h.lines(6))
+    local main, panel, panel_buf = h.review()
+    local viewed_buf = vim.api.nvim_win_get_buf(vim.fn.win_getid(vim.fn.winnr("j")))
+    h.mark_reviewed()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.edit("file.txt")
+    vim.api.nvim_buf_set_lines(0, -1, -1, false, { "line 7", "line 8" })
+    vim.cmd("silent write")
+    local back = vim.wait(2000, function()
+        return vim.api.nvim_buf_get_lines(panel_buf, 0, 1, false)[1]:match("file.txt$") ~= nil
+    end, 20)
+    vim.api.nvim_set_current_win(panel)
+    h.mark_reviewed()
+    local counts
+    for _, mark in ipairs(h.marks(viewed_buf, "review_panel", 1, 1)) do
+        if mark[4].virt_text_pos == "right_align" then
+            counts = mark[4].virt_text[1][1]
+        end
+    end
+    teardown()
+    options.viewed.enabled = false
+    assert(back, "not back after the edit")
+    assert(counts == "+2 ", vim.inspect(counts))
+end
+
+function T.the_panel_cannot_be_split()
+    local _, panel = setup()
+    local windows = #vim.api.nvim_tabpage_list_wins(0)
+    vim.api.nvim_set_current_win(panel)
+    vim.cmd("vsplit")
+    h.flush()
+    vim.cmd("split")
+    h.flush()
+    local after = #vim.api.nvim_tabpage_list_wins(0)
+    local focused = vim.api.nvim_get_current_win() == panel
+    teardown()
+    assert(after == windows and focused, vim.inspect({ windows, after }))
+end
+
 function T.reviewing_files_hides_them_until_undone()
     local _, _, panel_buf = setup()
     local function names()

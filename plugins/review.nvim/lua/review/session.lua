@@ -6,8 +6,9 @@ local M = {}
 
 -- Progress
 
--- The saved JSON, by repo path: reviewed blob hashes, seen files, blob hashes opened at, and undo/redo snapshots.
-local saved = { reviewed = {}, seen = {}, opened = {}, undo = {}, redo = {} }
+-- The saved JSON, by repo path: reviewed blob hashes, the counts shown when reviewed, seen files, blob hashes opened
+-- at, and undo/redo snapshots.
+local saved = { reviewed = {}, viewed = {}, seen = {}, opened = {}, undo = {}, redo = {} }
 
 local function progress_file()
     local name = (M.branch .. ".." .. M.base_ref):gsub("/", "%%")
@@ -33,6 +34,7 @@ function M.load_progress()
     local reviewed = type(decoded.reviewed) == "table" and decoded.reviewed or {}
     saved = {
         reviewed = reviewed,
+        viewed = type(decoded.viewed) == "table" and decoded.viewed or {},
         seen = {},
         opened = type(decoded.opened) == "table" and decoded.opened or {},
         undo = valid_snapshots(decoded.undo),
@@ -48,6 +50,7 @@ local function save_progress()
     -- An empty table encodes as a list, which loads the same.
     local encoded = vim.json.encode({
         reviewed = saved.reviewed,
+        viewed = saved.viewed,
         seen = vim.tbl_keys(saved.seen),
         opened = saved.opened,
         undo = saved.undo,
@@ -114,6 +117,7 @@ local function snapshot(repo_paths, cursor_line)
     for _, repo_path in ipairs(repo_paths) do
         changes[repo_path] = {
             reviewed = saved.reviewed[repo_path] or false,
+            viewed = saved.viewed[repo_path] or false,
             seen = saved.seen[repo_path] or false,
             opened = saved.opened[repo_path] or false,
         }
@@ -131,9 +135,24 @@ function M.review(repo_paths, cursor_line)
     table.insert(saved.undo, snapshot(repo_paths, cursor_line))
     saved.redo = {}
     for _, repo_path in ipairs(repo_paths) do
+        local file = M.by_repo_path[repo_path]
+        if file then
+            local lines_added, lines_removed = file:counts_to_show()
+            saved.viewed[repo_path] = { lines_added or 0, lines_removed or 0 }
+        end
         saved.reviewed[repo_path] = written[repo_path] or head_hash(repo_path)
         saved.seen[repo_path] = true
         saved.opened[repo_path] = nil
+    end
+    save_progress()
+end
+
+-- Back to review, undone like reviewing.
+function M.unreview(repo_paths, cursor_line)
+    table.insert(saved.undo, snapshot(repo_paths, cursor_line))
+    saved.redo = {}
+    for _, repo_path in ipairs(repo_paths) do
+        saved.reviewed[repo_path], saved.viewed[repo_path] = nil, nil
     end
     save_progress()
 end
@@ -164,6 +183,7 @@ local function restore(from_stack, to_stack, cursor_line)
                 or (saved.seen[repo_path] or false) ~= before.seen
                 or (saved.opened[repo_path] or false) ~= (before.opened or false)
             saved.reviewed[repo_path] = before.reviewed or nil
+            saved.viewed[repo_path] = before.viewed or nil
             saved.seen[repo_path] = before.seen or nil
             saved.opened[repo_path] = before.opened or nil
         end
@@ -244,6 +264,14 @@ function ChangedFile:counts_to_show()
         return since_review.lines_added, since_review.lines_removed
     end
     return self.lines_added_since_merge_base, self.lines_removed_since_merge_base
+end
+
+-- The lines added and removed it showed when reviewed, nil when reviewed before they were kept.
+function ChangedFile:viewed_counts()
+    local counts = saved.viewed[self.repo_path]
+    if counts then
+        return counts[1], counts[2]
+    end
 end
 
 -- Sets since_review on files changed after review, reading every reviewed version with one git process.

@@ -45,12 +45,17 @@ require("review").setup({
         outdated_icon = "\u{f0817}", -- Then on outdated ones, whose line changed since.
         local_icon = "\u{f0182}", -- Then on ones started here and not posted.
     },
+    viewed = {
+        enabled = false, -- A window under the panel listing reviewed files. Marking one there brings it back.
+        icon = "\u{f0208}", -- Beside "Viewed" in its winbar.
+        height = 0.33, -- Rows, or below 1 a ratio of the panel's column.
+    },
     -- False to unmap one.
     keymaps = {
         open = "<CR>", -- In the panel: opens the file.
         next_file = "]f", -- Select and open the next or previous file, from the panel or any window while it is open.
         prev_file = "[f",
-        mark_reviewed = "d", -- In the panel: an operator marking files reviewed, like dd or dj, and in visual mode.
+        mark_reviewed = "d", -- In the panel: an operator marking files reviewed, like dd or dj, and in visual mode. In the viewed window it brings them back.
         undo = "u", -- In the panel: undoes and redoes marking.
         redo = "<C-r>",
         next_hunk = "]h", -- In reviewed buffers.

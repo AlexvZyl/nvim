@@ -361,7 +361,7 @@ function T.the_viewed_window_shows_the_diff_reviewed_not_the_total()
     assert(counts == "+2 ", vim.inspect(counts))
 end
 
-function T.opening_a_file_changed_after_review_goes_to_the_change_even_when_already_open()
+function T.opening_a_file_already_open_keeps_the_cursor()
     h.repo(h.lines(5), h.edit(h.lines(30), { [2] = "mod 2" }))
     local main, panel, panel_buf = h.review()
     h.mark_reviewed()
@@ -377,7 +377,7 @@ function T.opening_a_file_changed_after_review_goes_to_the_change_even_when_alre
     h.pick("file.txt")
     local cursor = vim.api.nvim_win_get_cursor(main)[1]
     teardown()
-    assert(back and cursor == 25, vim.inspect({ back, cursor }))
+    assert(back and cursor == 1, vim.inspect({ back, cursor }))
 end
 
 function T.switching_the_review_keeps_the_panel_and_shows_the_new_files()

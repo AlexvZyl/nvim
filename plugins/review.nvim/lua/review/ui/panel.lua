@@ -478,15 +478,8 @@ local function open_row(list, line, from_win)
     end
     local focus = vim.api.nvim_get_current_win()
     local target = from_win or target_window()
-    -- Already open, it only goes to what changed since review.
     if deleted.repo_path(vim.api.nvim_win_get_buf(target)) == file.repo_path then
-        if has_dot then
-            draw_at(line)
-            if not file.is_deleted then
-                vim.api.nvim_win_call(target, go_to_first_hunk)
-            end
-        end
-        return
+        return has_dot and draw_at(line)
     end
     selected_repo_path = file.repo_path
     if has_dot then

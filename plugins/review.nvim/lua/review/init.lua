@@ -216,10 +216,13 @@ local function create_autocmds()
     vim.on_key(safely(require("review.ui.scroll").key), key_namespace)
 end
 
-local function teardown()
+-- Switching keeps the panel, to show the new review's files in it.
+local function teardown(keep_panel)
     git.unwatch()
     require("review.ui.buffer").stop_statuscolumn()
-    require("review.ui.panel").close()
+    if not keep_panel then
+        require("review.ui.panel").close()
+    end
     vim.api.nvim_clear_autocmds({ group = augroup })
     vim.on_key(nil, key_namespace)
     require("review.ui.render").detach_all()
@@ -241,7 +244,7 @@ function M.start(base_ref)
         if not session.start(base_ref) then
             return
         end
-        teardown()
+        teardown(switching and panel.is_here())
         config.set_highlights()
         create_autocmds()
         require("review.ui.diagnostics").start()
@@ -258,6 +261,8 @@ function M.start(base_ref)
     end
     if not panel.is_here() then
         panel.toggle(started)
+    elseif started then
+        panel.switched()
     end
 end
 

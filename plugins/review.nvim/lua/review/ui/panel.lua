@@ -746,6 +746,24 @@ function M.guard()
     guard_window(viewed_winid, viewed_bufnr)
 end
 
+-- Shows another review's files, at the file in the window beside it, else the first.
+function M.switched()
+    selected_repo_path = nil
+    for _, win in ipairs({ vim.fn.win_getid(vim.fn.winnr("#")), unpack(vim.api.nvim_tabpage_list_wins(0)) }) do
+        if win ~= 0 and win ~= winid and win ~= viewed_winid then
+            local repo_path = deleted.repo_path(vim.api.nvim_win_get_buf(win))
+            if session.by_repo_path[repo_path] then
+                selected_repo_path = repo_path
+                break
+            end
+        end
+    end
+    if viewed_is_open() then
+        vim.api.nvim_win_set_cursor(viewed_winid, { 1, 0 })
+    end
+    draw()
+end
+
 function M.follow(entered_buf)
     local repo_path = deleted.repo_path(entered_buf)
     if not opening and repo_path ~= selected_repo_path and session.by_repo_path[repo_path] then

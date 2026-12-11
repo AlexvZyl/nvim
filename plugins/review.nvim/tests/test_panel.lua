@@ -380,6 +380,21 @@ function T.opening_a_file_changed_after_review_goes_to_the_change_even_when_alre
     assert(back and cursor == 25, vim.inspect({ back, cursor }))
 end
 
+function T.switching_the_review_keeps_the_panel_and_shows_the_new_files()
+    local main, panel, panel_buf = setup()
+    local before = #vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    local wins = vim.api.nvim_tabpage_list_wins(0)
+    vim.api.nvim_set_current_win(main)
+    require("review").start("HEAD")
+    local after = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    local same = vim.api.nvim_win_is_valid(panel)
+        and vim.api.nvim_win_get_buf(panel) == panel_buf
+        and vim.deep_equal(vim.api.nvim_tabpage_list_wins(0), wins)
+    teardown()
+    assert(same, "panel reopened")
+    assert(#after < before and after[1]:match("other.txt$"), vim.inspect({ before, after }))
+end
+
 function T.the_panel_cannot_be_split()
     local sizes = {}
     for _, viewed in ipairs({ false, true }) do

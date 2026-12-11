@@ -44,6 +44,8 @@ find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decis
   - `## Setup`: the `setup` call with every option at its default, with short comments.
   - `## Commands`: one table of the public API, `| Command | Function | Does |`, a row per command and function, `-` where there is none.
 - Benchmarks as % diff against main, negative is faster.
+- Size options (widths, heights) take cells when 1 or more, or below 1 a ratio of what they sit in, recomputed on
+  resize.
 
 ## Git
 

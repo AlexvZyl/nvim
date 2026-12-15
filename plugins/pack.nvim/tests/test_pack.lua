@@ -519,6 +519,23 @@ function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
     assert(large_size[1] < vim.o.columns and large_size[2] < vim.o.lines, vim.inspect(large_size))
 end
 
+-- Laid out again for the new editor size.
+function T.the_window_is_recentred_and_refit_on_resize()
+    local restore, columns =
+        fake_plugins({ plugin("current", repo("current").clone, true) }), vim.o.columns
+    local options = require("pack.config").options
+    options.width = 0.5
+    vim.o.columns = 200
+    local win = shown()
+    vim.o.columns = 100
+    vim.api.nvim_exec_autocmds("VimResized", {})
+    local width, col = vim.api.nvim_win_get_width(win), vim.api.nvim_win_get_position(win)[2]
+    vim.api.nvim_win_close(win, true)
+    options.width, vim.o.columns = 65, columns
+    restore()
+    assert(width == 50 and col == 25, vim.inspect({ width, col }))
+end
+
 -- And a rule across the window, between blank lines, separates startup from the plugins.
 function T.everything_inside_the_window_has_padding()
     local restore = fake_plugins({

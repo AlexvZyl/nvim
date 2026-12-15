@@ -318,6 +318,8 @@ local function open_window(rows)
             end
         end,
     })
+    -- Sized by the editor, so laid out again.
+    vim.api.nvim_create_autocmd("VimResized", { group = group, callback = render })
     vim.api.nvim_create_autocmd("WinClosed", {
         group = group,
         pattern = tostring(win),

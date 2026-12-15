@@ -40,6 +40,8 @@ local window_options = {
     signcolumn = "no",
     statuscolumn = " %=%{%v:lua.require'review.ui.panel'.number()%}%#WinSeparator# ",
     winbar = " " .. ICON .. " %{%v:lua.require'review.ui.panel'.winbar()%}",
+    -- Neovim briefly draws a removed header's row as diff filler.
+    winhighlight = "DiffDelete:Normal",
 }
 
 function M.is_open()
@@ -53,7 +55,7 @@ local function no_horizontal_line(win)
     local global = vim.o.fillchars
     local vert = global:match("vert:([^,]+)") or "│"
     vim.wo[win][0].fillchars = (global ~= "" and global .. "," or "")
-        .. "horiz: ,horizup: ,horizdown: ,vertleft:"
+        .. "horiz: ,horizup: ,horizdown: ,diff: ,vertleft:"
         .. vert
 end
 

@@ -4324,6 +4324,35 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     )
 end
 
+function T.enter_while_resolving_sends_once()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") }, 200)
+    local state = require("review.forge.state")
+    local calls, resolve = 0, state.integration.resolve
+    state.integration.resolve = function(self, ...)
+        calls = calls + 1
+        return resolve(self, ...)
+    end
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    h.input("l")
+    h.input("<CR>")
+    h.input("<CR>")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_threads()[1].resolved == true
+            and not state.drafts:sending_in({ id = 3 })
+    end)
+    vim.wait(300)
+    local resolved = stored_threads()[1].resolved
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(calls == 1 and resolved == true, vim.inspect({ calls, resolved }))
+end
+
 function T.glab_and_gh_resolve_call_their_endpoints()
     local Glab = require("review.forge.integrations.glab")
     local Gh = require("review.forge.integrations.gh")

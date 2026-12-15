@@ -900,6 +900,9 @@ function Session.send(bufnr, line, thread, comment)
 end
 
 function Session.resolve(bufnr, line, thread)
+    if thread.new or thread.draft then
+        return
+    end
     local function redraw()
         if vim.api.nvim_buf_is_loaded(bufnr) then
             marks.mark_line(bufnr, line)
@@ -907,7 +910,7 @@ function Session.resolve(bufnr, line, thread)
     end
     local posting, key = state.generation, Drafts.key(thread, "resolve")
     if state.drafts:is_sending(key) then
-        return redraw()
+        return
     end
     local target = not thread.resolved
     local progress = state.progress(target and "Resolving thread" or "Unresolving thread")

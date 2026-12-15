@@ -21,6 +21,7 @@ local groups = {
     StatuslineDiagWarn = "DiagnosticWarn",
     StatuslineDiagInfo = "DiagnosticInfo",
     StatuslineDiagHint = "DiagnosticHint",
+    StatuslineProgress = "Comment",
 }
 
 local function mode_segment(mode)
@@ -38,6 +39,7 @@ function M.render()
         mode_segment(mode),
         parts.lsp_clients(),
         parts.diagnostics(),
+        parts.progress(),
         "%=",
         " ",
         parts.toggles(),
@@ -60,6 +62,7 @@ function M.setup(opts)
             parts.diagnostics_changed(args.buf)
         end,
     })
+    vim.api.nvim_create_autocmd("Progress", { group = group, callback = M.refresh })
     vim.o.laststatus = 3
     vim.o.statusline = "%{%v:lua.require'statusline'.render()%}"
 end

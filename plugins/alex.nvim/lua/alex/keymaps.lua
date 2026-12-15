@@ -25,10 +25,6 @@ local function save_file()
     vim.cmd("w!")
 end
 
-local function delete_buffer()
-    vim.cmd([[:bdelete]])
-end
-
 local function toggle_directory()
     if U.current_buffer_filetype() == "directory" then
         pcall(vim.api.nvim_command, "b#")
@@ -132,11 +128,6 @@ function M.native()
     keymap(n, "<leader>r", function()
         require("alex.native.statuscolumn").toggle_relative()
         require("statusline").refresh()
-    end, default_settings)
-
-    -- Buffers
-    keymap(n, "Q", function()
-        delete_buffer()
     end, default_settings)
 
     keymap(n, "Y", [[<Cmd>let @+ = expand("%") . ":" . line(".")<CR>]])

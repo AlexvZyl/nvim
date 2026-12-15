@@ -53,8 +53,9 @@ local function name_of(entry)
     return entry.name or entry.src:gsub("%.git$", ""):match("[^/]+$")
 end
 
+-- GitHub's owner/repo shorthand, leaving URLs and SSH sources.
 local function expand(src)
-    if type(src) == "string" and not src:find("://", 1, true) then
+    if type(src) == "string" and src:match("^[%w_.-]+/[%w_.-]+$") then
         return "https://github.com/" .. src
     end
     return src

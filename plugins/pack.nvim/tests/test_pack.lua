@@ -769,6 +769,7 @@ function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
     )
 end
 
+-- Only owner/repo, not SSH sources.
 function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
     local add = vim.pack.add
     local received, received_opts ---@type table, table
@@ -779,9 +780,11 @@ function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
         "owner/plain",
         { "owner/tagged", dep = true, version = "main" },
         "https://codeberg.org/andyg/leap.nvim",
+        "git@github.com:owner/ssh.git",
     })
     vim.pack.add = add
     assert(ok, err)
+    assert(received[4].src == "git@github.com:owner/ssh.git", vim.inspect(received[4]))
     assert(received[1].src == "https://github.com/owner/plain", vim.inspect(received[1]))
     assert(
         received[2].src == "https://github.com/owner/tagged"

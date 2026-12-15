@@ -6,7 +6,8 @@ function M.row(buttons, opts)
     if type(opts.edges) == "string" then
         left, right = opts.edges, opts.edges
     elseif type(opts.edges) == "table" then
-        left, right = opts.edges.left or opts.edges[1] or "", opts.edges.right or opts.edges[2] or ""
+        left, right =
+            opts.edges.left or opts.edges[1] or "", opts.edges.right or opts.edges[2] or ""
     end
     local gap = string.rep(" ", opts.gap or 1)
     local gap_width = vim.api.nvim_strwidth(gap)

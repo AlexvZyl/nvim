@@ -2,7 +2,8 @@
 local Spinner = require("shared.spinner")
 
 ---@class shared.Progress
----@field echo_opts table Neovim's progress message, by its id so it updates in place
+---@field id string The message's, so it updates in place
+---@field status string Of Neovim's progress message: running, success, failed or cancel
 ---@field message string
 ---@field done_icon string
 ---@field spinner table? Nil when vim.notify is replaced, as only nvim_echo updates a message
@@ -17,7 +18,8 @@ end
 -- Spins on the message with Neovim's own vim.notify, or notifies it once with another, which draws its own.
 function Progress.new(id, message, opts)
     local self = setmetatable({
-        echo_opts = { id = id, kind = "progress", source = id, status = "running" },
+        id = id,
+        status = "running",
         message = message,
         done_icon = (opts or {}).done_icon or "\u{f0e1e}",
     }, Progress)
@@ -35,9 +37,15 @@ function Progress.new(id, message, opts)
     return self
 end
 
+-- As Neovim's progress message, so the Progress event and terminal progress bar follow it.
+function Progress:echo(chunks, history)
+    local opts = { id = self.id, kind = "progress", source = self.id, status = self.status }
+    vim.api.nvim_echo(chunks, history, opts)
+end
+
 function Progress:draw()
     local text = self.spinner:frame() .. " " .. self.message
-    vim.api.nvim_echo({ { text } }, false, self.echo_opts)
+    self:echo({ { text } }, false)
 end
 
 -- Changes the message, still spinning.
@@ -66,10 +74,10 @@ function Progress:done(result, level)
     local group = level == vim.log.levels.ERROR and "ErrorMsg"
         or level == vim.log.levels.WARN and "WarningMsg"
         or nil
-    self.echo_opts.status = group == "ErrorMsg" and "failed" or result and "success" or "cancel"
+    self.status = group == "ErrorMsg" and "failed" or result and "success" or "cancel"
     -- In the spinner's place when it went well.
     local text = result and (group and result or self.done_icon .. " " .. result) or ""
-    vim.api.nvim_echo({ { text, group } }, result ~= nil, self.echo_opts)
+    self:echo({ { text, group } }, result ~= nil)
 end
 
 return Progress

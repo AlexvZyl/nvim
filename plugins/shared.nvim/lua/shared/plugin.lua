@@ -31,7 +31,10 @@ function M.no_splits(win, allow)
             if not guarding() then
                 return true
             end
-            if not closing and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
+            if
+                not closing
+                and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage()
+            then
                 layout = vim.fn.winrestcmd()
             end
         end,

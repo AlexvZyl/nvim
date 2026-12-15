@@ -167,7 +167,6 @@ function M.editing()
     keymap(ex_t, "<C-s>", function()
         save_file()
     end, default_settings)
-    keymap(v, "i", "I", default_settings)
 end
 
 function M.telescope()

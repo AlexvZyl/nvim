@@ -196,13 +196,19 @@ local function arm_build()
     })
 end
 
+-- Runs every one, then fails with the first error, so one broken config doesn't stop the rest loading.
 function M.flush()
+    local first_error
     while #deferred > 0 do
         local queue = deferred
         deferred = {}
         for _, fn in ipairs(queue) do
-            fn()
+            local ok, err = pcall(fn)
+            first_error = first_error or not ok and err or nil
         end
+    end
+    if first_error then
+        error(first_error, 0)
     end
 end
 
@@ -213,7 +219,9 @@ function M.defer(fn)
         local ok, err = pcall(inner)
         deferring = false
         vim.api.nvim_exec_autocmds("User", { pattern = "PackDeferred", modeline = false })
-        assert(ok, err)
+        if not ok then
+            error(err, 0)
+        end
     end
     if vim.v.vim_did_enter == 1 then
         vim.schedule(fn)

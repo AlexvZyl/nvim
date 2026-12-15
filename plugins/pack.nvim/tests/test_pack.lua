@@ -1072,6 +1072,22 @@ function T.pack_flush_runs_deferred_callbacks_synchronously()
     assert(result.stdout == "false true", vim.inspect(result))
 end
 
+-- One failing still lets the rest load, then fails with its error.
+function T.pack_flush_runs_the_rest_after_one_fails()
+    local root = vim.fs.dirname(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)))
+    local script = ("set rtp^=%s,%s/../shared.nvim | lua "):format(root, root)
+        .. "local ran = false require('pack').defer(function() error('broken', 0) end) "
+        .. "require('pack').defer(function() ran = true end) "
+        .. "local ok, err = pcall(require('pack').flush) "
+        .. "io.stdout:write(tostring(ok) .. ' ' .. tostring(err) .. ' ' .. tostring(ran))"
+    local result = vim.system(
+        { "nvim", "--clean", "--headless", "-c", script, "-c", "qa!" },
+        { text = true }
+    )
+        :wait()
+    assert(result.stdout == "false broken true", vim.inspect(result))
+end
+
 function T.pack_check_returns_pending_updates_and_errors()
     local behind, current, broken = repo("behind"), repo("current"), repo("broken")
     local from = git(behind.clone, "rev-parse", "HEAD")

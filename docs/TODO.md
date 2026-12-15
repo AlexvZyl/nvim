@@ -57,6 +57,11 @@
 - [ ] Format on save with `async = true`, like kotlin with efm, still lands after the write and leaves the buffer
   modified, now that it runs on BufWritePre.
 
+## statusline.nvim
+
+- [ ] Discuss the running progress in the statusline (d99a8fd): whether to keep it, where it sits and how it reads,
+  as `vim.ui.progress_status()` gives `40%(1)` and shows `0%` for spinners without a percent.
+
 ## winbar.nvim
 
 - [ ] Lines set by the API in a buffer that is not current fire no OptionSet for `modified` in 0.13, so the mark in

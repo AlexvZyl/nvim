@@ -25,6 +25,29 @@ local function save_file()
     vim.cmd("w!")
 end
 
+-- Deletes the buffer and shows the previous one in its window, keeping the window. Special buffers, floats and the
+-- last buffer quit the window instead.
+local function close_buffer()
+    local buf = vim.api.nvim_get_current_buf()
+    if
+        vim.bo[buf].buftype ~= ""
+        or vim.api.nvim_win_get_config(0).relative ~= ""
+        or #vim.fn.getbufinfo({ buflisted = 1 }) <= 1
+    then
+        return vim.cmd.quit()
+    end
+    if vim.bo[buf].modified then
+        return vim.api.nvim_echo({ { "E37: No write since last change" } }, true, { err = true })
+    end
+    local alternate = vim.fn.bufnr("#")
+    if alternate > 0 and alternate ~= buf and vim.fn.buflisted(alternate) == 1 then
+        vim.cmd.buffer(alternate)
+    else
+        vim.cmd.bprevious()
+    end
+    vim.cmd.bdelete(buf)
+end
+
 local function toggle_directory()
     if U.current_buffer_filetype() == "directory" then
         pcall(vim.api.nvim_command, "b#")
@@ -107,6 +130,7 @@ function M.native()
     -- Windows
     keymap(n, "<C-w><C-c>", "<Cmd>wincmd c<CR>", default_settings)
     keymap(t, "<C-w><C-c>", "<Cmd>wincmd c<CR>", default_settings)
+    keymap(n, { "<C-w>q", "<C-w><C-q>" }, close_buffer, default_settings)
 
     -- Misc
     keymap(n, "<leader>b", function()

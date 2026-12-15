@@ -14,9 +14,9 @@ function T.row_renders_buttons_with_selection_and_ranges()
     })
     assert(
         vim.deep_equal(row.chunks, {
-            { "[Reply]", "Btn" },
+            { " Reply ", "Btn" },
             { " ", "Normal" },
-            { "[Resolve]", "BtnSel" },
+            { " Resolve ", "BtnSel" },
         }),
         vim.inspect(row.chunks)
     )
@@ -46,15 +46,18 @@ function T.write_puts_text_and_highlights_in_buffer()
     local line = vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1]
     local marks = vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
     vim.api.nvim_buf_delete(buf, { force = true })
-    assert(line == "[Reply] [Resolve]", line)
+    assert(line == " Reply   Resolve ", line)
     assert(#marks == 3 and marks[1][4].hl_group == "BtnSel" and marks[3][4].hl_group == "Btn")
 end
 
 function T.row_uses_configured_edges()
-    local spaced = Button.row({ { id = "a", text = "Reply" } }, { edges = " ", group = "Btn" })
-    local paired =
-        Button.row({ { id = "a", text = "Reply" } }, { edges = { left = "<", right = ">" }, group = "Btn" })
-    assert(spaced.chunks[1][1] == " Reply ", vim.inspect(spaced.chunks))
+    local bracketed =
+        Button.row({ { id = "a", text = "Reply" } }, { edges = { "[", "]" }, group = "Btn" })
+    local paired = Button.row(
+        { { id = "a", text = "Reply" } },
+        { edges = { left = "<", right = ">" }, group = "Btn" }
+    )
+    assert(bracketed.chunks[1][1] == "[Reply]", vim.inspect(bracketed.chunks))
     assert(paired.chunks[1][1] == "<Reply>", vim.inspect(paired.chunks))
 end
 

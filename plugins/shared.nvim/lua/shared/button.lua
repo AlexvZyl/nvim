@@ -2,7 +2,7 @@ local M = {}
 
 function M.row(buttons, opts)
     opts = opts or {}
-    local left, right = "[", "]"
+    local left, right = " ", " "
     if type(opts.edges) == "string" then
         left, right = opts.edges, opts.edges
     elseif type(opts.edges) == "table" then

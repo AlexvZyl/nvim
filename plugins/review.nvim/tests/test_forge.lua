@@ -4232,7 +4232,7 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local back_reply = state.open_thread.button
     local hls = {}
     for _, chunk in ipairs(bottom_chunks(3)) do
-        if chunk[1] == "[Reply]" or chunk[1] == "[Resolve]" then
+        if chunk[1] == " Reply " or chunk[1] == " Resolve " then
             hls[chunk[1]] = chunk[2]
         end
     end
@@ -4250,12 +4250,12 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local with_draft_buttons = marks.rails_on(buf, 3)[1].buttons
     local with_draft_prompt = marks.rails_on(buf, 3)[1].prompt ~= nil
     finish()
-    assert(closed_prompt == nil and closed_text == "[Reply] [Resolve]", closed_text)
+    assert(closed_prompt == nil and closed_text == "Reply   Resolve", closed_text)
     assert(
         blank_above_1 == "" and blank_above_2 == "" and blank_below == "",
         vim.inspect({ blank_above_1, blank_above_2, blank_below })
     )
-    assert(draft_text == "[Reply]", draft_text)
+    assert(draft_text == "Reply", draft_text)
     assert(
         buttons_hidden
             and on_reply == "reply"
@@ -4264,8 +4264,8 @@ function T.buttons_open_reply_and_collapse_when_empty()
         vim.inspect({ buttons_hidden, on_reply, on_resolve, back_reply })
     )
     assert(
-        hls["[Reply]"] == "ReviewThreadButtonSelected"
-            and hls["[Resolve]"] == "ReviewThreadButton",
+        hls[" Reply "] == "ReviewThreadButtonSelected"
+            and hls[" Resolve "] == "ReviewThreadButton",
         vim.inspect(hls)
     )
     assert(
@@ -4315,11 +4315,11 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     end)
     assert(saw_progress, vim.inspect(messages))
     assert(
-        resolved_stored and count_when_resolved == nil and resolved_line == "[Reply] [Unresolve]",
+        resolved_stored and count_when_resolved == nil and resolved_line == " Reply   Unresolve ",
         vim.inspect({ resolved_stored, count_when_resolved, resolved_line })
     )
     assert(
-        not unresolved_stored and count_when_open == 1 and unresolved_line == "[Reply] [Resolve]",
+        not unresolved_stored and count_when_open == 1 and unresolved_line == " Reply   Resolve ",
         vim.inspect({ unresolved_stored, count_when_open, unresolved_line })
     )
 end

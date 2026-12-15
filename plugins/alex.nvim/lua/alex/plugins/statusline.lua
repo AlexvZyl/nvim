@@ -1,4 +1,5 @@
 require("statusline").setup({
+    diagnostics = "clients",
     toggles = {
         {
             enabled = function()

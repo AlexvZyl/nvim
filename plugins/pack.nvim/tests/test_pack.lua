@@ -846,6 +846,28 @@ function T.pack_add_remote_runs_configs_and_defer_remote_waits_for_vim_enter()
     assert(#added == 3 and added[3] == "https://github.com/owner/later", vim.inspect(added))
 end
 
+-- One failing still lets the rest configure, then fails with its error.
+function T.pack_add_remote_runs_the_other_configs_after_one_fails()
+    local add, ran = vim.pack.add, false
+    vim.pack.add = function() end
+    local ok, err = pcall(require("pack").add_remote, {
+        {
+            "owner/broken",
+            config = function()
+                error("broken", 0)
+            end,
+        },
+        {
+            "owner/fine",
+            config = function()
+                ran = true
+            end,
+        },
+    })
+    vim.pack.add = add
+    assert(not ok and err == "broken" and ran, vim.inspect({ ok, err, ran }))
+end
+
 function T.loads_are_timed_and_split_into_eager_and_deferred()
     local add, loads = vim.pack.add, require("pack.add").loads
     vim.pack.add = function() end

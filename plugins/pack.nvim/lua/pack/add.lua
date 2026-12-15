@@ -22,10 +22,18 @@ local function record(name, start)
     end
 end
 
-local function timed_config(name, fn)
-    local start = vim.uv.hrtime()
-    fn()
-    record(name, start)
+-- Runs each { name, config } timed, then fails with the first error, so one broken config doesn't stop the rest.
+local function configure(items)
+    local first_error
+    for _, item in ipairs(items) do
+        local start = vim.uv.hrtime()
+        local ok, err = pcall(item.config or function() end)
+        record(item.name, start)
+        first_error = first_error or not ok and err or nil
+    end
+    if first_error then
+        error(first_error, 0)
+    end
 end
 
 -- The default load of vim.pack, timed: packadd, and after/plugin once past startup.
@@ -300,17 +308,13 @@ local function load_locals(specs)
 end
 
 function M.add_local(specs)
-    for _, item in ipairs(load_locals(specs)) do
-        timed_config(item.name, item.config or function() end)
-    end
+    configure(load_locals(specs))
 end
 
 function M.defer_local(specs)
     local items = load_locals(specs)
     M.defer(function()
-        for _, item in ipairs(items) do
-            timed_config(item.name, item.config or function() end)
-        end
+        configure(items)
     end)
 end
 
@@ -334,11 +338,14 @@ function M.add_remote(specs, opts)
         end
         vim.pack.add(remote, opts)
     end
-    for _, item in ipairs(ordered) do
-        if item.meta.config then
-            timed_config(name_of(item.entry), item.meta.config)
-        end
-    end
+    configure(vim.iter(ordered)
+        :filter(function(item)
+            return item.meta.config ~= nil
+        end)
+        :map(function(item)
+            return { name = name_of(item.entry), config = item.meta.config }
+        end)
+        :totable())
 end
 
 function M.defer_remote(specs, opts)

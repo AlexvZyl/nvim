@@ -17,9 +17,8 @@ local function width_for(options)
     return math.floor(math.min(width, vim.o.columns))
 end
 
--- ui2 raises 'cmdheight' while a command is typed, pushing the statusline up, so the cmdline is drawn over it. The
--- ':' is concealed and not replaced, as ui2 highlights the line as Vimscript by it, and the space after it is text, as
--- the cursor would sit before a virtual one when the line is empty.
+-- Drawn over the statusline. The ':' is concealed, not replaced, as ui2 highlights the line as Vimscript by it, and
+-- the space after it is text, as the cursor would sit before a virtual one when the line is empty.
 function M.patch(ui2)
     local cmdline = require("vim._core.ui2.cmdline")
     local cmdline_show = cmdline.cmdline_show
@@ -33,17 +32,7 @@ function M.patch(ui2)
             prompt_icon, prompt_padding = prompt_icon:match("^(.-)(%s*)$")
             prompt, hl_id = " " .. prompt_padding, 0
         end
-        local with = vim._with
-        vim._with = function(context, fn)
-            if not (context.noautocmd and context.o and context.o.splitkeep) then
-                return with(context, fn)
-            end
-        end
-        local ok, err = pcall(cmdline_show, content, pos, icon and (firstc .. " ") or firstc, prompt, indent, level, hl_id)
-        vim._with = with
-        if not ok then
-            error(err, 0)
-        end
+        cmdline_show(content, pos, icon and (firstc .. " ") or firstc, prompt, indent, level, hl_id)
         vim.api.nvim_buf_clear_namespace(ui2.bufs.cmd, icon_namespace, 0, -1)
         if icon then
             vim.api.nvim_buf_set_extmark(ui2.bufs.cmd, icon_namespace, cmdline.srow, 0, {

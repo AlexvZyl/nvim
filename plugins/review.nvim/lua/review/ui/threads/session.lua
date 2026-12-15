@@ -901,11 +901,14 @@ function Session.resolve(bufnr, line, thread)
         return redraw()
     end
     local target = not thread.resolved
+    local progress = state.progress(target and "Resolving thread" or "Unresolving thread")
     state.drafts:send_started(key)
     marks.spin()
     redraw()
     local integration = assert(state.integration)
-    integration:resolve(
+    local ok, err = pcall(
+        integration.resolve,
+        integration,
         thread,
         target,
         state.guarded(function(result, reason)
@@ -915,10 +918,11 @@ function Session.resolve(bufnr, line, thread)
             if reason or not result then
                 state.drafts:send_done(key)
                 redraw()
-                return state.warn(reason or "Could not update thread")
+                return progress:done(reason or "Could not update thread", vim.log.levels.WARN)
             end
             require("review.forge").load(function()
                 state.drafts:send_done(key)
+                progress:done(target and "Resolved thread" or "Unresolved thread")
             end, function(threads)
                 for _, loaded in ipairs(threads) do
                     if loaded.id == thread.id then
@@ -928,6 +932,11 @@ function Session.resolve(bufnr, line, thread)
             end)
         end)
     )
+    if not ok then
+        state.drafts:send_done(key)
+        progress:done()
+        error(err, 0)
+    end
 end
 
 -- Keys

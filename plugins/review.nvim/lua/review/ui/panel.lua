@@ -815,11 +815,11 @@ function M.winbar()
             or config.options.forge.unapproved_icon
         approved_hl = forge.approved and "ReviewPanelApproved" or "ReviewPanelUnapproved"
     end
-    local approved_text = approved_icon ~= "" and approved_icon .. " " or ""
-    local approved = approved_icon ~= "" and ("%%#%s#%s%%* "):format(approved_hl, approved_icon)
+    local approved_text = approved_icon ~= "" and " " .. approved_icon or ""
+    local approved = approved_icon ~= "" and (" %%#%s#%s%%*"):format(approved_hl, approved_icon)
         or ""
     if total_weight == 0 and remaining == 0 then
-        return branches:gsub("%%", "%%%%") .. "%=" .. approved .. FULL .. " "
+        return branches:gsub("%%", "%%%%") .. "%=" .. FULL .. approved .. " "
     end
     -- 100% only once no files are left.
     local done = remaining == 0
@@ -843,7 +843,7 @@ function M.winbar()
         branches = " " .. session.base_ref
     end
     -- Escaped, as git allows % in a ref.
-    return branches:gsub("%%", "%%%%") .. "%=" .. approved .. progress .. " "
+    return branches:gsub("%%", "%%%%") .. "%=" .. progress .. approved .. " "
 end
 
 local function tree(list)

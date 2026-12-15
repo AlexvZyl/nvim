@@ -176,13 +176,10 @@ end
 -- reply under ours.
 -- Also returns where the reply's and each comment's texts are.
 function M.buttons(thread, show_reply)
-    if #thread.comments == 0 then
+    if show_reply or #thread.comments == 0 then
         return {}
     end
-    local buttons = {}
-    if not show_reply then
-        table.insert(buttons, { id = "reply", text = "Reply" })
-    end
+    local buttons = { { id = "reply", text = "Reply" } }
     if not (thread.new or thread.draft) then
         table.insert(
             buttons,
@@ -436,6 +433,7 @@ function M.rail(thread, layout)
     end
     local buttons_rect
     if button_row then
+        add("", groups.text)
         local row, used = { unpack(rail) }, 0
         for _, chunk in ipairs(button_row.chunks) do
             if used < outer then
@@ -449,9 +447,8 @@ function M.rail(thread, layout)
         end
         table.insert(rows, row)
         buttons_rect = { row = #rows, rows = 1, col = text_col, width = inner }
-    else
-        add("", groups.text)
     end
+    add("", groups.text)
     local right = math.max(room - inner, 0)
     for _, row in ipairs(rows) do
         vim.list_extend(row, { right_edge, { string.rep(" ", right) } })

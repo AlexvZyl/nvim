@@ -196,6 +196,7 @@ local function marked(buf)
         local line, texts = mark[2] + 1, {}
         for _, rail in ipairs(require("review.ui.threads.marks").rails_on(buf, line)) do
             local last = rail.prompt and rail.prompt.header_row - 1
+                or rail.buttons and rail.buttons.row - 1
                 or rail.first_row + rail.rows - 2
             for row = rail.first_row + 1, last do
                 local text = row_text(mark[4].virt_lines[row])
@@ -2988,10 +2989,10 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     -- virtual lines above it.
     local end_row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
     local at_bottom = end_row
-            == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 2 - border_rows(
+            == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 3 - border_rows(
                 "bottom"
             )
-        and vim.fn.screenpos(main, 51, 1).row == end_row + 1 + border_rows("bottom")
+        and vim.fn.screenpos(main, 51, 1).row == end_row + 2 + border_rows("bottom")
     h.input("k")
     h.input("44k")
     local above, above_row = cursor_in_window(main)
@@ -3178,11 +3179,11 @@ function T.threads_on_one_line_are_each_boxed()
             assert(width_of(rail) == width_of(vim.tbl_filter(is_rail, rows[2])), vim.inspect(row))
             assert(vim.deep_equal(rail[1][2], { "Normal", "ReviewThreadRail" }), vim.inspect(row))
             local text = vim.trim(rail[1][1])
-            local char = (i == 1 or i == 7) and "━" or "─"
+            local char = (i == 1 or i == 9) and "━" or "─"
             assert(text:gsub(char, "") == "", text)
         end
     end
-    assert(vim.deep_equal(borders, { 1, 6, 7, 12 }), vim.inspect(borders))
+    assert(vim.deep_equal(borders, { 1, 8, 9, 16 }), vim.inspect(borders))
 end
 
 -- In one mark, so the window is over the rows of the thread it shows.
@@ -4211,8 +4212,12 @@ function T.buttons_open_reply_and_collapse_when_empty()
         local rail = marks.rails_on(buf, line)[1]
         return h.marks(buf, "review_threads", line, line)[1][4].virt_lines[rail.buttons.row]
     end
-    local closed_prompt = marks.rails_on(buf, 3)[1].prompt
+    local closed_rail = marks.rails_on(buf, 3)[1]
+    local closed_vlines = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+    local closed_prompt = closed_rail.prompt
     local closed_text = row_text(bottom_chunks(3))
+    local blank_above = row_text(closed_vlines[closed_rail.buttons.row - 1])
+    local blank_below = row_text(closed_vlines[closed_rail.buttons.row + 1])
     local draft_text = row_text(bottom_chunks(4))
     vim.api.nvim_set_current_win(main)
     h.input("3G")
@@ -4232,15 +4237,17 @@ function T.buttons_open_reply_and_collapse_when_empty()
     h.input("<CR>")
     local opened_mode = vim.api.nvim_get_mode().mode
     local opened_comment = state.open_thread.comment
+    local opened_buttons = marks.rails_on(buf, 3)[1].buttons
     h.input("<Esc>k")
     local collapsed_prompt = marks.rails_on(buf, 3)[1].prompt
     vim.api.nvim_set_current_win(main)
     reply(3, "Drafting")
     h.press("q")
-    local with_draft_text = row_text(bottom_chunks(3))
+    local with_draft_buttons = marks.rails_on(buf, 3)[1].buttons
     local with_draft_prompt = marks.rails_on(buf, 3)[1].prompt ~= nil
     finish()
     assert(closed_prompt == nil and closed_text == "[Reply] [Resolve]", closed_text)
+    assert(blank_above == "" and blank_below == "", vim.inspect({ blank_above, blank_below }))
     assert(draft_text == "[Reply]", draft_text)
     assert(
         on_reply == "reply" and on_resolve == "resolve" and back_reply == "reply",
@@ -4252,12 +4259,15 @@ function T.buttons_open_reply_and_collapse_when_empty()
         vim.inspect(hls)
     )
     assert(
-        opened_mode == "i" and opened_comment == nil and collapsed_prompt == nil,
-        vim.inspect({ opened_mode, opened_comment, collapsed_prompt })
+        opened_mode == "i"
+            and opened_comment == nil
+            and opened_buttons == nil
+            and collapsed_prompt == nil,
+        vim.inspect({ opened_mode, opened_comment, opened_buttons, collapsed_prompt })
     )
     assert(
-        with_draft_prompt and with_draft_text == "[Resolve]",
-        vim.inspect({ with_draft_prompt, with_draft_text })
+        with_draft_prompt and with_draft_buttons == nil,
+        vim.inspect({ with_draft_prompt, with_draft_buttons })
     )
 end
 
@@ -4271,9 +4281,11 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     h.input("j")
     h.input("j")
     h.input("l")
-    h.input("<CR>")
-    vim.wait(1000, function()
-        return stored_threads()[1].resolved == true and state.open_counts["file.txt"] == nil
+    local messages = notified(function()
+        h.input("<CR>")
+        vim.wait(1000, function()
+            return stored_threads()[1].resolved == true and state.open_counts["file.txt"] == nil
+        end)
     end)
     local resolved_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
     local resolved_stored = stored_threads()[1].resolved
@@ -4287,6 +4299,10 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     local count_when_open = state.open_counts["file.txt"]
     vim.api.nvim_set_current_win(main)
     finish()
+    local saw_progress = vim.iter(messages):any(function(m)
+        return m.message:find("Resolved thread", 1, true) ~= nil
+    end)
+    assert(saw_progress, vim.inspect(messages))
     assert(
         resolved_stored and count_when_resolved == nil and resolved_line == "[Reply] [Unresolve]",
         vim.inspect({ resolved_stored, count_when_resolved, resolved_line })
@@ -4363,7 +4379,10 @@ function T.approve_approves_the_pull_request()
     finish()
     local icon = config.options.forge.approved_icon
     assert(stored.approved == true and stored.approval_body == "LGTM", vim.inspect(stored))
-    assert(bar_approved:find("%#ReviewPanelApproved#" .. icon .. "%*", 1, true), bar_approved)
+    assert(
+        vim.endswith(bar_approved, " %#ReviewPanelApproved#" .. icon .. "%* "),
+        bar_approved
+    )
 end
 
 function T.winbar_shows_approved_icon_only_when_approved_by_us()

@@ -1,40 +1,16 @@
 local M = {}
 
 function M.merge(table1, table2)
-    if table1 == table2 == nil then
-        return {}
-    end
-    if table1 == nil then
-        return table2
-    elseif table2 == nil then
-        return table1
-    end
-    return vim.tbl_deep_extend("force", table1, table2)
+    return vim.tbl_deep_extend("force", table1 or {}, table2 or {})
 end
 
-function M.length(table)
-    local count = 0
-    for _, _ in ipairs(table) do
-        count = count + 1
-    end
-    return count
-end
-
+-- Whether the cwd is the directory or under it.
 function M.in_dir(dir)
-    local cwd = vim.uv.cwd()
-    return string.sub(cwd, 1, #dir) == dir
+    return vim.fs.relpath(dir, vim.uv.cwd()) ~= nil
 end
 
 function M.in_home_dir(subdir)
-    local path = vim.uv.os_homedir()
-    if subdir ~= nil then
-        path = path .. "/" .. subdir
-    end
-    return M.in_dir(path)
-end
-
-function M.current_dir_abs()
-    return vim.fn.getcwd()
+    return M.in_dir(vim.fs.joinpath(vim.uv.os_homedir(), subdir or ""))
 end
 
 return M

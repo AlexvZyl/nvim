@@ -59,6 +59,12 @@ function M.diagnostics()
     return status == "" and "" or "  " .. status
 end
 
+-- The register being recorded into.
+function M.recording()
+    local register = vim.fn.reg_recording()
+    return register == "" and "" or highlight("StatuslineRecording", "\u{ebb4} " .. register) .. " "
+end
+
 function M.toggles()
     local parts = {}
     for i, toggle in ipairs(config.options.toggles) do

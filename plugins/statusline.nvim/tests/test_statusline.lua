@@ -127,6 +127,18 @@ function T.lsp_clients_show_by_name()
     assert(shown.none:find("[]", 1, true), shown.none)
 end
 
+-- With the register, and redrawn when recording starts and stops.
+function T.recording_shows_its_register()
+    local idle = statusline.render()
+    press("qa<Cmd>lua _G.statusline_test = require('statusline').render()<CR>q")
+    local recording = _G.statusline_test
+    _G.statusline_test = nil
+    local redraws = #vim.api.nvim_get_autocmds({ event = { "RecordingEnter", "RecordingLeave" } })
+    assert(recording:find("%#StatuslineRecording#\u{ebb4} a%*", 1, true), recording)
+    assert(not idle:find("StatuslineRecording", 1, true), idle)
+    assert(redraws == 2, redraws)
+end
+
 function T.an_unknown_mode_shows_once_as_an_error()
     local messages = {}
     with(vim.api, "nvim_get_mode", function()

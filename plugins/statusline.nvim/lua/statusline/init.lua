@@ -17,6 +17,7 @@ local groups = {
     StatuslineOn = "DiagnosticOk",
     StatuslineOff = "Comment",
     StatuslineSeparator = "Comment",
+    StatuslineRecording = "DiagnosticError",
 }
 
 local function mode_segment(mode)
@@ -35,6 +36,7 @@ function M.render()
         parts.lsp_clients(),
         parts.diagnostics(),
         "%=",
+        parts.recording(),
         " ",
         parts.toggles(),
         " ",
@@ -51,6 +53,13 @@ function M.setup(opts)
     require("shared.plugin").link(groups)
     vim.o.laststatus = 3
     vim.o.statusline = "%{%v:lua.require'statusline'.render()%}"
+    -- After the event, as the register is still being recorded into while it runs.
+    vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
+        group = vim.api.nvim_create_augroup("statusline", { clear = true }),
+        callback = function()
+            vim.schedule(M.refresh)
+        end,
+    })
 end
 
 return M

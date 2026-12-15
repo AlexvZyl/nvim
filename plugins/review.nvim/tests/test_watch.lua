@@ -180,6 +180,25 @@ function T.saving_an_edit_brings_a_reviewed_file_back_when_tracking_content()
     assert(back.content and not back.git, vim.inspect(back))
 end
 
+-- An untracked file too, which is in neither HEAD nor the base.
+function T.saving_an_edit_brings_a_reviewed_untracked_file_back()
+    h.repo(h.lines(5), h.lines(5))
+    h.write("new.txt", { "a" })
+    local main = h.review()
+    vim.fn.cursor(vim.fn.search("new.txt$"), 1)
+    h.mark_reviewed()
+    local reviewed = panel_lines()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.edit("new.txt")
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { "edited" })
+    vim.cmd("silent write")
+    local back = vim.wait(1000, function()
+        return panel_lines():match("new.txt") ~= nil
+    end, 20)
+    require("review").stop()
+    assert(not reviewed:match("new.txt") and back, reviewed)
+end
+
 -- Both modes keep git blob hashes, so progress carries over either way while the file is committed as reviewed.
 function T.switching_tracking_keeps_what_was_reviewed()
     local config = require("review.config").options

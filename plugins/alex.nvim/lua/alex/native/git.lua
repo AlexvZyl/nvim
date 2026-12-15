@@ -3,8 +3,8 @@ local U = require("alex.utils")
 local M = {}
 
 local function git(file_dir, ...)
-    local output = vim.fn.systemlist(vim.list_extend({ "git", "-C", file_dir }, { ... }))
-    return vim.v.shell_error == 0 and output or nil
+    local result = vim.system({ "git", "-C", file_dir, ... }, { text = true }):wait()
+    return result.code == 0 and vim.split(result.stdout, "\n", { trimempty = true }) or nil
 end
 
 function M.show_line_commit()

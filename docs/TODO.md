@@ -1,5 +1,21 @@
 # TODO
 
+## Neovim 0.13 migration
+
+What's left from moving to the built-ins of Neovim 0.10 to 0.13.
+
+- [ ] ui.nvim: check in a real UI whether the `cmdline_hide` patch, which holds back the cmdline buffer's cursor and
+  lines, is still needed with 0.13's ui2. Tests can't tell.
+- [ ] statusline.nvim: discuss the running progress in the statusline (d99a8fd): whether to have it, where it sits
+  and how it reads, as `vim.ui.progress_status()` gives `40%(1)` and shows `0%` for spinners without a percent.
+- [ ] pack.nvim: the window width test expects 30% wide, but the default is now 65 columns. Decide which is right.
+- [ ] alex.nvim: `after/ftplugin/man.lua` sets `'statuscolumn'` and `'relativenumber'` with `vim.opt`, so a man page
+  changes them for every window, not only its own.
+- [ ] alex.nvim: the statuscolumn hides the `:` that 0.13's cmdwin (`q:`) shows through `'statuscolumn'`.
+- [ ] alex.nvim: keep `gh`, `RR`, `ca` and `<C-\>` for LSP, or move to Neovim's `K`, `grn`, `gra` and `<C-S>`.
+- [ ] alex.nvim: pick from the newer features: LSP folding, linked editing and document colours, `an`/`in`/`]N` and
+  `v_al`/`v_il` selection, `'scrolloffpad'`, `virtual_lines.overflow`, `:restart`, `:bcd`, `:detach!`, `:Undotree`.
+
 ## review.nvim
 
 - [x] Review against a commit SHA, not only a ref.
@@ -56,11 +72,6 @@
 
 - [ ] Format on save with `async = true`, like kotlin with efm, still lands after the write and leaves the buffer
   modified, now that it runs on BufWritePre.
-
-## statusline.nvim
-
-- [ ] Discuss the running progress in the statusline (d99a8fd): whether to keep it, where it sits and how it reads,
-  as `vim.ui.progress_status()` gives `40%(1)` and shows `0%` for spinners without a percent.
 
 ## winbar.nvim
 

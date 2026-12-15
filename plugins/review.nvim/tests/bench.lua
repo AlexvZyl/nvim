@@ -205,7 +205,9 @@ bench("load", 10, function()
     require("review.session").needs_review(session.files[1].repo_path)
 end)
 -- What the watcher does once git moved HEAD.
-bench("refresh", 10, require("review").refresh)
+bench("refresh", 10, function()
+    require("review").refresh():wait()
+end)
 bench("panel", 20, require("review.ui.panel").refresh)
 bench("toggle", 10, function()
     review.panel()
@@ -278,7 +280,9 @@ for i = 1, 50 do
         h.edit(h.lines((i * 4 - 3) % 30 + 10), { [3] = "changed", [5] = false, [7] = "since" })
 end
 h.commit(changed)
-bench("refresh since review", 10, require("review").refresh)
+bench("refresh since review", 10, function()
+    require("review").refresh():wait()
+end)
 review.view("all")
 -- Parsed to the end first, as until a background parse finishes the highlighter draws no syntax, and whether it
 -- has finished by now depends on earlier benchmarks.

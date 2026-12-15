@@ -11,7 +11,7 @@ local function setup(reviewed)
         require("review.session").review({ require("review.session").files[1].repo_path }, 1)
     end
     h.commit({ ["file.txt"] = h.edit(h.lines(12), { [3] = "mod 3", [9] = "mod 9" }) })
-    require("review").refresh()
+    require("review").refresh():wait()
     vim.api.nvim_set_current_win(main)
     -- As committed, not the lines read before.
     vim.cmd("silent edit!")
@@ -82,7 +82,7 @@ function T.a_pruned_reviewed_version_shows_all_and_warns()
     vim.api.nvim_set_current_win(main)
     vim.cmd.edit("file.txt")
     h.flush()
-    require("review").refresh()
+    require("review").refresh():wait()
     local shown = signed(vim.api.nvim_get_current_buf())
     vim.notify = notify
     finish()

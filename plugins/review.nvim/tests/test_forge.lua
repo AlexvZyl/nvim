@@ -509,7 +509,7 @@ function T.threads_at_a_commit_fetched_later_follow_their_line()
     local buf = review({ thread(3, "Pushed", { commit = commit }) })
     local before = vim.tbl_keys(marked(buf))
     make_commit()
-    require("review").refresh()
+    require("review").refresh():wait()
     vim.wait(1000, function()
         return marked(buf)[4] ~= nil
     end)
@@ -1612,7 +1612,7 @@ function T.threads_load_again_on_refresh()
             },
         })
         if interval == 60 then
-            require("review").refresh()
+            require("review").refresh():wait()
         end
         vim.wait(2000, function()
             return #forge().threads == 2
@@ -1632,7 +1632,7 @@ function T.switching_branch_closes_the_threads_at_once()
     local buf = review({ thread(3, "Old") }, 300)
     local shown = vim.tbl_count(marked(buf))
     h.git("checkout", "-q", "-b", "other")
-    require("review").refresh()
+    require("review").refresh():wait()
     local after = { vim.tbl_count(marked(buf)), #forge().threads }
     finish()
     assert(shown == 1 and vim.deep_equal(after, { 0, 0 }), vim.inspect({ shown, after }))
@@ -1658,7 +1658,7 @@ function T.switching_branch_ends_the_old_progress_for_the_new()
     local ok, err = pcall(function()
         forge().load()
         h.git("checkout", "-q", "-b", "other")
-        require("review").refresh()
+        require("review").refresh():wait()
         assert(replies.branch and replies.other)
         local switched = #echoed
         replies.branch({ thread(3, "Old") })
@@ -4171,7 +4171,7 @@ function T.an_edit_follows_its_thread_when_the_file_reloads()
     vim.api.nvim_buf_call(buf, function()
         vim.cmd("checktime")
     end)
-    require("review").refresh()
+    require("review").refresh():wait()
     vim.cmd.redraw()
     -- The text's row: under the line, the empty first row, the reviewer's comment, a blank row and ours' header.
     local float_top, text_top =

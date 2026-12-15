@@ -1,8 +1,25 @@
 local M = {}
 
+-- Processes started inside M.await's function, to wait for.
+local awaited
+
 -- Starts git and returns a function that waits for it, giving the parsed output, or nil and git's reason.
 local function spawn(args, parse)
-    local process = vim.system({ "git", "-C", vim.fn.getcwd(), unpack(args) }, { text = true })
+    local started = { callbacks = {} }
+    local process = vim.system(
+        { "git", "-C", vim.fn.getcwd(), unpack(args) },
+        { text = true },
+        function()
+            started.exited = true
+            for _, callback in ipairs(started.callbacks) do
+                callback()
+            end
+        end
+    )
+    started.process = process
+    if awaited then
+        table.insert(awaited, started)
+    end
     return function()
         local result = process:wait()
         if result.code == 0 then
@@ -12,6 +29,27 @@ local function spawn(args, parse)
             or (result.stderr or ""):match("^[^\n]+")
         return nil, reason and (reason:gsub("^%l", string.upper))
     end
+end
+
+-- Async: calls fn, then waits for the git it started without blocking, and returns what fn
+-- did. Closing the task stops that git.
+function M.await(fn)
+    awaited = {}
+    local ok, result = pcall(fn)
+    local started_by_fn = awaited
+    awaited = nil
+    assert(ok, result)
+    for _, started in ipairs(started_by_fn) do
+        if not started.exited then
+            vim.async.await(function(callback)
+                table.insert(started.callbacks, callback)
+                return started.process
+            end)
+        end
+    end
+    -- Out of the exit callback, where the editor cannot be changed.
+    vim.async.await(vim.schedule)
+    return result
 end
 
 function M.run(...)

@@ -405,20 +405,28 @@ function M.active()
     return M.base_ref ~= nil
 end
 
--- Reloads the files from git. False when the diff failed.
-function M.reload()
+-- Starts reading the files from git, returning a function that waits and applies them, false
+-- when the diff failed.
+function M.read()
     -- All at once, as the diff takes the longest.
     local wait_for_files, wait_for_merge_base, wait_for_repo =
         git.changed_files(M.base_ref), git.merge_base(M.base_ref), git.repo_info()
-    local entries, diff_error = wait_for_files()
-    if not entries then
-        warn("git diff " .. M.base_ref .. " failed", diff_error)
-        return false
+    return function()
+        local entries, diff_error = wait_for_files()
+        if not entries then
+            warn("git diff " .. M.base_ref .. " failed", diff_error)
+            return false
+        end
+        M.merge_base = wait_for_merge_base()
+        M.head_commit, M.branch, M.cwd_prefix = wait_for_repo()
+        set_files(entries)
+        return true
     end
-    M.merge_base = wait_for_merge_base()
-    M.head_commit, M.branch, M.cwd_prefix = wait_for_repo()
-    set_files(entries)
-    return true
+end
+
+-- Reloads the files from git. False when the diff failed.
+function M.reload()
+    return M.read()()
 end
 
 return M

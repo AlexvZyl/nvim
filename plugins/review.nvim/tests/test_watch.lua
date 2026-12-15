@@ -195,7 +195,7 @@ function T.switching_tracking_keeps_what_was_reviewed()
     local listed = {}
     for _, tracking in ipairs({ "git", "content" }) do
         config.tracking = tracking
-        require("review").refresh()
+        require("review").refresh():wait()
         listed[tracking] = panel_lines()
     end
     require("review").stop()
@@ -227,6 +227,39 @@ function T.a_file_added_later_is_new_until_opened()
         marked == "ReviewNew" and not cleared and opened:match("added.txt$"),
         vim.inspect({ marked, cleared, opened })
     )
+end
+
+function T.refreshing_does_not_block_while_git_runs()
+    h.repo(h.lines(5), h.lines(6))
+    h.review()
+    local task = require("review").refresh()
+    local pending = not task:completed()
+    task:wait(3000)
+    require("review").stop()
+    assert(pending, "refresh finished before returning")
+end
+
+function T.a_new_refresh_closes_the_one_waiting()
+    h.repo(h.lines(5), h.lines(6))
+    h.review()
+    local first = require("review").refresh()
+    local second = require("review").refresh()
+    local first_ok, first_err = first:pwait(3000)
+    local second_ok = second:pwait(3000)
+    require("review").stop()
+    assert(
+        not first_ok and first_err == "closed" and second_ok,
+        vim.inspect({ first_ok, first_err, second_ok })
+    )
+end
+
+function T.stopping_closes_the_refresh()
+    h.repo(h.lines(5), h.lines(6))
+    h.review()
+    local task = require("review").refresh()
+    require("review").stop()
+    local ok, err = task:pwait(3000)
+    assert(not ok and err == "closed", vim.inspect({ ok, err }))
 end
 
 return T

@@ -124,27 +124,27 @@ M.reset = when_active(function()
 end)
 
 -- Stops the review on the first error, instead of erroring on every event.
+local function stop_after(message)
+    pcall(M.stop)
+    vim.schedule(function()
+        vim.notify(
+            "review.nvim stopped after an error, run :Review to resume:\n" .. tostring(message),
+            vim.log.levels.ERROR
+        )
+    end)
+end
+
 local function safely(fn)
     return function(...)
         local ok, message = pcall(fn, ...)
         if not ok then
-            pcall(M.stop)
-            vim.schedule(function()
-                vim.notify(
-                    "review.nvim stopped after an error, run :Review to resume:\n" .. message,
-                    vim.log.levels.ERROR
-                )
-            end)
+            stop_after(message)
         end
     end
 end
 
--- Reloads from git after HEAD moved, a save or focus returning.
-function M.refresh()
-    local branch, merge_base, head_commit = session.branch, session.merge_base, session.head_commit
-    if not session.reload() then
-        return
-    end
+-- What changed since the branch, merge base and HEAD commit given.
+local function apply_refresh(branch, merge_base, head_commit)
     if session.branch ~= branch then
         session.load_progress()
         vim.notify("Reviewing " .. session.branch .. " against " .. session.base_ref)
@@ -165,12 +165,41 @@ function M.refresh()
     end
 end
 
+-- The refresh waiting on git, closed by the next one, which would read newer state.
+local refreshing
+
+-- Reloads from git after HEAD moved, a save or focus returning, without blocking while git
+-- runs. Returns the task.
+function M.refresh()
+    if refreshing then
+        refreshing:close()
+    end
+    local task = vim.async.run(function()
+        local branch, merge_base, head_commit =
+            session.branch, session.merge_base, session.head_commit
+        if git.await(session.read)() then
+            apply_refresh(branch, merge_base, head_commit)
+        end
+    end)
+    refreshing = task
+    task:on_complete(function(err)
+        if refreshing == task then
+            refreshing = nil
+        end
+        if err and err ~= "closed" then
+            stop_after(err)
+        end
+    end)
+    return task
+end
+
 -- Paths are from the cwd, so they are listed again from the new one. Another repo has its own progress and HEAD to
 -- watch, so its review starts over.
 local function dir_changed()
     local git_dir = select(4, git.repo_info()())
     if git_dir == session.git_dir then
-        return M.refresh()
+        -- At once, as until then the panel's paths are from the old cwd.
+        return M.refresh():wait()
     end
     local base_ref = session.base_ref
     M.stop()
@@ -249,6 +278,10 @@ end
 
 -- Switching keeps the panel, to show the new review's files in it.
 local function teardown(keep_panel)
+    if refreshing then
+        refreshing:close()
+        refreshing = nil
+    end
     git.unwatch()
     require("review.ui.buffer").stop_statuscolumn()
     if not keep_panel then
@@ -279,7 +312,7 @@ function M.start(base_ref)
         config.set_highlights()
         create_autocmds()
         require("review.ui.diagnostics").start()
-        git.watch(session.git_dir, safely(M.refresh))
+        git.watch(session.git_dir, M.refresh)
         -- Before attaching, as the since_review view diffs against reviewed versions.
         session.load_progress()
         require("review.ui.render").attach_all()

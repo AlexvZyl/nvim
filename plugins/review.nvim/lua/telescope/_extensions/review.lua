@@ -111,9 +111,12 @@ local function pick_threads(opts)
             attach_mappings = function(prompt_buf)
                 local actions = require("telescope.actions")
                 actions.select_default:replace(function()
-                    local found = require("telescope.actions.state").get_selected_entry().value
-                    actions.close(prompt_buf)
-                    forge.open(found)
+                    -- None when the prompt matches none.
+                    local entry = require("telescope.actions.state").get_selected_entry()
+                    if entry then
+                        actions.close(prompt_buf)
+                        forge.open(entry.value)
+                    end
                 end)
                 return true
             end,

@@ -286,4 +286,14 @@ function T.picking_a_thread_steps_into_it()
     assert(vim.endswith(name, "file.txt"), name)
 end
 
+-- Like when the prompt matches none.
+function T.picking_no_thread_does_nothing()
+    pick_threads()
+    telescope.selected = nil
+    local ok, err = pcall(replacement.action)
+    local open = require("review.forge.state").open_thread
+    finish_threads()
+    assert(ok and not open, err)
+end
+
 return T

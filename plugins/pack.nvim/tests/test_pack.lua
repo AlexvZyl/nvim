@@ -260,7 +260,7 @@ function T.pack_update_suppresses_vim_pack_progress_messages()
             true,
             { kind = "progress", source = "vim.pack" }
         )
-        vim.api.nvim_echo({ { "other" } }, false, {})
+        vim.api.nvim_echo({ { "other" } }, false)
         vim.notify("vim.pack: done", vim.log.levels.INFO)
         vim.notify("other", vim.log.levels.INFO)
     end)
@@ -381,8 +381,8 @@ end
 -- At UIEnter, not VimEnter, as with a terminal UI that is the same time.
 function T.the_startup_time_is_recorded_at_ui_enter()
     startup.start()
-    vim.api.nvim_exec_autocmds("VimEnter", {})
-    vim.api.nvim_exec_autocmds("UIEnter", {})
+    vim.api.nvim_exec_autocmds("VimEnter")
+    vim.api.nvim_exec_autocmds("UIEnter")
     assert(startup.times.UIEnter and not startup.times.VimEnter, vim.inspect(startup.times))
 end
 
@@ -831,7 +831,7 @@ function T.pack_add_remote_runs_configs_and_defer_remote_waits_for_vim_enter()
     assert(ok, err)
     assert(vim.deep_equal(ran, { "dep", "parent" }), vim.inspect(ran))
     assert(#added == 2, vim.inspect(added))
-    vim.api.nvim_exec_autocmds("VimEnter", {})
+    vim.api.nvim_exec_autocmds("VimEnter")
     local done = vim.wait(1000, function()
         return #ran == 3
     end, 5)
@@ -925,7 +925,7 @@ function T.pack_defer_local_loads_rtp_immediately_and_defers_config()
         vim.tbl_contains(vim.opt.runtimepath:get(), dir) and not configured,
         vim.inspect(configured)
     )
-    vim.api.nvim_exec_autocmds("VimEnter", {})
+    vim.api.nvim_exec_autocmds("VimEnter")
     assert(
         vim.wait(1000, function()
             return configured

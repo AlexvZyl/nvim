@@ -660,7 +660,7 @@ function Buffer:draw_deleted_lines()
     end
     -- By row and content.
     local existing, drawn = {}, {}
-    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, deleted_namespace, 0, -1, {})) do
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, deleted_namespace, 0, -1)) do
         existing[mark[2] .. self.deleted_marks[mark[1]]] = mark[1]
     end
     local line_count = vim.api.nvim_buf_line_count(bufnr)

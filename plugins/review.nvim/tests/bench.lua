@@ -349,7 +349,7 @@ bench("threads move", 200, function()
         vim.cmd("normal! 2j")
     end
     vim.cmd("normal! j")
-    vim.api.nvim_exec_autocmds("CursorMoved", {})
+    vim.api.nvim_exec_autocmds("CursorMoved")
 end)
 assert(require("review.forge.state").open_thread == nil, "stepped into a thread")
 vim.cmd("normal! 1500Gzz")

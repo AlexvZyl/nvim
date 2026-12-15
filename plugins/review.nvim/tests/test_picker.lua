@@ -246,7 +246,7 @@ function T.the_threads_picker_previews_the_thread()
     local placeholder_hl =
         vim.api.nvim_get_hl(preview_namespace, { name = "ReviewThreadPlaceholder" })
     local id = vim.api.nvim_create_namespace("review_thread_preview")
-    local highlights = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1, {})
+    local highlights = vim.api.nvim_buf_get_extmarks(preview_buf, id, 0, -1)
     -- Turning off line numbers a config turns on once the previewer loaded, like after telescope's event.
     vim.wo[preview_win].number = true
     vim.api.nvim_exec_autocmds("User", { pattern = "TelescopePreviewerLoaded" })

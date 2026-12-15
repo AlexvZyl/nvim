@@ -98,7 +98,7 @@ function M.apply(bufnr)
             if ns then
                 local before, now = restyled[bufnr][ns] or {}, {}
                 restyled[bufnr][ns] = now
-                for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})) do
+                for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1)) do
                     -- Only marks on changed lines, or restyled before.
                     local line_group = changed_lines[mark[2] + 1]
                     now[mark[1]] = line_group and true or nil

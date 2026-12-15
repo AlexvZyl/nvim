@@ -65,7 +65,7 @@ vim.lsp.get_clients = function(_)
 end
 bench("render", 5000, statusline.render)
 bench("draw", 5000, function()
-    vim.api.nvim_eval_statusline(vim.o.statusline, {})
+    vim.api.nvim_eval_statusline(vim.o.statusline)
 end)
 -- The first render after the diagnostics changed counts them again.
 bench("recount", 500, function()

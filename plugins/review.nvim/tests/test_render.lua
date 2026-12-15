@@ -333,7 +333,7 @@ function T.stopping_clears_the_buffers()
     setup()
     local buf = vim.api.nvim_get_current_buf()
     require("review").stop()
-    local left = vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1, {})
+    local left = vim.api.nvim_buf_get_extmarks(buf, -1, 0, -1)
     assert(#left == 0, vim.inspect(left))
 end
 

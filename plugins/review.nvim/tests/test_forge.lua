@@ -2926,7 +2926,7 @@ function T.j_through_a_long_comment_shows_all_its_rows()
         local winid = vim.api.nvim_get_current_win()
         if winid ~= main then
             local height = vim.api.nvim_win_get_height(winid)
-            local needed = vim.api.nvim_win_text_height(winid, {}).all
+            local needed = vim.api.nvim_win_text_height(winid).all
             if needed > height then
                 table.insert(cut, { line = vim.fn.line("."), height = height, needed = needed })
             end

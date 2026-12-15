@@ -137,7 +137,7 @@ function T.the_width_is_in_columns_or_a_ratio_kept_as_the_editor_resizes()
     local _, ratio = setup()
     local quarter = vim.api.nvim_win_get_width(ratio)
     vim.o.columns = 100
-    vim.api.nvim_exec_autocmds("VimResized", {})
+    vim.api.nvim_exec_autocmds("VimResized")
     local resized = vim.api.nvim_win_get_width(ratio)
     options.width = 60
     teardown()

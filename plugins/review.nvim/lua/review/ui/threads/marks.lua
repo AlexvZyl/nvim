@@ -381,7 +381,7 @@ end
 -- Every thread of the buffer with its line, in the order they show.
 function M.threads_in(bufnr)
     local threads = {}
-    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.namespace, 0, -1, {})) do
+    for _, found in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, M.namespace, 0, -1)) do
         for _, rail in ipairs((rails_by_mark[bufnr] or {})[found[1]] or {}) do
             table.insert(threads, { line = found[2] + 1, thread = rail.thread })
         end
@@ -399,8 +399,7 @@ local function next_frame()
             for _, found in ipairs(rails) do
                 if state.drafts:sending_in(found.thread) and vim.api.nvim_buf_is_valid(bufnr) then
                     spinning = true
-                    local row =
-                        vim.api.nvim_buf_get_extmark_by_id(bufnr, M.namespace, mark_id, {})[1]
+                    local row = vim.api.nvim_buf_get_extmark_by_id(bufnr, M.namespace, mark_id)[1]
                     if row then
                         draw_line(bufnr, row + 1, rails, mark_id)
                     end

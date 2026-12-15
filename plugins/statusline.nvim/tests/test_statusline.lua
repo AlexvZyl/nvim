@@ -25,7 +25,7 @@ end
 function T.setup_sets_one_global_statusline()
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { "text" })
     assert(vim.o.laststatus == 3, vim.o.laststatus)
-    local drawn = vim.api.nvim_eval_statusline(vim.o.statusline, {}).str
+    local drawn = vim.api.nvim_eval_statusline(vim.o.statusline).str
     assert(drawn:find("NORMAL", 1, true) and drawn:find("1:1", 1, true), drawn)
 end
 
@@ -39,7 +39,7 @@ function T.the_mode_shows_with_its_highlight()
         normal
     )
     -- Its width as drawn.
-    local segment = vim.api.nvim_eval_statusline(normal, {}).str:match("^.-NORMAL ")
+    local segment = vim.api.nvim_eval_statusline(normal).str:match("^.-NORMAL ")
     assert(statusline.mode_width() == vim.fn.strdisplaywidth(segment), segment)
     assert(
         insert:find("%#StatuslineModeInsert# ", 1, true) and insert:find("INSERT", 1, true),

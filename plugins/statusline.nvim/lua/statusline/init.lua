@@ -29,7 +29,7 @@ end
 
 -- Columns the mode takes on the left, for what is drawn over the rest of the statusline.
 function M.mode_width()
-    return vim.api.nvim_eval_statusline(mode_segment(modes.current()), {}).width
+    return vim.api.nvim_eval_statusline(mode_segment(modes.current())).width
 end
 
 function M.render()

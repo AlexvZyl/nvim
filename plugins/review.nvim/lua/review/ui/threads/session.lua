@@ -215,7 +215,7 @@ function Session:rows()
     end
     return self.winid
         and vim.api.nvim_win_is_valid(self.winid)
-        and vim.api.nvim_win_text_height(self.winid, {}).all + (self:cursor_wraps() and 1 or 0)
+        and vim.api.nvim_win_text_height(self.winid).all + (self:cursor_wraps() and 1 or 0)
 end
 
 function Session:text()

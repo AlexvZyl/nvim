@@ -115,6 +115,7 @@ M.load = guarded(function(on_loaded, has_it)
         if reason then
             state.found = nil
         end
+        state.approved = not reason and state.integration.approved == true or false
         locate.forget_missing()
         for _, thread in ipairs(state.threads) do
             if not thread.resolved then
@@ -255,7 +256,8 @@ function M.reset()
     marks.clear()
     locate.clear()
     state.drafts:wipe()
-    state.threads, state.missing_reason, state.open_counts, state.found = {}, nil, {}, nil
+    state.threads, state.missing_reason, state.open_counts, state.found, state.approved =
+        {}, nil, {}, nil, false
     state.checked = false
     state.drafts, state.new_threads = Drafts.new(), {}
 end
@@ -409,6 +411,36 @@ M.submit = guarded(function(event, body)
                 return progress:done(reason, vim.log.levels.WARN)
             end
             progress:done("Submitted the review: " .. event)
+            M.load()
+        end)
+    )
+    if not ok then
+        progress:done()
+        error(err, 0)
+    end
+end)
+
+M.approve = guarded(function(body)
+    if not state.integration.approve then
+        return warn("Approving is not supported by this integration")
+    end
+    local approving = state.generation
+    local target = state.found and " " .. state.found or ""
+    local progress = state.progress("Approving" .. target)
+    local ok, err = pcall(
+        state.integration.approve,
+        state.integration,
+        body or "",
+        guarded(function(approved, reason)
+            if approving ~= state.generation then
+                return
+            end
+            if not approved then
+                return progress:done(reason, vim.log.levels.WARN)
+            end
+            state.approved = true
+            require("review.ui.panel").refresh()
+            progress:done("Approved" .. target)
             M.load()
         end)
     )

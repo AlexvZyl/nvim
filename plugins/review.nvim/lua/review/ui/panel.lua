@@ -808,8 +808,18 @@ function M.winbar()
     end
     local total_weight = session.total_progress_weight
     local branches = ("%s  %s"):format(session.branch, session.base_ref)
+    local forge = package.loaded["review.forge.state"]
+    local approved_icon, approved_hl = "", nil
+    if forge and forge.found then
+        approved_icon = forge.approved and config.options.forge.approved_icon
+            or config.options.forge.unapproved_icon
+        approved_hl = forge.approved and "ReviewPanelApproved" or "ReviewPanelUnapproved"
+    end
+    local approved_text = approved_icon ~= "" and approved_icon .. " " or ""
+    local approved = approved_icon ~= "" and ("%%#%s#%s%%* "):format(approved_hl, approved_icon)
+        or ""
     if total_weight == 0 and remaining == 0 then
-        return branches:gsub("%%", "%%%%") .. "%=" .. FULL .. " "
+        return branches:gsub("%%", "%%%%") .. "%=" .. approved .. FULL .. " "
     end
     -- 100% only once no files are left.
     local done = remaining == 0
@@ -823,11 +833,17 @@ function M.winbar()
         or percent == 0 and EMPTY
         or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
     local progress = config.options.percent and ("%d%%%% %s"):format(percent, icon) or icon
-    if vim.fn.strdisplaywidth(branches .. progress) + 7 > vim.api.nvim_win_get_width(0) then
+    local progress_width = vim.fn.strdisplaywidth(
+        config.options.percent and ("%d%% %s"):format(percent, icon) or icon
+    )
+    if
+        vim.fn.strdisplaywidth(branches .. approved_text) + progress_width + 7
+        > vim.api.nvim_win_get_width(0)
+    then
         branches = " " .. session.base_ref
     end
     -- Escaped, as git allows % in a ref.
-    return branches:gsub("%%", "%%%%") .. "%=" .. progress .. " "
+    return branches:gsub("%%", "%%%%") .. "%=" .. approved .. progress .. " "
 end
 
 local function tree(list)

@@ -45,6 +45,8 @@ require("review").setup({
         pending_icon = "\u{f11bf}", -- Then with a comment in your pending review.
         outdated_icon = "\u{f0817}", -- Then on outdated ones, whose line changed since.
         local_icon = "\u{f0182}", -- Then on ones started here and not posted.
+        approved_icon = "\u{f0513}", -- In the panel's winbar beside progress when you approved the request.
+        unapproved_icon = "\u{f0514}", -- In the panel's winbar beside progress when you have not approved it.
     },
     viewed = {
         enabled = true, -- A window under the panel listing reviewed files. Marking one there brings it back.
@@ -77,6 +79,7 @@ require("review").setup({
 | `:ReviewThreads` | `require("review").threads()` | Lists the threads in the quickfix list. |
 | `:ReviewReply` | `require("review").reply()` | Writes a reply to the thread the cursor is in or on the line of, Enter in normal mode posts it, q keeps the draft. |
 | `:ReviewComment` | `require("review").comment()` | Starts a thread on the cursor line, Enter in normal mode posts it, q keeps the draft, or drops it when empty. |
+| `:ReviewApprove [body]` | `require("review").approve(body)` | Approves the pull or merge request, with an optional comment body. |
 | `:ReviewSubmit [event] [body]` | `require("review").submit(event, body)` | Submits the pending review as `comment`, `approve` or `request_changes`, with `comment_mode = "review"` on GitHub or GitLab. |
 | - | `require("review").toggle_threads()` | Shows or hides the threads. |
 | - | `require("review").next_thread()` / `prev_thread()` | Steps to the start of the next or previous thread, like `]m`, the one the cursor is in too. |

@@ -431,6 +431,7 @@ function T.glab_threads_are_the_merge_requests_on_new_lines()
             { id = "d2", notes = { glab_note(3, "them", "Removed", { new_path = "b.lua" }) } },
             { id = "d3", notes = { glab_note(4, "them", "General") } },
         },
+        { approved = false, approved_by = {} },
     })
     local threads, reason = unpack(called(function(callback)
         glab:threads("feature", "main", callback)
@@ -486,6 +487,7 @@ function T.glab_writes_notes_and_discussions()
         { username = "me" },
         { { iid = 5 } },
         {},
+        { approved = false, approved_by = {} },
         note,
         merge,
         { id = "d9", notes = { note } },
@@ -511,14 +513,14 @@ function T.glab_writes_notes_and_discussions()
     end)[1]
     local discussions = "projects/:id/merge_requests/5/discussions"
     assert(
-        has(commands[4], discussions .. "/d1/notes") and has(commands[4], "body=Thanks"),
-        vim.inspect(commands[4])
+        has(commands[5], discussions .. "/d1/notes") and has(commands[5], "body=Thanks"),
+        vim.inspect(commands[5])
     )
-    assert(has(commands[5], "projects/:id/merge_requests/5"), vim.inspect(commands[5]))
-    local position = vim.iter(commands[6]):find(function(arg)
+    assert(has(commands[6], "projects/:id/merge_requests/5"), vim.inspect(commands[6]))
+    local position = vim.iter(commands[7]):find(function(arg)
         return arg:match("^position=")
     end)
-    assert(position, vim.inspect(commands[6]))
+    assert(position, vim.inspect(commands[7]))
     assert(
         vim.deep_equal(vim.json.decode(position:sub(#"position=" + 1)), {
             position_type = "text",
@@ -532,10 +534,10 @@ function T.glab_writes_notes_and_discussions()
         position
     )
     assert(
-        has(commands[7], "PUT") and has(commands[7], discussions .. "/d1/notes/2"),
-        vim.inspect(commands[7])
+        has(commands[8], "PUT") and has(commands[8], discussions .. "/d1/notes/2"),
+        vim.inspect(commands[8])
     )
-    assert(has(commands[8], "DELETE"), vim.inspect(commands[8]))
+    assert(has(commands[9], "DELETE"), vim.inspect(commands[9]))
     assert(
         reply.id == 11 and started.id == "d9" and deleted == true,
         vim.inspect({ reply, started, deleted })
@@ -548,6 +550,7 @@ function T.glab_threads_have_our_draft_notes_in_review_mode()
         { username = "me" },
         { { iid = 5 } },
         { { id = "d1", notes = { glab_note(1, "them", "Why?", glab_position("a.lua", 3)) } } },
+        { approved = false, approved_by = {} },
         {
             { id = 21, discussion_id = "d1", note = "Pending reply" },
             { id = 22, note = "Pending thread", position = glab_position("a.lua", 4) },
@@ -557,7 +560,7 @@ function T.glab_threads_have_our_draft_notes_in_review_mode()
     local threads = called(function(callback)
         glab:threads("feature", "main", callback)
     end)[1]
-    assert(has(commands[4], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[4]))
+    assert(has(commands[5], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[5]))
     assert(#threads == 2, vim.inspect(threads))
     local reply = threads[1].comments[2]
     assert(
@@ -579,6 +582,7 @@ function T.glab_draft_notes_are_of_the_merge_request_found_while_another_load_ru
         { username = "me" },
         { { iid = 5 } },
         {},
+        { approved = false, approved_by = {} },
         {},
     }, { comment_mode = "review" })
     local run = glab.run
@@ -591,7 +595,7 @@ function T.glab_draft_notes_are_of_the_merge_request_found_while_another_load_ru
     local threads, reason = unpack(called(function(callback)
         glab:threads("feature", "main", callback)
     end))
-    assert(has(commands[4], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[4]))
+    assert(has(commands[5], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[5]))
     assert(threads and #threads == 0, vim.inspect({ threads, reason }))
 end
 
@@ -603,6 +607,7 @@ function T.glab_writes_draft_notes_and_publishes_them_in_review_mode()
         { username = "me" },
         { { iid = 5 } },
         {},
+        { approved = false, approved_by = {} },
         {},
         { id = 21, discussion_id = "d1", note = "Thanks" },
         merge,
@@ -642,46 +647,46 @@ function T.glab_writes_draft_notes_and_publishes_them_in_review_mode()
     end)
     local drafts = "projects/:id/merge_requests/5/draft_notes"
     assert(
-        has(commands[5], drafts)
-            and has(commands[5], "note=Thanks")
-            and has(commands[5], "in_reply_to_discussion_id=d1"),
-        vim.inspect(commands[5])
+        has(commands[6], drafts)
+            and has(commands[6], "note=Thanks")
+            and has(commands[6], "in_reply_to_discussion_id=d1"),
+        vim.inspect(commands[6])
     )
     assert(
-        has(commands[7], drafts)
-            and has(commands[7], "note=New")
-            and vim.iter(commands[7]):any(function(arg)
+        has(commands[8], drafts)
+            and has(commands[8], "note=New")
+            and vim.iter(commands[8]):any(function(arg)
                 return arg:match("^position=")
             end),
-        vim.inspect(commands[7])
-    )
-    assert(
-        has(commands[8], "PUT")
-            and has(commands[8], drafts .. "/22")
-            and has(commands[8], "note=Changed"),
         vim.inspect(commands[8])
     )
     assert(
-        has(commands[9], "DELETE") and has(commands[9], drafts .. "/22"),
+        has(commands[9], "PUT")
+            and has(commands[9], drafts .. "/22")
+            and has(commands[9], "note=Changed"),
         vim.inspect(commands[9])
     )
     assert(
-        has(commands[10], drafts .. "/bulk_publish") and has(commands[10], "note=LGTM"),
+        has(commands[10], "DELETE") and has(commands[10], drafts .. "/22"),
         vim.inspect(commands[10])
     )
-    assert(has(commands[11], "projects/:id/merge_requests/5/approve"), vim.inspect(commands[11]))
     assert(
-        has(commands[12], drafts .. "/bulk_publish")
-            and has(commands[12], "note=Split it")
-            and has(commands[12], "reviewer_state=requested_changes"),
-        vim.inspect(commands[12])
+        has(commands[11], drafts .. "/bulk_publish") and has(commands[11], "note=LGTM"),
+        vim.inspect(commands[11])
     )
+    assert(has(commands[12], "projects/:id/merge_requests/5/approve"), vim.inspect(commands[12]))
     assert(
         has(commands[13], drafts .. "/bulk_publish")
-            and not vim.iter(commands[13]):any(function(arg)
+            and has(commands[13], "note=Split it")
+            and has(commands[13], "reviewer_state=requested_changes"),
+        vim.inspect(commands[13])
+    )
+    assert(
+        has(commands[14], drafts .. "/bulk_publish")
+            and not vim.iter(commands[14]):any(function(arg)
                 return arg:match("^note=")
             end),
-        vim.inspect(commands[13])
+        vim.inspect(commands[14])
     )
     assert(reply.id == 21 and reply.draft and reply.author == "me", vim.inspect(reply))
     assert(started.id == "draft:22" and started.draft, vim.inspect(started))
@@ -700,7 +705,7 @@ function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
     local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
     local discussion = { id = "d9", notes = { note } }
     local glab, commands =
-        faked("glab", { { username = "me" }, { merge }, {}, merge, discussion, merge, discussion })
+        faked("glab", { { username = "me" }, { merge }, {}, {}, merge, discussion, merge, discussion })
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)
@@ -726,7 +731,7 @@ function T.glab_says_where_a_refused_thread_was()
     local refs = { base_sha = "base1234567", start_sha = "s", head_sha = "head1234567" }
     local merge = { iid = 5, diff_refs = refs }
     local glab =
-        faked("glab", { { username = "me" }, { merge }, {}, merge, { nil, "glab failed: 400" } })
+        faked("glab", { { username = "me" }, { merge }, {}, {}, merge, { nil, "glab failed: 400" } })
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)

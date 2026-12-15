@@ -104,7 +104,7 @@ function Glab:threads(branch, base, callback, on_found)
             end
             local merge = found[1]
             if not merge then
-                self.merge = nil
+                self.merge, self.approved = nil, false
                 return callback(nil, "No merge request from " .. branch .. " into " .. base)
             end
             self.merge = { iid = merge.iid }
@@ -114,21 +114,43 @@ function Glab:threads(branch, base, callback, on_found)
             local discussions = ("projects/:id/merge_requests/%d/discussions?per_page=100"):format(
                 merge.iid
             )
-            self:run(api(discussions), function(result, discussions_reason)
-                if not result then
-                    return callback(nil, discussions_reason)
+            local approvals = ("projects/:id/merge_requests/%d/approvals"):format(merge.iid)
+            local threads_result, threads_reason, threads_done, approvals_done
+            local function finish()
+                if not (threads_done and approvals_done) then
+                    return
                 end
-                local threads = {}
-                for _, discussion in ipairs(result) do
-                    local thread = thread_of(discussion)
-                    if thread then
-                        table.insert(threads, thread)
-                    end
+                if not threads_result then
+                    return callback(nil, threads_reason)
                 end
                 if self.comment_mode == "review" then
-                    return self:with_drafts(merge.iid, threads, callback)
+                    return self:with_drafts(merge.iid, threads_result, callback)
                 end
-                callback(threads)
+                callback(threads_result)
+            end
+            self:run(api(discussions), function(result, discussions_reason)
+                if result then
+                    threads_result = {}
+                    for _, discussion in ipairs(result) do
+                        local thread = thread_of(discussion)
+                        if thread then
+                            table.insert(threads_result, thread)
+                        end
+                    end
+                else
+                    threads_reason = discussions_reason
+                end
+                threads_done = true
+                finish()
+            end)
+            self:run(api(approvals), function(result)
+                self.approved = result
+                        and vim.iter(result.approved_by or {}):any(function(entry)
+                            return entry.user and entry.user.username == self.author
+                        end)
+                    or false
+                approvals_done = true
+                finish()
             end)
         end)
     end)
@@ -342,6 +364,29 @@ function Glab:submit(event, body, callback)
             end
         )
     end)
+end
+
+function Glab:approve(body, callback)
+    local endpoint = self:merge_endpoint(callback, "/approve")
+    if not endpoint then
+        return
+    end
+    local function approve()
+        self:run(api("-X", "POST", endpoint), function(approved, why)
+            callback(approved and true, why)
+        end)
+    end
+    if body ~= "" then
+        local notes = self:merge_endpoint(callback, "/notes")
+        return notes
+            and self:run(api("-X", "POST", notes, "-f", "body=" .. body), function(posted, reason)
+                if not posted then
+                    return callback(nil, reason)
+                end
+                approve()
+            end)
+    end
+    approve()
 end
 
 return Glab

@@ -4346,4 +4346,145 @@ function T.glab_and_gh_resolve_call_their_endpoints()
     )
 end
 
+function T.approve_approves_the_pull_request()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local git_dir = vim.trim(h.git("rev-parse", "--absolute-git-dir"))
+    local function request()
+        return Mock.read(git_dir .. "/review/mock-forge.json").requests[1]
+    end
+    require("review").approve("LGTM")
+    vim.wait(1000, function()
+        return request().approved == true
+    end)
+    local stored = request()
+    local panel = require("review.ui.panel")
+    local bar_approved = panel.winbar()
+    finish()
+    local icon = config.options.forge.approved_icon
+    assert(stored.approved == true and stored.approval_body == "LGTM", vim.inspect(stored))
+    assert(bar_approved:find("%#ReviewPanelApproved#" .. icon .. "%*", 1, true), bar_approved)
+end
+
+function T.winbar_shows_approved_icon_only_when_approved_by_us()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    review({ thread(3, "Why?") })
+    local panel = require("review.ui.panel")
+    local before = panel.winbar()
+    finish()
+    local unapproved = config.options.forge.unapproved_icon
+    assert(before:find("%#ReviewPanelUnapproved#" .. unapproved .. "%*", 1, true), before)
+    assert(not before:find(config.options.forge.approved_icon, 1, true), before)
+
+    local Glab = require("review.forge.integrations.glab")
+    local Gh = require("review.forge.integrations.gh")
+    local glab_states = {}
+    for _, approver in ipairs({ "other", "me" }) do
+        local glab = Glab.new({})
+        glab.run = function(_, cmd, cb)
+            local ep = cmd[3]
+            if ep == "user" then
+                cb({ username = "me" })
+            elseif ep:find("merge_requests%?", 1) then
+                cb({ { iid = 7 } })
+            elseif ep:find("/approvals$", 1) then
+                cb({ approved = true, approved_by = { { user = { username = approver } } } })
+            else
+                cb({})
+            end
+        end
+        glab:threads("br", "dev", function() end)
+        table.insert(glab_states, glab.approved)
+    end
+    local gh_states = {}
+    for _, author in ipairs({ "other", "me" }) do
+        local gh = Gh.new({})
+        gh.run = function(_, _, cb)
+            cb({
+                data = {
+                    viewer = { login = "me" },
+                    repository = {
+                        pullRequests = {
+                            nodes = {
+                                {
+                                    id = "PR_1",
+                                    number = 1,
+                                    headRefOid = "abc",
+                                    latestReviews = {
+                                        nodes = {
+                                            { author = { login = author }, state = "APPROVED" },
+                                        },
+                                    },
+                                    reviewThreads = { nodes = {} },
+                                },
+                            },
+                        },
+                    },
+                },
+            })
+        end
+        gh:threads("br", "dev", function() end)
+        table.insert(gh_states, gh.approved)
+    end
+    assert(vim.deep_equal(glab_states, { false, true }), vim.inspect(glab_states))
+    assert(vim.deep_equal(gh_states, { false, true }), vim.inspect(gh_states))
+end
+
+function T.glab_and_gh_approve_call_their_endpoints()
+    local Glab = require("review.forge.integrations.glab")
+    local Gh = require("review.forge.integrations.gh")
+    local commands = {}
+    local glab = Glab.new({})
+    glab.merge = { iid = 7 }
+    glab.run = function(_, cmd, cb)
+        table.insert(commands, cmd)
+        cb(true)
+    end
+    local glab_ok
+    glab:approve("", function(ok)
+        glab_ok = ok
+    end)
+    glab:approve("LGTM", function() end)
+    local gh = Gh.new({})
+    gh.pull = { id = "PR_1", number = 1, head = "abc" }
+    gh.run = function(_, cmd, cb)
+        table.insert(commands, cmd)
+        if cmd[5]:find("reviews(", 1, true) then
+            cb({ data = { node = { reviews = { nodes = {} } } } })
+        else
+            cb({ data = {} })
+        end
+    end
+    local gh_ok
+    gh:approve("LGTM", function(ok)
+        gh_ok = ok
+    end)
+    assert(glab_ok and gh_ok)
+    assert(
+        vim.deep_equal(
+            commands[1],
+            { "glab", "api", "-X", "POST", "projects/:id/merge_requests/7/approve" }
+        ),
+        vim.inspect(commands[1])
+    )
+    assert(
+        vim.deep_equal(
+            commands[2],
+            { "glab", "api", "-X", "POST", "projects/:id/merge_requests/7/notes", "-f", "body=LGTM" }
+        )
+            and vim.deep_equal(
+                commands[3],
+                { "glab", "api", "-X", "POST", "projects/:id/merge_requests/7/approve" }
+            ),
+        vim.inspect({ commands[2], commands[3] })
+    )
+    assert(
+        commands[5][5]:find("addPullRequestReview", 1, true)
+            and commands[5][5]:find("event: APPROVE", 1, true)
+            and commands[5][7] == "pull=PR_1"
+            and commands[5][9] == "body=LGTM",
+        vim.inspect(commands[5])
+    )
+end
+
 return T

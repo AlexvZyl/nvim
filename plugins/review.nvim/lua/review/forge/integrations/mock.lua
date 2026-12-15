@@ -69,12 +69,14 @@ function Mock:threads(branch, base, callback, on_found)
     for _, request in ipairs(state.requests) do
         if request.branch == branch and (request.base == nil or request.base == base) then
             self.request_id = request.id
+            self.approved = request.approved == true
             if on_found then
                 on_found("pull request " .. request.id)
             end
             return later(callback, request.threads)
         end
     end
+    self.approved = false
     later(callback, nil, "No pull request from " .. branch .. " into " .. base)
 end
 
@@ -178,6 +180,21 @@ function Mock:resolve(thread, resolved, callback)
             end
         end
         return nil, "No thread " .. tostring(thread.id)
+    end)
+end
+
+function Mock:approve(body, callback)
+    self:change(callback, function(state)
+        for _, request in ipairs(state.requests) do
+            if request.id == self.request_id then
+                request.approved = true
+                if body ~= "" then
+                    request.approval_body = body
+                end
+                return true
+            end
+        end
+        return nil, "No pull request loaded"
     end)
 end
 

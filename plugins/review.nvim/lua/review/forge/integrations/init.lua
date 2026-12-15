@@ -11,7 +11,9 @@
 
 ---@class review.Integration
 ---@field author string? Who our comments are by, so they can be edited
+---@field approved boolean? Whether we approved the loaded pull or merge request
 ---@field submit fun(self: review.Integration, event: string, body: string, callback: fun(submitted: boolean?, reason: string?))? Submits our pending review, where the forge has them
+---@field approve fun(self: review.Integration, body: string, callback: fun(approved: boolean?, reason: string?))? Approves the pull or merge request
 local Integration = {}
 Integration.__index = Integration
 

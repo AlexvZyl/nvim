@@ -18,6 +18,12 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
         id
         number
         headRefOid
+        latestReviews(first: 100) {
+          nodes {
+            author { login }
+            state
+          }
+        }
         reviewThreads(first: 100) {
           nodes {
             id
@@ -106,10 +112,15 @@ function Gh:threads(branch, base, callback, on_found)
         self.author = data.viewer and data.viewer.login
         local pull = (((data.repository or {}).pullRequests or {}).nodes or {})[1]
         if not pull then
-            self.pull = nil
+            self.pull, self.approved = nil, false
             return callback(nil, "No pull request from " .. branch .. " into " .. base)
         end
         self.pull = { id = pull.id, number = pull.number, head = pull.headRefOid }
+        self.approved = vim.iter((pull.latestReviews or {}).nodes or {}):any(function(review)
+            return review.author
+                and review.author.login == self.author
+                and review.state == "APPROVED"
+        end)
         -- With its threads in the same query.
         if on_found then
             on_found("pull request #" .. pull.number)
@@ -174,6 +185,13 @@ mutation($review: ID!, $event: PullRequestReviewEvent!, $body: String!) {
   }
 }
 ]]
+local APPROVE = [[
+mutation($pull: ID!, $body: String!) {
+  addPullRequestReview(input: { pullRequestId: $pull, event: APPROVE, body: $body }) {
+    clientMutationId
+  }
+}
+]]
 
 local function graphql(query, ...)
     return api("graphql", "-f", "query=" .. query, ...)
@@ -226,6 +244,36 @@ function Gh:submit(event, body, callback)
         self:run(command, function(result, why)
             callback(result and true, why)
         end)
+    end, true)
+end
+
+function Gh:approve(body, callback)
+    self:pending_review(function(review, reason)
+        if review then
+            return self:run(
+                graphql(
+                    SUBMIT,
+                    "-f",
+                    "review=" .. review,
+                    "-f",
+                    "event=APPROVE",
+                    "-f",
+                    "body=" .. body
+                ),
+                function(result, why)
+                    callback(result and true, why)
+                end
+            )
+        end
+        if reason ~= "No pending review to submit" then
+            return callback(nil, reason)
+        end
+        self:run(
+            graphql(APPROVE, "-f", "pull=" .. self.pull.id, "-f", "body=" .. body),
+            function(result, why)
+                callback(result and true, why)
+            end
+        )
     end, true)
 end
 

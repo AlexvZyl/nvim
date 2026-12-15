@@ -72,6 +72,8 @@ local defaults = {
         pending_icon = "\u{f11bf}",
         outdated_icon = "\u{f0817}",
         local_icon = "\u{f0182}",
+        approved_icon = "\u{f0513}",
+        unapproved_icon = "\u{f0514}",
     },
     -- A window under the panel listing the reviewed files, where marking reviewed brings them back. height is in
     -- rows, or below 1 a ratio of the panel's column.
@@ -122,6 +124,8 @@ function M.set_highlights()
         ReviewPanelDeleted = { strikethrough = true },
         ReviewThread = "DiagnosticVirtualLinesInfo",
         ReviewPanelThreads = "DiagnosticInfo",
+        ReviewPanelApproved = "WinBar",
+        ReviewPanelUnapproved = "WinBar",
         ReviewThreadAuthor = "Title",
         ReviewThreadPlaceholder = "Comment",
         ReviewThreadTime = "Comment",

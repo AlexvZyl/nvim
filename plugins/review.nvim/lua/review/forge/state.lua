@@ -5,6 +5,7 @@
 ---@field new_threads review.Thread[] Started here and not sent yet, without comments
 ---@field missing_reason string? Why there are no threads, like no pull request
 ---@field found string? The name of the pull request last found, said once
+---@field approved boolean Whether we approved the pull or merge request
 ---@field checked boolean? Whether a load came back, as only the first shows its progress
 ---@field open_counts table<string, integer> Unresolved threads by repo path, outdated ones too, for the panel
 ---@field shown boolean Toggled off hides the marks. Kept across reviews
@@ -17,6 +18,7 @@ local M = {
     threads = {},
     new_threads = {},
     open_counts = {},
+    approved = false,
     shown = true,
     drafts = require("review.forge.drafts").new(),
     cursors = {},

@@ -29,11 +29,11 @@ local function delete_buffer()
     vim.cmd([[:bdelete]])
 end
 
-local function toggle_oil()
-    if U.current_buffer_filetype() == "oil" then
+local function toggle_directory()
+    if U.current_buffer_filetype() == "directory" then
         pcall(vim.api.nvim_command, "b#")
     else
-        vim.cmd("Oil")
+        vim.cmd("edit %:p:h")
     end
 end
 
@@ -117,6 +117,7 @@ function M.native()
         require("alex.native.git").show_line_commit()
     end, default_settings)
     keymap(n, "<leader>i", "<Cmd>Inspect<CR>", default_settings)
+    keymap(n, "<leader>e", toggle_directory)
     keymap(n, "<Esc>", "<Cmd>noh<CR>", allow_remap)
     keymap(n_v, "<C-e>", "j<C-e>", default_settings)
     keymap(n_v, "<C-y>", "k<C-y>", default_settings)
@@ -144,19 +145,6 @@ function M.native()
     -- HACK: Don't copy selected region back into registers.
     vim.keymap.set(v, "p", '"_dP', default_settings)
     vim.keymap.set(v, "P", '"_dP', default_settings)
-end
-
-function M.oil()
-    keymap(n, "<leader>e", function()
-        toggle_oil()
-    end)
-    require("oil").setup({
-        keymaps = {
-            ["<CR>"] = "actions.select",
-            ["-"] = "actions.parent",
-        },
-        use_default_keymaps = false,
-    })
 end
 
 function M.editing()

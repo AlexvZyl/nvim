@@ -6,10 +6,10 @@ return {
     netrw = { icon = "", name = "Netrw" },
     checkhealth = { icon = "󰋠", name = "Healthcheck" },
     terminal = { icon = "", name = "Terminal" },
-    oil = {
+    directory = {
         icon = " ",
         name = function()
-            return (vim.fn.expand("%"):gsub("oil://", ""))
+            return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":~")
         end,
     },
     man = {

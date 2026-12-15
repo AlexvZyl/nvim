@@ -62,9 +62,9 @@ vim.bo.filetype = "help"
 bench("get help", 5000, winbar.get_winbar)
 vim.bo.filetype = "checkhealth"
 bench("get bar", 5000, winbar.get_winbar)
-vim.bo.filetype = "oil"
-vim.api.nvim_buf_set_name(0, "oil:///tmp/dir/")
-bench("get oil", 5000, winbar.get_winbar)
+vim.bo.filetype = "directory"
+vim.api.nvim_buf_set_name(0, "/tmp/dir/")
+bench("get directory", 5000, winbar.get_winbar)
 vim.bo.filetype = "excluded"
 bench("set excluded", 5000, winbar.set_winbar)
 

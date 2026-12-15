@@ -39,11 +39,6 @@ pack.add_remote({
     { "neovim/nvim-lspconfig", dep = true },
 })
 
--- Eager only for a directory like `nvim .`, which it opens.
-local opens_directory = vim.fn.argc() > 0 and vim.fn.isdirectory(vim.fn.argv(0)) == 1
-local add_oil = opens_directory and pack.add_remote or pack.defer_remote
-add_oil({ { "stevearc/oil.nvim", config = config("oil-nvim") } })
-
 pack.defer_remote({
     { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
     { "nvim-treesitter/nvim-treesitter-textobjects", config = config("treesitter-textobjects") },

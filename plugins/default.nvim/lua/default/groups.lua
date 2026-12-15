@@ -139,6 +139,8 @@ return {
         bold = true,
     },
     ReviewThreadPlaceholder = { fg = P.gray2, bg = P.bg_float, italic = true },
+    ReviewThreadButton = { fg = P.fg, bg = P.gray1 },
+    ReviewThreadButtonSelected = { fg = P.bg_dark, bg = P.blue, bold = true },
 
     -- Statusline.
     StatuslineModeNormal = { fg = P.bg_dark, bg = P.blue, bold = true },

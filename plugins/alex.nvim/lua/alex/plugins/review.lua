@@ -9,6 +9,7 @@ require("review").setup({
         times = true,
         comment_mode = "review",
         rail_col = 1,
+        button_edges = " ",
         author_name = function(author)
             if author:lower():match("^group_%d+_bot_%x+$") then
                 return "Review Bot"

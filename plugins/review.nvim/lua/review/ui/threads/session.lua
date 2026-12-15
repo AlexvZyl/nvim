@@ -98,6 +98,7 @@ function Session:draw_buttons()
     local text_group = self.thread.resolved and "ReviewThreadResolved" or "ReviewThreadText"
     local row = Button.row(buttons, {
         selected = self.button,
+        edges = require("review.config").options.forge.button_edges,
         group = "ReviewThreadButton",
         selected_group = "ReviewThreadButtonSelected",
         gap_group = text_group,

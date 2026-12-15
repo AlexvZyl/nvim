@@ -327,6 +327,7 @@ function M.rail(thread, layout)
     local button_row = #buttons > 0
             and Button.row(buttons, {
                 selected = active.button,
+                edges = options.button_edges,
                 group = "ReviewThreadButton",
                 selected_group = "ReviewThreadButtonSelected",
                 gap_group = groups.text,
@@ -433,6 +434,8 @@ function M.rail(thread, layout)
     end
     local buttons_rect
     if button_row then
+        -- Two blank rows match the reply's blank row + header, keeping thread height steady on toggle.
+        add("", groups.text)
         add("", groups.text)
         local row, used = { unpack(rail) }, 0
         for _, chunk in ipairs(button_row.chunks) do

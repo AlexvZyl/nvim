@@ -35,6 +35,7 @@ require("review").setup({
         rail = { left = "▏", right = "▏" }, -- One cell each side, like ▏ on both, ▕ hugging the right edge, or ┃ │ centered.
         rail_col = 0, -- Cells before the rail, like to put it under a statuscolumn's sign.
         border = { top = "", bottom = "" }, -- Repeated across a row above and below each thread, like ━, or "" for none.
+        button_edges = { left = "[", right = "]" }, -- Around thread button labels, or a single string for both sides.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.
         thread_icon = "󰅺",
         synced_icon = "󰄴", -- At a thread's top right when all of it is sent.

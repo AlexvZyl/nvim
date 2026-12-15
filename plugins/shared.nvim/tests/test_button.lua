@@ -50,4 +50,12 @@ function T.write_puts_text_and_highlights_in_buffer()
     assert(#marks == 3 and marks[1][4].hl_group == "BtnSel" and marks[3][4].hl_group == "Btn")
 end
 
+function T.row_uses_configured_edges()
+    local spaced = Button.row({ { id = "a", text = "Reply" } }, { edges = " ", group = "Btn" })
+    local paired =
+        Button.row({ { id = "a", text = "Reply" } }, { edges = { left = "<", right = ">" }, group = "Btn" })
+    assert(spaced.chunks[1][1] == " Reply ", vim.inspect(spaced.chunks))
+    assert(paired.chunks[1][1] == "<Reply>", vim.inspect(paired.chunks))
+end
+
 return T

@@ -2,6 +2,12 @@ local M = {}
 
 function M.row(buttons, opts)
     opts = opts or {}
+    local left, right = "[", "]"
+    if type(opts.edges) == "string" then
+        left, right = opts.edges, opts.edges
+    elseif type(opts.edges) == "table" then
+        left, right = opts.edges.left or opts.edges[1] or "", opts.edges.right or opts.edges[2] or ""
+    end
     local gap = string.rep(" ", opts.gap or 1)
     local gap_width = vim.api.nvim_strwidth(gap)
     local chunks, ranges, col, byte = {}, {}, 0, 0
@@ -11,7 +17,7 @@ function M.row(buttons, opts)
             col = col + gap_width
             byte = byte + #gap
         end
-        local text = "[" .. button.text .. "]"
+        local text = left .. button.text .. right
         local width = vim.api.nvim_strwidth(text)
         local group = button.id == opts.selected and opts.selected_group or opts.group
         table.insert(chunks, { text, group })

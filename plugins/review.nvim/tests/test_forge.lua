@@ -3179,11 +3179,11 @@ function T.threads_on_one_line_are_each_boxed()
             assert(width_of(rail) == width_of(vim.tbl_filter(is_rail, rows[2])), vim.inspect(row))
             assert(vim.deep_equal(rail[1][2], { "Normal", "ReviewThreadRail" }), vim.inspect(row))
             local text = vim.trim(rail[1][1])
-            local char = (i == 1 or i == 9) and "━" or "─"
+            local char = (i == 1 or i == 10) and "━" or "─"
             assert(text:gsub(char, "") == "", text)
         end
     end
-    assert(vim.deep_equal(borders, { 1, 8, 9, 16 }), vim.inspect(borders))
+    assert(vim.deep_equal(borders, { 1, 9, 10, 18 }), vim.inspect(borders))
 end
 
 -- In one mark, so the window is over the rows of the thread it shows.
@@ -4216,7 +4216,8 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local closed_vlines = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
     local closed_prompt = closed_rail.prompt
     local closed_text = row_text(bottom_chunks(3))
-    local blank_above = row_text(closed_vlines[closed_rail.buttons.row - 1])
+    local blank_above_1 = row_text(closed_vlines[closed_rail.buttons.row - 2])
+    local blank_above_2 = row_text(closed_vlines[closed_rail.buttons.row - 1])
     local blank_below = row_text(closed_vlines[closed_rail.buttons.row + 1])
     local draft_text = row_text(bottom_chunks(4))
     vim.api.nvim_set_current_win(main)
@@ -4237,7 +4238,9 @@ function T.buttons_open_reply_and_collapse_when_empty()
     h.input("<CR>")
     local opened_mode = vim.api.nvim_get_mode().mode
     local opened_comment = state.open_thread.comment
-    local opened_buttons = marks.rails_on(buf, 3)[1].buttons
+    local opened_rail = marks.rails_on(buf, 3)[1]
+    local opened_buttons = opened_rail.buttons
+    local steady_height = opened_rail.rows == closed_rail.rows
     h.input("<Esc>k")
     local collapsed_prompt = marks.rails_on(buf, 3)[1].prompt
     vim.api.nvim_set_current_win(main)
@@ -4247,7 +4250,10 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local with_draft_prompt = marks.rails_on(buf, 3)[1].prompt ~= nil
     finish()
     assert(closed_prompt == nil and closed_text == "[Reply] [Resolve]", closed_text)
-    assert(blank_above == "" and blank_below == "", vim.inspect({ blank_above, blank_below }))
+    assert(
+        blank_above_1 == "" and blank_above_2 == "" and blank_below == "",
+        vim.inspect({ blank_above_1, blank_above_2, blank_below })
+    )
     assert(draft_text == "[Reply]", draft_text)
     assert(
         on_reply == "reply" and on_resolve == "resolve" and back_reply == "reply",
@@ -4262,8 +4268,9 @@ function T.buttons_open_reply_and_collapse_when_empty()
         opened_mode == "i"
             and opened_comment == nil
             and opened_buttons == nil
+            and steady_height
             and collapsed_prompt == nil,
-        vim.inspect({ opened_mode, opened_comment, opened_buttons, collapsed_prompt })
+        vim.inspect({ opened_mode, opened_comment, opened_buttons, steady_height, collapsed_prompt })
     )
     assert(
         with_draft_prompt and with_draft_buttons == nil,

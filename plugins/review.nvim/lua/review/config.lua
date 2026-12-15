@@ -56,6 +56,8 @@ local defaults = {
         rail_col = 0,
         -- Repeated across a row above and below each thread, like ━, or "" for none.
         border = { top = "", bottom = "" },
+        -- Around each thread button's label, as { left, right } or a single string for both sides.
+        button_edges = { left = "[", right = "]" },
         -- Against the rail on the text i goes to in a thread, one cell.
         selected_icon = "\u{eb70}",
         thread_icon = "󰅺",

@@ -2,9 +2,14 @@ local U = require("alex.utils")
 
 local M = {}
 
-local function git(file_dir, ...)
-    local result = vim.system({ "git", "-C", file_dir, ... }, { text = true }):wait()
-    return result.code == 0 and vim.split(result.stdout, "\n", { trimempty = true }) or nil
+-- The output's lines, or nil and git's error.
+local function git(file_dir, args, stdin)
+    local command = vim.list_extend({ "git", "-C", file_dir }, args)
+    local result = vim.system(command, { text = true, stdin = stdin }):wait()
+    if result.code ~= 0 then
+        return nil, result.stderr
+    end
+    return vim.split(result.stdout, "\n", { trimempty = true })
 end
 
 function M.show_line_commit()
@@ -14,18 +19,27 @@ function M.show_line_commit()
     end
     local line = vim.api.nvim_win_get_cursor(0)[1]
     local file_dir = vim.fn.fnamemodify(file, ":h")
-    local blame =
-        git(file_dir, "blame", "-L", string.format("%d,%d", line, line), "--porcelain", file)
-    if not blame or #blame == 0 then
-        return vim.notify("Not in a git repository", vim.log.levels.WARN)
+    -- Blames the buffer, so unsaved edits don't shift the lines.
+    local range = string.format("%d,%d", line, line)
+    local blame, err = git(
+        file_dir,
+        { "blame", "-L", range, "--porcelain", "--contents", "-", "--", file },
+        vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    )
+    if not blame then
+        local untracked = err:match("no such path")
+        return vim.notify(
+            untracked and "Not committed" or "Not in a git repository",
+            vim.log.levels.WARN
+        )
     end
     local sha = vim.split(blame[1], " ")[1]
-    if not sha or sha:match("^0+$") then
+    if sha:match("^0+$") then
         return vim.notify("Uncommitted change", vim.log.levels.INFO)
     end
     -- Git wraps the message to the float, leaving the diff unwrapped
     local format = "format:commit %%H%%nAuthor: %%an <%%ae>%%nDate:   %%ad%%n%%n%%w(%d,4,4)%%B"
-    local show = git(file_dir, "show", "--pretty=" .. format:format(U.float_width()), sha)
+    local show = git(file_dir, { "show", "--pretty=" .. format:format(U.float_width()), sha })
     if not show then
         return vim.notify("Failed to show commit " .. sha, vim.log.levels.ERROR)
     end

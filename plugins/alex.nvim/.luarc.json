@@ -4,5 +4,8 @@
     "runtime.pathStrict": true,
     "diagnostics.globals": [
         "vim"
+    ],
+    "diagnostics.disable": [
+        "duplicate-set-field"
     ]
 }

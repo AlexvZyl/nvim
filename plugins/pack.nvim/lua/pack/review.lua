@@ -61,17 +61,13 @@ function M.check(names)
         return a.spec.name < b.spec.name
     end)
 
-    local results, errs, done = {}, {}, false
-    updates.check_all(list, function(plugin, result, err)
+    local results, errs = {}, {}
+    local check = updates.check_all(list, function(plugin, result, err)
         results[plugin.spec.name] = result
         errs[plugin.spec.name] = err
-    end, function()
-        done = true
     end)
-
-    if not vim.wait(60000, function()
-        return done
-    end, 10) then
+    if not check:pwait(60000) then
+        check:close()
         error("Pack: timed out checking updates", 2)
     end
 

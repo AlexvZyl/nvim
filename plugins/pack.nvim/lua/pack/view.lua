@@ -571,12 +571,14 @@ local function start_check(on_done)
     end
     render()
     state.spinner:start()
-    updates.check_all(state.list, function(plugin, result, err)
+    local task = updates.check_all(state.list, function(plugin, result, err)
         if check == state.checks then
             state.results[plugin.spec.name] = result or err
             render()
         end
-    end, function()
+    end)
+    task:raise_on_error()
+    task:on_complete(function()
         if check == state.checks then
             state.checking = false
             render()

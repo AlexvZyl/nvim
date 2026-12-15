@@ -4,38 +4,35 @@ local M = {}
 -- Each job is { cmd, cwd, env, done = function(result) }. Waits until all ran, slots at a time, by default one per
 -- core or per given core.
 function M.run(jobs, slots, cores)
-    slots = slots or (cores and #cores or #vim.uv.cpu_info())
-    local queue, free_cores, done = vim.list_slice(jobs), vim.list_slice(cores or {}), 0
-    -- The first error of a job's callback, raised once all ran, as it would otherwise only print.
+    local async = vim.async
+    local free_cores = vim.list_slice(cores or {})
+    local limit = async.semaphore(slots or (cores and #cores or #vim.uv.cpu_info()))
+    -- The first error of a job's callback, raised once all ran, as it would stop the others.
     local failure
-    local function start_next()
-        local job = table.remove(queue, 1)
-        if not job then
-            return
-        end
-        local core = table.remove(free_cores)
-        local cmd = core and vim.list_extend({ "taskset", "-c", core }, job.cmd) or job.cmd
-        -- Like a test file that does not load, which leaves Neovim open.
-        vim.system(
-            cmd,
-            { cwd = job.cwd, env = job.env, text = true, timeout = 10 * 60 * 1000 },
-            function(result)
-                vim.schedule(function()
-                    table.insert(free_cores, core)
-                    local ok, err = pcall(job.done, result)
-                    failure = failure or not ok and err or nil
-                    done = done + 1
-                    start_next()
+    async
+        .run(function()
+            for _, job in ipairs(jobs) do
+                async.run(function()
+                    limit:with(function()
+                        local core = table.remove(free_cores)
+                        local cmd = core and vim.list_extend({ "taskset", "-c", core }, job.cmd)
+                            or job.cmd
+                        -- Like a test file that does not load, which leaves Neovim open.
+                        local result = async.await(3, vim.system, cmd, {
+                            cwd = job.cwd,
+                            env = job.env,
+                            text = true,
+                            timeout = 10 * 60 * 1000,
+                        })
+                        async.await(vim.schedule)
+                        table.insert(free_cores, core)
+                        local ok, err = pcall(job.done, result)
+                        failure = failure or not ok and err or nil
+                    end)
                 end)
             end
-        )
-    end
-    for _ = 1, math.min(slots, #jobs) do
-        start_next()
-    end
-    vim.wait(60 * 60 * 1000, function()
-        return done == #jobs
-    end, 20)
+        end)
+        :wait(60 * 60 * 1000)
     assert(not failure, failure)
 end
 

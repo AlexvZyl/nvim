@@ -1,8 +1,12 @@
 local M = {}
 
-local function git(path, args, callback)
+local async = vim.async
+
+local function git(path, args)
     local command = vim.list_extend({ "git", "-C", path }, args)
-    vim.system(command, { text = true }, vim.schedule_wrap(callback))
+    local result = async.await(3, vim.system, command, { text = true })
+    async.await(vim.schedule)
+    return result
 end
 
 local function candidates(version)
@@ -13,53 +17,39 @@ local function candidates(version)
     end
 end
 
-local function resolve(path, refs, callback)
-    local ref = table.remove(refs, 1)
-    if not ref then
-        return callback(nil)
-    end
-    git(path, { "rev-parse", "--verify", ref .. "^{commit}" }, function(result)
+local function resolve(path, refs)
+    for _, ref in ipairs(refs) do
+        local result = git(path, { "rev-parse", "--verify", ref .. "^{commit}" })
         if result.code == 0 then
-            callback(ref, vim.trim(result.stdout))
-        else
-            resolve(path, refs, callback)
+            return ref, vim.trim(result.stdout)
         end
-    end)
+    end
 end
 
-function M.check(plugin, callback)
+-- Async: the result, or nil and the error.
+function M.check(plugin)
     local refs = candidates(plugin.spec.version)
     if not refs then
-        return callback("unchecked")
+        return "unchecked"
     end
-    git(plugin.path, { "fetch", "--quiet", "origin" }, function(fetched)
-        if fetched.code ~= 0 then
-            return callback(nil, "fetch failed")
-        end
-        resolve(plugin.path, refs, function(ref, to)
-            if not ref then
-                return callback(nil, "no " .. tostring(plugin.spec.version or "default branch"))
-            end
-            git(plugin.path, { "rev-parse", "HEAD^{commit}", "--short", to }, function(revs)
-                if revs.code ~= 0 then
-                    return callback(nil, "rev-parse failed")
-                end
-                local lines = vim.split(vim.trim(revs.stdout), "\n", { plain = true })
-                local from, short = lines[1], lines[2]
-                git(plugin.path, { "rev-list", "--count", from .. ".." .. to }, function(counted)
-                    if counted.code ~= 0 then
-                        return callback(nil, "rev-list failed")
-                    end
-                    callback({
-                        behind = tonumber(vim.trim(counted.stdout)),
-                        rev = short,
-                        from = from,
-                        to = to,
-                    })
-                end)
-            end)
-        end)
-    end)
+    if git(plugin.path, { "fetch", "--quiet", "origin" }).code ~= 0 then
+        return nil, "fetch failed"
+    end
+    local ref, to = resolve(plugin.path, refs)
+    if not ref then
+        return nil, "no " .. tostring(plugin.spec.version or "default branch")
+    end
+    local revs = git(plugin.path, { "rev-parse", "HEAD^{commit}", "--short", to })
+    if revs.code ~= 0 then
+        return nil, "rev-parse failed"
+    end
+    local lines = vim.split(vim.trim(revs.stdout), "\n", { plain = true })
+    local from, short = lines[1], lines[2]
+    local counted = git(plugin.path, { "rev-list", "--count", from .. ".." .. to })
+    if counted.code ~= 0 then
+        return nil, "rev-list failed"
+    end
+    return { behind = tonumber(vim.trim(counted.stdout)), rev = short, from = from, to = to }
 end
 
 function M.details(path, from, to)
@@ -76,20 +66,15 @@ function M.details(path, from, to)
     return log, stat
 end
 
-function M.check_all(plugins, each, done)
-    local pending = #plugins
-    if pending == 0 then
-        return done()
-    end
-    for _, plugin in ipairs(plugins) do
-        M.check(plugin, function(result, err)
-            each(plugin, result, err)
-            pending = pending - 1
-            if pending == 0 then
-                done()
-            end
-        end)
-    end
+-- Checks them all at once, calling each with every result. The task completes after the last.
+function M.check_all(plugins, each)
+    return async.run(function()
+        for _, plugin in ipairs(plugins) do
+            async.run(function()
+                each(plugin, M.check(plugin))
+            end)
+        end
+    end)
 end
 
 return M

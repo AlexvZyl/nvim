@@ -40,18 +40,7 @@ end
 
 local function check(path, version)
     local plugin = { spec = { name = "x", version = version }, path = path }
-    local result, err, done
-    updates.check(plugin, function(...)
-        result, err = ...
-        done = true
-    end)
-    assert(
-        vim.wait(10000, function()
-            return done
-        end, 5),
-        "no result"
-    )
-    return result, err
+    return vim.async.run(updates.check, plugin):wait(10000)
 end
 
 local function plugin(name, path, active, data)
@@ -587,10 +576,10 @@ end
 -- Git lengthens a short hash that is ambiguous, which would push its row out of line.
 function T.target_hashes_are_cut_to_seven_characters()
     local check_all = updates.check_all
-    updates.check_all = function(list, each, done)
+    updates.check_all = function(list, each)
         each(list[1], { behind = 12, rev = "06aa01dd" })
         each(list[2], { behind = 0, rev = "abcdef0" })
-        done()
+        return vim.async.run(function() end)
     end
     local restore = fake_plugins({ plugin("behind", "", true), plugin("current", "", true) })
     local win, text = shown()

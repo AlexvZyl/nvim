@@ -20,6 +20,7 @@ local ignored_filetypes = {
     "review",
     "netrw",
     "DiffviewFiles",
+    "directory",
 }
 
 function M.setup()

@@ -18,7 +18,7 @@ function M.check(names)
     end)
     if not check:pwait(60000) then
         check:close()
-        error("Pack: timed out checking updates", 2)
+        error("Pack: timed out checking updates", 0)
     end
 
     local pending, errors = {}, {}
@@ -50,7 +50,7 @@ end
 function M.apply(targets)
     add.flush()
     if type(targets) ~= "table" or next(targets) == nil then
-        error("Pack: no targets to apply", 2)
+        error("Pack: no targets to apply", 0)
     end
     local installed = {}
     for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
@@ -61,13 +61,13 @@ function M.apply(targets)
     for _, name in ipairs(names) do
         local sha = targets[name]
         if not installed[name] then
-            error("Pack: unknown plugin " .. tostring(name), 2)
+            error("Pack: unknown plugin " .. tostring(name), 0)
         elseif
             type(sha) ~= "string"
             or not sha:match("^" .. ("%x"):rep(7) .. "%x*$")
             or #sha > 40
         then
-            error("Pack: invalid commit hash for " .. name .. ": " .. tostring(sha), 2)
+            error("Pack: invalid commit hash for " .. name .. ": " .. tostring(sha), 0)
         end
     end
 
@@ -81,7 +81,7 @@ function M.apply(targets)
                     to:sub(1, 7),
                     targets[name]
                 ) .. ("Run :Pack check %s and review again."):format(name),
-                2
+                0
             )
         end
         before[name] = { from = plugin.rev, to = to }
@@ -92,7 +92,7 @@ function M.apply(targets)
     for _, plugin in ipairs(vim.pack.get(names, { info = false })) do
         local name = plugin.spec.name
         if plugin.rev ~= before[name].to then
-            error(("Pack: %s is at %s, expected %s"):format(name, plugin.rev, before[name].to), 2)
+            error(("Pack: %s is at %s, expected %s"):format(name, plugin.rev, before[name].to), 0)
         end
         table.insert(applied, { name = name, from = before[name].from, to = before[name].to })
     end

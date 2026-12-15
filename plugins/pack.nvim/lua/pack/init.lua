@@ -99,13 +99,13 @@ end
 
 local function parse_targets(args)
     if not args or #args == 0 then
-        error("Pack: apply requires <name>=<sha> arguments", 2)
+        error("Pack: apply requires <name>=<sha> arguments", 0)
     end
     local targets = {}
     for _, arg in ipairs(args) do
         local name, sha = arg:match("^([^=]+)=([^=]+)$")
         if not name or not sha then
-            error("Pack: expected <name>=<sha>, got: " .. arg, 2)
+            error("Pack: expected <name>=<sha>, got: " .. arg, 0)
         end
         targets[name] = sha
     end
@@ -165,7 +165,11 @@ local function run(args)
     if not subcommands[name] then
         return vim.notify("Pack: unknown command " .. name, vim.log.levels.ERROR)
     end
-    subcommands[name](vim.list_slice(args.fargs, 2))
+    -- Only the message, which still sets v:errmsg and fails the command, for whoever runs it to read.
+    local ok, err = pcall(subcommands[name], vim.list_slice(args.fargs, 2))
+    if not ok then
+        vim.api.nvim_echo({ { tostring(err) } }, true, { err = true })
+    end
 end
 
 local function complete(lead, line)

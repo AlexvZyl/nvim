@@ -17,7 +17,7 @@ function M.current_buffer_file_relative()
 end
 
 function M.float_width()
-    return math.floor(vim.o.columns * 0.8)
+    return math.min(150, vim.o.columns)
 end
 
 function M.open_float(lines, filetype)

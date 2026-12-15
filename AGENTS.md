@@ -52,4 +52,4 @@ find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decis
 - Never push.
 - No Co-Authored-By trailers.
 - Commit subjects at most 50 characters.
-- Add a commit description to give context when it makes sense.
+- Add a commit description when the subject doesn't make clear what happened or why. Keep it as short as possible without losing information.

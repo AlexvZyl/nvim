@@ -67,11 +67,6 @@ bench("render", 5000, statusline.render)
 bench("draw", 5000, function()
     vim.api.nvim_eval_statusline(vim.o.statusline)
 end)
--- The first render after the diagnostics changed counts them again.
-bench("recount", 500, function()
-    require("statusline.parts").diagnostics_changed(vim.api.nvim_get_current_buf())
-    statusline.render()
-end)
 vim.diagnostic.config({ signs = { text = { "E", "W", "I", "H" } } })
 bench("render signs", 5000, statusline.render)
 -- Prompts show the clients of the buffer before them.

@@ -153,10 +153,6 @@ return {
     StatuslineModeUnknown = { fg = P.bg_dark, bg = P.green, bold = true },
     StatuslineOn = { fg = P.green },
     StatuslineOff = { fg = P.gray2 },
-    StatuslineDiagError = { fg = P.red },
-    StatuslineDiagWarn = { fg = P.yellow },
-    StatuslineDiagInfo = { fg = P.blue },
-    StatuslineDiagHint = { fg = P.green },
 
     -- Rust things.
     ["module.rust"] = { link = "@module" },

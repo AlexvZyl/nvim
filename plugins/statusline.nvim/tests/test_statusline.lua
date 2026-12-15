@@ -70,6 +70,7 @@ function T.toggles_are_highlighted_by_whether_enabled_with_separators()
     assert(separator.bg == off.bg, vim.inspect({ separator, off }))
 end
 
+-- Neovim's, with a space between each sign and its count.
 function T.diagnostics_are_counted_by_severity()
     local ns = vim.api.nvim_create_namespace("statusline_test")
     local severity = vim.diagnostic.severity
@@ -83,7 +84,7 @@ function T.diagnostics_are_counted_by_severity()
         { diagnostic(severity.ERROR), diagnostic(severity.ERROR), diagnostic(severity.HINT) }
     )
     local letters = parts.diagnostics()
-    vim.diagnostic.config({ signs = { text = { [severity.ERROR] = "!" } } })
+    vim.diagnostic.config({ signs = { text = { "!", "?", "?", "?" } } })
     local signs = parts.diagnostics()
     vim.diagnostic.config({ signs = true })
     vim.diagnostic.enable(false)
@@ -91,8 +92,8 @@ function T.diagnostics_are_counted_by_severity()
     vim.diagnostic.enable()
     vim.diagnostic.reset(ns)
     assert(empty == "", empty)
-    assert(letters == "  %#StatuslineDiagError#E 2%* %#StatuslineDiagHint#H 1%*", letters)
-    assert(signs == "  %#StatuslineDiagError#! 2%* %#StatuslineDiagHint#H 1%*", signs)
+    assert(letters == "  %#(%$DiagnosticSignError$E 2%#) %#(%$DiagnosticSignHint$H 1%#)", letters)
+    assert(signs == "  %#(%$DiagnosticSignError$! 2%#) %#(%$DiagnosticSignHint$? 1%#)", signs)
     assert(disabled == "", disabled)
 end
 

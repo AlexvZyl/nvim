@@ -8,14 +8,6 @@ local function loaded(module)
     return package.loaded[module] ~= nil
 end
 
--- By vim.diagnostic.severity, with the letter shown when the diagnostic signs have no text.
-local diagnostic_levels = {
-    { severity = 1, group = "StatuslineDiagError", letter = "E" },
-    { severity = 2, group = "StatuslineDiagWarn", letter = "W" },
-    { severity = 3, group = "StatuslineDiagInfo", letter = "I" },
-    { severity = 4, group = "StatuslineDiagHint", letter = "H" },
-}
-
 -- Buffers that show the clients of the buffer before them, like prompts.
 local keep_lsp_filetypes = { noice = true, TelescopePrompt = true, [""] = true }
 
@@ -56,36 +48,15 @@ function M.lsp_clients()
     return "  " .. highlight("StatuslineOff", " [" .. previous_lsp .. "]")
 end
 
--- By buffer, as counting goes through every diagnostic, which is slow to do on every redraw.
-local counts = {}
-
--- Counted again once they changed.
-function M.diagnostics_changed(buf)
-    counts[buf] = nil
-end
-
 function M.diagnostics()
     local buf = vim.api.nvim_get_current_buf()
     -- Disabling them does not change them, so it is checked on each redraw.
     if not loaded("vim.diagnostic") or not vim.diagnostic.is_enabled({ bufnr = buf }) then
         return ""
     end
-    counts[buf] = counts[buf] or vim.diagnostic.count(buf)
-    if not next(counts[buf]) then
-        return ""
-    end
-    local signs = vim.tbl_get(vim.diagnostic.config() or {}, "signs", "text") or {}
-    local parts = {}
-    for _, level in ipairs(diagnostic_levels) do
-        local count = counts[buf][level.severity]
-        if count then
-            table.insert(
-                parts,
-                highlight(level.group, (signs[level.severity] or level.letter) .. " " .. count)
-            )
-        end
-    end
-    return "  " .. table.concat(parts, " ")
+    -- Neovim's, with a space between each sign and its count instead of a colon.
+    local status = vim.diagnostic.status(buf):gsub(":(%d+%%#%))", " %1")
+    return status == "" and "" or "  " .. status
 end
 
 function M.toggles()

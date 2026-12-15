@@ -17,10 +17,6 @@ local groups = {
     StatuslineOn = "DiagnosticOk",
     StatuslineOff = "Comment",
     StatuslineSeparator = "Comment",
-    StatuslineDiagError = "DiagnosticError",
-    StatuslineDiagWarn = "DiagnosticWarn",
-    StatuslineDiagInfo = "DiagnosticInfo",
-    StatuslineDiagHint = "DiagnosticHint",
 }
 
 local function mode_segment(mode)
@@ -53,13 +49,6 @@ end
 function M.setup(opts)
     config.set(opts)
     require("shared.plugin").link(groups)
-    local group = vim.api.nvim_create_augroup("statusline", { clear = true })
-    vim.api.nvim_create_autocmd("DiagnosticChanged", {
-        group = group,
-        callback = function(args)
-            parts.diagnostics_changed(args.buf)
-        end,
-    })
     vim.o.laststatus = 3
     vim.o.statusline = "%{%v:lua.require'statusline'.render()%}"
 end

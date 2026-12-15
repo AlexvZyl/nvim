@@ -62,7 +62,8 @@ end
 -- The register being recorded into.
 function M.recording()
     local register = vim.fn.reg_recording()
-    return register == "" and "" or highlight("StatuslineRecording", "\u{ebb4} " .. register) .. " "
+    return register == "" and ""
+        or "  " .. highlight("StatuslineRecording", "\u{ebb4} " .. register)
 end
 
 function M.toggles()

@@ -379,8 +379,7 @@ end
 -- typing changes no other section's status.
 function Session:changed(always)
     self:mark_placeholder()
-    local dirty = self.comment ~= "buttons"
-        and state.drafts:draft(self.thread, self.comment) ~= nil
+    local dirty = self.comment ~= "buttons" and state.drafts:draft(self.thread, self.comment) ~= nil
     if always or self:rows() ~= self.drawn_rows then
         self:redraw()
     elseif dirty ~= self.dirty then

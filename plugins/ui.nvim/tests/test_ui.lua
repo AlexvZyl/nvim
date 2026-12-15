@@ -4,7 +4,15 @@ local T = {}
 
 local function show_cmdline(firstc, text, prompt)
     ui2.check_targets()
-    require("vim._core.ui2.cmdline").cmdline_show({ { 0, text } }, #text, firstc, prompt or "", 0, 1, 0)
+    require("vim._core.ui2.cmdline").cmdline_show(
+        { { 0, text } },
+        #text,
+        firstc,
+        prompt or "",
+        0,
+        1,
+        0
+    )
 end
 
 local function hide_cmdline()

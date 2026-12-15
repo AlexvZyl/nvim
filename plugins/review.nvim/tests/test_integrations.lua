@@ -704,8 +704,10 @@ function T.glab_starts_threads_on_unchanged_lines_with_their_old_line()
         { iid = 5, diff_refs = { base_sha = "base", start_sha = "start", head_sha = "head" } }
     local note = glab_note(11, "me", "New", glab_position("a.lua", 3))
     local discussion = { id = "d9", notes = { note } }
-    local glab, commands =
-        faked("glab", { { username = "me" }, { merge }, {}, {}, merge, discussion, merge, discussion })
+    local glab, commands = faked(
+        "glab",
+        { { username = "me" }, { merge }, {}, {}, merge, discussion, merge, discussion }
+    )
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)
@@ -730,8 +732,10 @@ end
 function T.glab_says_where_a_refused_thread_was()
     local refs = { base_sha = "base1234567", start_sha = "s", head_sha = "head1234567" }
     local merge = { iid = 5, diff_refs = refs }
-    local glab =
-        faked("glab", { { username = "me" }, { merge }, {}, {}, merge, { nil, "glab failed: 400" } })
+    local glab = faked(
+        "glab",
+        { { username = "me" }, { merge }, {}, {}, merge, { nil, "glab failed: 400" } }
+    )
     called(function(callback)
         glab:threads("feature", "main", callback)
     end)

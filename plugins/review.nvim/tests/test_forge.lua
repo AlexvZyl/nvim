@@ -1134,13 +1134,15 @@ function T.thread_icons_are_coloured_by_state()
         local chunks = top_row(buf, line)
         for _, chunk in ipairs(chunks) do
             local group = top_group(chunk[2])
-            if vim.tbl_contains({
-                options.thread_icon,
-                options.resolved_icon,
-                options.pending_icon,
-                options.outdated_icon,
-                options.local_icon,
-            }, chunk[1]) then
+            if
+                vim.tbl_contains({
+                    options.thread_icon,
+                    options.resolved_icon,
+                    options.pending_icon,
+                    options.outdated_icon,
+                    options.local_icon,
+                }, chunk[1])
+            then
                 local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
                 table.insert(icons, { chunk[1], hl.fg })
                 break
@@ -4257,15 +4259,11 @@ function T.buttons_open_reply_and_collapse_when_empty()
     )
     assert(draft_text == "Reply", draft_text)
     assert(
-        buttons_hidden
-            and on_reply == "reply"
-            and on_resolve == "resolve"
-            and back_reply == "reply",
+        buttons_hidden and on_reply == "reply" and on_resolve == "resolve" and back_reply == "reply",
         vim.inspect({ buttons_hidden, on_reply, on_resolve, back_reply })
     )
     assert(
-        hls[" Reply "] == "ReviewThreadButtonSelected"
-            and hls[" Resolve "] == "ReviewThreadButton",
+        hls[" Reply "] == "ReviewThreadButtonSelected" and hls[" Resolve "] == "ReviewThreadButton",
         vim.inspect(hls)
     )
     assert(
@@ -4343,8 +4341,7 @@ function T.enter_while_resolving_sends_once()
     h.input("<CR>")
     h.input("<CR>")
     vim.wait(1000, function()
-        return stored_threads()[1].resolved == true
-            and not state.drafts:sending_in({ id = 3 })
+        return stored_threads()[1].resolved == true and not state.drafts:sending_in({ id = 3 })
     end)
     vim.wait(300)
     local resolved = stored_threads()[1].resolved
@@ -4414,13 +4411,11 @@ function T.glab_and_gh_resolve_call_their_endpoints()
         vim.inspect(commands[1])
     )
     assert(
-        commands[2][5]:find("resolveReviewThread", 1, true)
-            and commands[2][7] == "thread=PRRT_1",
+        commands[2][5]:find("resolveReviewThread", 1, true) and commands[2][7] == "thread=PRRT_1",
         vim.inspect(commands[2])
     )
     assert(
-        commands[3][5]:find("unresolveReviewThread", 1, true)
-            and commands[3][7] == "thread=PRRT_1",
+        commands[3][5]:find("unresolveReviewThread", 1, true) and commands[3][7] == "thread=PRRT_1",
         vim.inspect(commands[3])
     )
 end
@@ -4442,10 +4437,7 @@ function T.approve_approves_the_pull_request()
     finish()
     local icon = config.options.forge.approved_icon
     assert(stored.approved == true and stored.approval_body == "LGTM", vim.inspect(stored))
-    assert(
-        vim.endswith(bar_approved, " %#ReviewPanelApproved#" .. icon .. "%* "),
-        bar_approved
-    )
+    assert(vim.endswith(bar_approved, " %#ReviewPanelApproved#" .. icon .. "%* "), bar_approved)
 end
 
 function T.winbar_shows_approved_icon_only_when_approved_by_us()
@@ -4550,10 +4542,15 @@ function T.glab_and_gh_approve_call_their_endpoints()
         vim.inspect(commands[1])
     )
     assert(
-        vim.deep_equal(
-            commands[2],
-            { "glab", "api", "-X", "POST", "projects/:id/merge_requests/7/notes", "-f", "body=LGTM" }
-        )
+        vim.deep_equal(commands[2], {
+            "glab",
+            "api",
+            "-X",
+            "POST",
+            "projects/:id/merge_requests/7/notes",
+            "-f",
+            "body=LGTM",
+        })
             and vim.deep_equal(
                 commands[3],
                 { "glab", "api", "-X", "POST", "projects/:id/merge_requests/7/approve" }

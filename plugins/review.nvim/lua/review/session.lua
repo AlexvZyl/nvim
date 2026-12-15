@@ -128,9 +128,13 @@ end
 function M.review(repo_paths, cursor_line)
     -- Kept in git, as the since_review view reads the version reviewed.
     local written = config.options.tracking == "content"
-            and git.content_hashes(vim.tbl_map(function(repo_path)
-                return repo_path:sub(#M.cwd_prefix + 1)
-            end, repo_paths), M.cwd_prefix, true)()
+            and git.content_hashes(
+                vim.tbl_map(function(repo_path)
+                    return repo_path:sub(#M.cwd_prefix + 1)
+                end, repo_paths),
+                M.cwd_prefix,
+                true
+            )()
         or {}
     table.insert(saved.undo, snapshot(repo_paths, cursor_line))
     saved.redo = {}

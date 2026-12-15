@@ -10,9 +10,10 @@ local function captured(builtin, fn)
         table.insert(echoed, { text = chunks[1][1], group = chunks[1][2], history = history })
         assert(opts.id == "test.progress", vim.inspect(opts))
     end
-    vim.notify = builtin and notify or function(message, level)
-        table.insert(notified, { message, level })
-    end
+    vim.notify = builtin and notify
+        or function(message, level)
+            table.insert(notified, { message, level })
+        end
     local ok, err = pcall(fn)
     vim.api.nvim_echo, vim.notify = echo, notify
     assert(ok, err)

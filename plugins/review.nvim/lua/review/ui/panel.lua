@@ -245,9 +245,12 @@ local function build_rows(files, keep)
         rows[#rows].ends_group = true
     end
     if config.options.view == "since_review" then
-        session.count_lines_since_review(vim.tbl_filter(pending, vim.tbl_map(function(row)
-            return row.file
-        end, rows)))
+        session.count_lines_since_review(vim.tbl_filter(
+            pending,
+            vim.tbl_map(function(row)
+                return row.file
+            end, rows)
+        ))
     end
     for _, row in ipairs(rows) do
         row.extmarks = extmarks(row.file, row.text, row.header, keep == reviewed)
@@ -507,7 +510,9 @@ local function step_file(step)
     end
     local current = vim.api.nvim_get_current_win()
     local in_panel = current == winid
-    local from = in_panel and vim.fn.line(".") or index_of_selected(rows) or (step > 0 and 0 or #rows + 1)
+    local from = in_panel and vim.fn.line(".")
+        or index_of_selected(rows)
+        or (step > 0 and 0 or #rows + 1)
     local line = math.min(math.max(from + step, 1), #rows)
     if rows[line] then
         vim.api.nvim_win_set_cursor(winid, { line, 0 })
@@ -746,7 +751,10 @@ end
 -- Shows another review's files, at the file in the window beside it, else the first.
 function M.switched()
     selected_repo_path = nil
-    for _, win in ipairs({ vim.fn.win_getid(vim.fn.winnr("#")), unpack(vim.api.nvim_tabpage_list_wins(0)) }) do
+    for _, win in ipairs({
+        vim.fn.win_getid(vim.fn.winnr("#")),
+        unpack(vim.api.nvim_tabpage_list_wins(0)),
+    }) do
         if win ~= 0 and win ~= winid and win ~= viewed_winid then
             local repo_path = deleted.repo_path(vim.api.nvim_win_get_buf(win))
             if session.by_repo_path[repo_path] then
@@ -835,9 +843,8 @@ function M.winbar()
         or percent == 0 and EMPTY
         or PROGRESS[math.max(math.ceil(percent * #PROGRESS / 100), 1)]
     local progress = config.options.percent and ("%d%%%% %s"):format(percent, icon) or icon
-    local progress_width = vim.fn.strdisplaywidth(
-        config.options.percent and ("%d%% %s"):format(percent, icon) or icon
-    )
+    local progress_width =
+        vim.fn.strdisplaywidth(config.options.percent and ("%d%% %s"):format(percent, icon) or icon)
     if
         vim.fn.strdisplaywidth(branches .. approved_text) + progress_width + 7
         > vim.api.nvim_win_get_width(0)

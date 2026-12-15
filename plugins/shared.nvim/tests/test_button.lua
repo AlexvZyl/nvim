@@ -51,8 +51,10 @@ function T.write_puts_text_and_highlights_in_buffer()
 end
 
 function T.row_uses_configured_edges()
-    local bracketed =
-        Button.row({ { id = "a", text = "Reply" } }, { edges = { "[", "]" }, group = "Btn" })
+    local bracketed = Button.row(
+        { { id = "a", text = "Reply" } },
+        { edges = { "[", "]" }, group = "Btn" }
+    )
     local paired = Button.row(
         { { id = "a", text = "Reply" } },
         { edges = { left = "<", right = ">" }, group = "Btn" }

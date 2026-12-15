@@ -325,7 +325,9 @@ function T.the_viewed_window_lists_reviewed_files_and_marking_there_brings_them_
     options.viewed.enabled = false
     assert(height == math.floor(column * options.viewed.height), vim.inspect({ height, column }))
     assert(
-        fillchars:find("horiz: ,") and fillchars:find("diff: ,") and winhighlight == "DiffDelete:Normal",
+        fillchars:find("horiz: ,")
+            and fillchars:find("diff: ,")
+            and winhighlight == "DiffDelete:Normal",
         fillchars
     )
     assert(winbar:find("Viewed") and winbar:find(options.viewed.icon, 1, true), winbar)

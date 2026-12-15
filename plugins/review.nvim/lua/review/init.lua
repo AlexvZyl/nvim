@@ -221,11 +221,14 @@ local function with_buf(fn)
 end
 
 -- Gitsigns' toggles turned off during the review, with what they were, to give back.
-local GITSIGNS_TOGGLES = { "toggle_signs", "toggle_numhl", "toggle_linehl", "toggle_word_diff", "toggle_deleted" }
+local GITSIGNS_TOGGLES =
+    { "toggle_signs", "toggle_numhl", "toggle_linehl", "toggle_word_diff", "toggle_deleted" }
 local gitsigns_before
 
 local function hide_gitsigns()
-    local gitsigns = config.options.disable_gitsigns and not gitsigns_before and package.loaded.gitsigns
+    local gitsigns = config.options.disable_gitsigns
+        and not gitsigns_before
+        and package.loaded.gitsigns
     if not gitsigns then
         return
     end

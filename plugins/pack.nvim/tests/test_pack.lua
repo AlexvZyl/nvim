@@ -489,7 +489,7 @@ function T.times_and_revisions_are_right_aligned()
     end
 end
 
-function T.the_window_is_thirty_percent_wide_and_as_high_as_the_content_by_default()
+function T.the_window_is_65_wide_and_as_high_as_the_content_by_default()
     local restore, columns =
         fake_plugins({ plugin("current", repo("current").clone, true) }), vim.o.columns
     vim.o.columns = 200
@@ -499,7 +499,7 @@ function T.the_window_is_thirty_percent_wide_and_as_high_as_the_content_by_defau
     vim.api.nvim_win_close(win, true)
     vim.o.columns = columns
     restore()
-    assert(width == 60 and height == line_count, vim.inspect({ width, height, line_count }))
+    assert(width == 65 and height == line_count, vim.inspect({ width, height, line_count }))
 end
 
 function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
@@ -513,7 +513,7 @@ function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
     local large = shown()
     local large_size = { vim.api.nvim_win_get_width(large), vim.api.nvim_win_get_height(large) }
     vim.api.nvim_win_close(large, true)
-    options.width, options.height = 0.3, nil
+    options.width, options.height = 65, nil
     restore()
     assert(vim.deep_equal(fixed_size, { 60, 10 }), vim.inspect(fixed_size))
     assert(large_size[1] < vim.o.columns and large_size[2] < vim.o.lines, vim.inspect(large_size))

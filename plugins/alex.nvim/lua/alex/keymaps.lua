@@ -10,7 +10,6 @@ local n_v = { n, v }
 
 local keymap = vim.keymap.set
 local default_settings = { noremap = true, silent = true }
-local allow_remap = { noremap = false, silent = true }
 local default_expr = { noremap = true, expr = true }
 
 local M = {}
@@ -138,7 +137,19 @@ function M.native()
     end, default_settings)
     keymap(n, "<leader>i", "<Cmd>Inspect<CR>", default_settings)
     keymap(n, "<leader>e", toggle_directory)
-    keymap(n, "<Esc>", "<Cmd>noh<CR>", allow_remap)
+    -- Clears multicursors too, as <C-l> moves between tmux panes.
+    keymap(n, "<Esc>", function()
+        vim.cmd.nohlsearch()
+        vim.api.nvim_buf_clear_namespace(
+            0,
+            vim.api.nvim_create_namespace("nvim.multicursor"),
+            0,
+            -1
+        )
+    end, default_settings)
+    -- The built-in cursor jumps, as ]C and [C go to class ends.
+    keymap(n, "]x", "]C", default_settings)
+    keymap(n, "[x", "[C", default_settings)
     keymap(n_v, "<C-e>", "j<C-e>", default_settings)
     keymap(n_v, "<C-y>", "k<C-y>", default_settings)
     keymap(n, "K", "<nop>", default_settings)

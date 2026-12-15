@@ -1,1 +1,1 @@
-vim.wo.statuscolumn = " "
+vim.opt_local.statuscolumn = " "

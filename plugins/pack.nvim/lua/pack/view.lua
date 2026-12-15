@@ -144,10 +144,9 @@ local function content(list, results, checking, locals, updating)
         local counter = count > 0 and ("%s %d"):format(count_icon, count) or ""
         local left = heading(section_icon, ("%s [%d]"):format(title, #items))
         -- Over the plugins' times, blank where their counts and revisions are.
-        local right = ""
-        if total then
-            right = { ("%" .. time_width .. "s  "):format(milliseconds(total)), "", (" "):rep(7) }
-        end
+        local right = total
+                and { ("%" .. time_width .. "s  "):format(milliseconds(total)), "", (" "):rep(7) }
+            or ""
         add(count > 0 and left .. " · " .. counter or left, "PackTitle", right, {
             { counter, count_group },
             { total and milliseconds(total) or "", "PackValue" },

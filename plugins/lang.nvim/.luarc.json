@@ -2,5 +2,8 @@
     "runtime.version": "LuaJIT",
     "diagnostics.globals": [
         "vim"
+    ],
+    "workspace.library": [
+        "../shared.nvim/lua"
     ]
 }

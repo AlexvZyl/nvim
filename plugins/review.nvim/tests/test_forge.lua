@@ -1883,7 +1883,7 @@ function T.a_load_under_way_shows_a_posted_thread_once()
     h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3" }))
     local buf = review({ thread(8, "Other", { id = 8 }) }, 100)
     vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
-    local integration = require("review.forge.state").integration
+    local integration = assert(require("review.forge.state").integration)
     local threads = integration.threads
     -- Reads the forge later, like a forge's process partway through.
     integration.threads = function(...)
@@ -3399,7 +3399,7 @@ function T.editing_a_wrapped_comment_wraps_over_its_rows()
     local marks = require("review.ui.threads.marks")
     local open = assert(require("review.forge.state").open_thread)
     h.input("A")
-    local text = marks.text_of(marks.rail_of(buf, 3, open.thread), 2)
+    local text = assert(marks.text_of(marks.rail_of(buf, 3, open.thread), 2))
     -- Each word with the space after it.
     local per_row = math.floor(text.width / 4)
     local height, wrapped = vim.api.nvim_win_get_height(0), vim.wo.wrap
@@ -3431,7 +3431,7 @@ function T.typing_to_the_end_of_a_row_shows_the_cursors_row()
     h.input("A" .. ("a"):rep(width - 1))
     local before = vim.api.nvim_win_get_height(0)
     h.input(" ")
-    local text = marks.text_of(marks.rail_of(buf, 4, open.thread))
+    local text = assert(marks.text_of(marks.rail_of(buf, 4, open.thread)))
     local height, skipcol = vim.api.nvim_win_get_height(0), vim.fn.winsaveview().skipcol
     vim.cmd.redraw()
     local top, left = unpack(vim.fn.win_screenpos(0))
@@ -4326,8 +4326,9 @@ function T.enter_while_resolving_sends_once()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") }, 200)
     local state = require("review.forge.state")
-    local calls, resolve = 0, state.integration.resolve
-    state.integration.resolve = function(self, ...)
+    local integration = assert(state.integration)
+    local calls, resolve = 0, integration.resolve
+    integration.resolve = function(self, ...)
         calls = calls + 1
         return resolve(self, ...)
     end
@@ -4377,13 +4378,15 @@ function T.glab_and_gh_resolve_call_their_endpoints()
     local Glab = require("review.forge.integrations.glab")
     local Gh = require("review.forge.integrations.gh")
     local commands = {}
-    local glab = Glab.new({})
+    local glab = Glab.new({}) --[[@as review.Glab]]
     glab.merge = { iid = 7 }
     glab.run = function(_, cmd, cb)
         table.insert(commands, cmd)
         cb(true)
     end
     local glab_ok
+    -- A thread with only the ids it sends.
+    ---@diagnostic disable-next-line: missing-fields
     glab:resolve({ id = "disc1" }, true, function(ok)
         glab_ok = ok
     end)
@@ -4393,9 +4396,11 @@ function T.glab_and_gh_resolve_call_their_endpoints()
         cb({ data = {} })
     end
     local gh_ok
+    ---@diagnostic disable-next-line: missing-fields
     gh:resolve({ node_id = "PRRT_1" }, true, function(ok)
         gh_ok = ok
     end)
+    ---@diagnostic disable-next-line: missing-fields
     gh:resolve({ node_id = "PRRT_1" }, false, function() end)
     assert(glab_ok and gh_ok)
     assert(
@@ -4508,7 +4513,7 @@ function T.glab_and_gh_approve_call_their_endpoints()
     local Glab = require("review.forge.integrations.glab")
     local Gh = require("review.forge.integrations.gh")
     local commands = {}
-    local glab = Glab.new({})
+    local glab = Glab.new({}) --[[@as review.Glab]]
     glab.merge = { iid = 7 }
     glab.run = function(_, cmd, cb)
         table.insert(commands, cmd)
@@ -4519,7 +4524,7 @@ function T.glab_and_gh_approve_call_their_endpoints()
         glab_ok = ok
     end)
     glab:approve("LGTM", function() end)
-    local gh = Gh.new({})
+    local gh = Gh.new({}) --[[@as review.Gh]]
     gh.pull = { id = "PR_1", number = 1, head = "abc" }
     gh.run = function(_, cmd, cb)
         table.insert(commands, cmd)

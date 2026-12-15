@@ -59,7 +59,8 @@ end
 -- after this, or from one under way once has_it is true of its threads, as they may already have what was sent.
 M.load = guarded(function(on_loaded, has_it)
     -- Stopped after an error.
-    if not state.integration then
+    local integration = state.integration
+    if not integration then
         return
     end
     table.insert(on_next_load, on_loaded and { call = on_loaded, has_it = has_it })
@@ -160,7 +161,6 @@ M.load = guarded(function(on_loaded, has_it)
             end
         end
     end)
-    local integration = state.integration
     local ok, err = pcall(integration.threads, integration, session.branch, base, loaded, found)
     if not ok then
         if progress then

@@ -571,7 +571,7 @@ end
 
 -- Scrolls the code to put the row of the section's text, from 0, at the window's row, from 0.
 function Session:scroll_row_to(offset, window_row)
-    local text = self:text_rect()
+    local text = assert(self:text_rect())
     screen.scroll_to(self.parent, self.line, text.row + offset, window_row)
 end
 

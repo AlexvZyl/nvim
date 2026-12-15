@@ -725,7 +725,8 @@ function T.load_times_totals_and_startup_values_have_their_groups()
 end
 
 function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
-    local add, received, received_opts = vim.pack.add, nil, nil
+    local add = vim.pack.add
+    local received, received_opts ---@type table, table
     vim.pack.add = function(specs, opts)
         received, received_opts = specs, opts
     end
@@ -769,7 +770,8 @@ function T.pack_add_remote_flattens_deps_before_parents_and_tags_them()
 end
 
 function T.pack_add_remote_expands_github_shorthand_and_defaults_opts()
-    local add, received, received_opts = vim.pack.add, nil, nil
+    local add = vim.pack.add
+    local received, received_opts ---@type table, table
     vim.pack.add = function(specs, opts)
         received, received_opts = specs, opts
     end
@@ -1105,7 +1107,7 @@ function T.pack_apply_updates_to_the_reviewed_commit_offline()
     commit(r.upstream, "reviewed")
     local reviewed = git(r.upstream, "rev-parse", "HEAD")
     check(r)
-    local res = require("pack").apply({ ["oil.nvim"] = reviewed:sub(1, 10) })
+    local res = assert(require("pack").apply({ ["oil.nvim"] = reviewed:sub(1, 10) }))
     local lock = vim.json.decode(read_all(vim.go.packlockfile))
     assert(
         #res.applied == 1 and res.applied[1].from == first and res.applied[1].to == reviewed,

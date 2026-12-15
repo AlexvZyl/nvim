@@ -44,7 +44,7 @@ Call it early, as the startup time is measured from here.
 | `:Pack apply <name>=<sha> ...` | `require("pack").apply(targets)` | Updates offline via `vim.pack.update(..., { offline = true, force = true })` to the reviewed commits, which must be what the last check fetched, else refuses and says to check again. |
 | `:Pack update [plugin ...]` | `require("pack").update(names)` | Opens (or reuses) the dashboard and updates out-of-date plugins, or the named ones, inline via `vim.pack.update(..., { force = true })`. |
 | `:Pack skill` | - | Copies the skill for an agent to review and apply updates, or prints it with `--headless`. |
-| `:Pack clean [plugin ...]` | `require("pack").clean(names)` | Runs `vim.pack.del()` for those plugins, or all inactive ones. |
+| `:Pack clean [plugin ...]` | `require("pack").clean(names)` | Runs `:packdel` for those plugins, or `:packdel ++all` for the inactive ones. |
 | - | `require("pack").add_local(specs)` | Adds local plugins (paths or names resolved from `local_dirs`, plus `after/`) to the runtimepath, registers them under `Local`, and runs `config`. |
 | - | `require("pack").defer_local(specs)` | Same as `add_local`, but defers running `config` until after `VimEnter`. |
 | - | `require("pack").add_remote(specs, opts)` | Wraps `vim.pack.add()` (`load = true, confirm = false` by default). Supports `"owner/repo"` shorthand, `deps`, `dep = true`, `build` (`PackChanged` hook), and `config`. |

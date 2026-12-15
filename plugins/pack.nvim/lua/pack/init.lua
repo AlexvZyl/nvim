@@ -79,22 +79,10 @@ function M.apply(targets)
     return require("pack.review").apply(targets)
 end
 
+-- The named plugins, or all inactive ones.
 function M.clean(names)
     require("pack.view").close()
-    local targets = names and #names > 0 and names or nil
-    if not targets then
-        targets = {}
-        for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
-            if not plugin.active then
-                table.insert(targets, plugin.spec.name)
-            end
-        end
-        table.sort(targets)
-    end
-    if #targets == 0 then
-        return vim.notify("Pack: nothing to clean", vim.log.levels.INFO)
-    end
-    vim.pack.del(targets)
+    vim.cmd({ cmd = "packdel", args = names and #names > 0 and names or { "++all" } })
 end
 
 local function parse_targets(args)

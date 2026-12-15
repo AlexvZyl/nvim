@@ -348,7 +348,7 @@ local function recording_del(fn)
     return calls
 end
 
--- The inactive plugins, or those named, closing the dashboard, and says when there is nothing to clean.
+-- The inactive plugins, or those named, through :packdel, closing the dashboard, which says when there are none.
 function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     local restore = fake_plugins({
         plugin("active.nvim", repo("active.nvim").clone, true),
@@ -359,34 +359,23 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     vim.cmd("Pack")
     local calls = recording_del(function()
         vim.cmd("Pack clean")
-        vim.cmd("Pack clean unused.nvim")
+        vim.cmd("Pack clean unused-a.nvim")
     end)
     local open = #vim.api.nvim_list_wins() - before
     restore()
     restore = fake_plugins({ plugin("active.nvim", "x", true) })
-    local notify, message = vim.notify, nil
-    vim.notify = function(text, level)
-        message = { text, level }
-    end
-    local none = recording_del(function()
-        vim.cmd("Pack clean")
-    end)
-    vim.notify = notify
+    vim.v.errmsg = ""
+    vim.cmd("silent! Pack clean")
+    local none = vim.v.errmsg
     restore()
     assert(open == 0, open)
     assert(
         #calls == 2
             and vim.deep_equal(calls[1][1], { "unused-a.nvim", "unused-b.nvim" })
-            and vim.deep_equal(calls[2][1], { "unused.nvim" }),
+            and vim.deep_equal(calls[2][1], { "unused-a.nvim" }),
         vim.inspect(calls)
     )
-    assert(#none == 0, vim.inspect(none))
-    assert(
-        message
-            and message[1]:find("nothing to clean", 1, true)
-            and message[2] == vim.log.levels.INFO,
-        vim.inspect(message)
-    )
+    assert(none == "E5809: Nothing to remove", none)
 end
 
 -- At UIEnter, not VimEnter, as with a terminal UI that is the same time.

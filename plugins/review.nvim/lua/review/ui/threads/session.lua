@@ -913,7 +913,11 @@ function Session.resolve(bufnr, line, thread)
         return
     end
     local target = not thread.resolved
-    local progress = state.progress(target and "Resolving thread" or "Unresolving thread")
+    local label = vim.fn.fnamemodify(thread.path, ":t") .. ":" .. line
+    local progress = state.progress(
+        (target and "Resolving " or "Unresolving ") .. label,
+        "review.resolve." .. tostring(thread.id)
+    )
     state.drafts:send_started(key)
     marks.spin()
     redraw()
@@ -934,7 +938,7 @@ function Session.resolve(bufnr, line, thread)
             end
             require("review.forge").load(function()
                 state.drafts:send_done(key)
-                progress:done(target and "Resolved thread" or "Unresolved thread")
+                progress:done((target and "Resolved " or "Unresolved ") .. label)
             end, function(threads)
                 for _, loaded in ipairs(threads) do
                     if loaded.id == thread.id then

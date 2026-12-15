@@ -41,9 +41,9 @@ function M.warn(message)
     vim.notify(message, vim.log.levels.WARN)
 end
 
--- Says the work started, on one message the forge's progress all shares.
-function M.progress(message)
-    local progress = require("shared.progress").new("review.progress", message)
+-- Says the work started, on one message the forge's progress shares unless an id is given.
+function M.progress(message, id)
+    local progress = require("shared.progress").new(id or "review.progress", message)
     M.progresses[progress] = true
     return progress
 end

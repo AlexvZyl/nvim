@@ -4311,7 +4311,7 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     vim.api.nvim_set_current_win(main)
     finish()
     local saw_progress = vim.iter(messages):any(function(m)
-        return m.message:find("Resolved thread", 1, true) ~= nil
+        return m.message:find("Resolved file.txt:3", 1, true) ~= nil
     end)
     assert(saw_progress, vim.inspect(messages))
     assert(
@@ -4351,6 +4351,29 @@ function T.enter_while_resolving_sends_once()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(calls == 1 and resolved == true, vim.inspect({ calls, resolved }))
+end
+
+function T.concurrent_resolves_use_separate_progress_notifications()
+    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3", [6] = "mod 6" }))
+    local buf = review({ thread(3, "First"), thread(6, "Second", { id = 6 }) }, 200)
+    local state = require("review.forge.state")
+    local ids = {}
+    local progress_fn = state.progress
+    state.progress = function(message, id)
+        local p = progress_fn(message, id)
+        table.insert(ids, p.id)
+        return p
+    end
+    local Session = require("review.ui.threads.session")
+    Session.resolve(buf, 3, state.threads[1])
+    Session.resolve(buf, 6, state.threads[2])
+    vim.wait(1000, function()
+        local stored = stored_threads()
+        return stored[1].resolved and stored[2].resolved
+    end)
+    state.progress = progress_fn
+    finish()
+    assert(#ids == 2 and ids[1] ~= ids[2], vim.inspect(ids))
 end
 
 function T.glab_and_gh_resolve_call_their_endpoints()

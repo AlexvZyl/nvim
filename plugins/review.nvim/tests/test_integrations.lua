@@ -155,6 +155,26 @@ function T.gh_threads_are_the_pull_requests_on_new_lines()
     )
 end
 
+-- Outdated, on a commit force-pushed away, so with nowhere to show.
+function T.gh_skips_outdated_threads_without_their_commit()
+    local comment = gh_comment(1, "them", "Gone")
+    comment.originalCommit = nil
+    local gh = faked("gh", {
+        gh_response({
+            {
+                path = "a.lua",
+                originalLine = 2,
+                diffSide = "RIGHT",
+                comments = { nodes = { comment } },
+            },
+        }),
+    })
+    local ok, got = pcall(called, function(callback)
+        gh:threads("feature", "main", callback)
+    end)
+    assert(ok and #got[1] == 0, vim.inspect(got))
+end
+
 function T.gh_says_when_the_branch_has_no_pull_request()
     local gh = faked(
         "gh",

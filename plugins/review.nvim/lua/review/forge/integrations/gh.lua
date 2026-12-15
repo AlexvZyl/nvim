@@ -70,11 +70,12 @@ local function comment_of(node)
 end
 
 -- A thread by its first comment's id, which a started thread has too. Nil on removed lines or a whole file, as they
--- have no line in the new code.
+-- have no line in the new code, or when outdated on a commit that is gone.
 local function thread_of(node, head)
     local first = node.comments.nodes[1]
     local line = node.line or node.originalLine
-    if not first or not line or node.diffSide == "LEFT" then
+    local commit = node.line and head or first and first.originalCommit and first.originalCommit.oid
+    if not first or not line or not commit or node.diffSide == "LEFT" then
         return nil
     end
     return {
@@ -84,7 +85,7 @@ local function thread_of(node, head)
         path = node.path,
         -- At the head while current, else where it was written.
         line = line,
-        commit = node.line and head or first.originalCommit.oid,
+        commit = commit,
         resolved = node.isResolved,
         comments = vim.tbl_map(comment_of, node.comments.nodes),
     }

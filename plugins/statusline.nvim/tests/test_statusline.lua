@@ -127,6 +127,57 @@ function T.lsp_clients_show_by_name()
     assert(shown.none:find("[]", 1, true), shown.none)
 end
 
+-- In clients mode, each client's name in the colour of its worst diagnostic, efm's linters by source, without counts.
+function T.clients_show_their_worst_diagnostic()
+    local options = require("statusline.config").options
+    local severity = vim.diagnostic.severity
+    local function set(name, diagnostics)
+        local ns = vim.api.nvim_create_namespace(name)
+        for i, diagnostic in ipairs(diagnostics) do
+            diagnostics[i] =
+                vim.tbl_extend("keep", diagnostic, { lnum = 0, col = 0, message = "x" })
+        end
+        vim.diagnostic.set(ns, 0, diagnostics)
+        return ns
+    end
+    local namespaces = {
+        set("nvim.lsp.lua_ls.1", { { severity = severity.WARN } }),
+        set("nvim.lsp.lua_ls.1.nil", { { severity = severity.INFO } }),
+        set("nvim.lsp.efm.2", { { severity = severity.ERROR, source = "luacheck" } }),
+        -- Another client's, whose id starts with lua_ls's.
+        set("nvim.lsp.other.10", { { severity = severity.ERROR } }),
+    }
+    local clients = {
+        { id = 1, name = "lua_ls" },
+        {
+            id = 2,
+            name = "efm",
+            config = {
+                settings = {
+                    languages = { lua = { { lintSource = "luacheck" }, { lintSource = "selene" } } },
+                },
+            },
+        },
+    }
+    local shown, counts
+    vim.bo.filetype = "lua"
+    options.diagnostics = "clients"
+    with(vim.lsp, "get_clients", function(_)
+        return clients
+    end, function()
+        shown, counts = parts.lsp_clients(), parts.diagnostics()
+    end)
+    options.diagnostics = "counts"
+    vim.bo.filetype = ""
+    for _, ns in ipairs(namespaces) do
+        vim.diagnostic.reset(ns)
+    end
+    assert(shown:find("%#StatuslineDiagnosticWarn#lua_ls%#StatuslineOff#", 1, true), shown)
+    assert(shown:find("%#StatuslineDiagnosticError#luacheck%#StatuslineOff#", 1, true), shown)
+    assert(shown:find("•selene]", 1, true), shown)
+    assert(counts == "", counts)
+end
+
 -- With the register, and redrawn when recording starts and stops.
 function T.recording_shows_its_register()
     local idle = statusline.render()

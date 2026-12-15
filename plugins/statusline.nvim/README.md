@@ -8,6 +8,8 @@ A minimal global statusline.
 require("statusline").setup({
     -- On the right: { enabled = function, icon = string }, highlighted by whether enabled, or { separator = string }.
     toggles = {},
+    -- "counts": each severity's sign and count. "clients": each client's name in the colour of its worst diagnostic.
+    diagnostics = "counts",
 })
 ```
 

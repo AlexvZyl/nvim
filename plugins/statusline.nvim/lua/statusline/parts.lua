@@ -36,12 +36,54 @@ local function client_names(client)
     return #sources > 0 and sources or { client.name }
 end
 
+-- By severity, 1 the worst.
+local severity_groups = {
+    "StatuslineDiagnosticError",
+    "StatuslineDiagnosticWarn",
+    "StatuslineDiagnosticInfo",
+    "StatuslineDiagnosticHint",
+}
+
+-- The worst severity of the buffer's diagnostics by client name, and by source for efm's linters. A client's
+-- namespaces are named nvim.lsp.<name>.<id>, with a suffix when pulled.
+local function worst_severities(clients)
+    local worst = {}
+    if not loaded("vim.diagnostic") or not vim.diagnostic.is_enabled({ bufnr = 0 }) then
+        return worst
+    end
+    local function note(name, severity)
+        worst[name] = math.min(worst[name] or severity, severity)
+    end
+    for namespace, meta in pairs(vim.diagnostic.get_namespaces()) do
+        for _, client in ipairs(clients) do
+            local prefix = ("nvim.lsp.%s.%d"):format(client.name, client.id)
+            if meta.name == prefix or vim.startswith(meta.name, prefix .. ".") then
+                for severity in pairs(vim.diagnostic.count(0, { namespace = namespace })) do
+                    note(client.name, severity)
+                end
+                if client.name == "efm" then
+                    for _, diagnostic in ipairs(vim.diagnostic.get(0, { namespace = namespace })) do
+                        note(diagnostic.source or client.name, diagnostic.severity)
+                    end
+                end
+            end
+        end
+    end
+    return worst
+end
+
 local previous_lsp = ""
 function M.lsp_clients()
     if not keep_lsp_filetypes[vim.bo.filetype] then
+        local clients = loaded("vim.lsp") and vim.lsp.get_clients({ bufnr = 0 }) or {}
+        local worst = config.options.diagnostics == "clients" and worst_severities(clients) or {}
         local names = {}
-        for _, client in ipairs(loaded("vim.lsp") and vim.lsp.get_clients({ bufnr = 0 }) or {}) do
-            vim.list_extend(names, client_names(client))
+        for _, client in ipairs(clients) do
+            for _, name in ipairs(client_names(client)) do
+                local group = severity_groups[worst[name]]
+                names[#names + 1] = group and ("%#" .. group .. "#" .. name .. "%#StatuslineOff#")
+                    or name
+            end
         end
         previous_lsp = table.concat(names, "•")
     end
@@ -51,7 +93,11 @@ end
 function M.diagnostics()
     local buf = vim.api.nvim_get_current_buf()
     -- Disabling them does not change them, so it is checked on each redraw.
-    if not loaded("vim.diagnostic") or not vim.diagnostic.is_enabled({ bufnr = buf }) then
+    if
+        config.options.diagnostics == "clients"
+        or not loaded("vim.diagnostic")
+        or not vim.diagnostic.is_enabled({ bufnr = buf })
+    then
         return ""
     end
     -- Neovim's, with a space between each sign and its count instead of a colon.

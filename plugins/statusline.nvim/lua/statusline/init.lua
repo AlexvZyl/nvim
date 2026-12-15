@@ -18,6 +18,10 @@ local groups = {
     StatuslineOff = "Comment",
     StatuslineSeparator = "Comment",
     StatuslineRecording = "DiagnosticError",
+    StatuslineDiagnosticError = "DiagnosticError",
+    StatuslineDiagnosticWarn = "DiagnosticWarn",
+    StatuslineDiagnosticInfo = "DiagnosticInfo",
+    StatuslineDiagnosticHint = "DiagnosticHint",
 }
 
 local function mode_segment(mode)

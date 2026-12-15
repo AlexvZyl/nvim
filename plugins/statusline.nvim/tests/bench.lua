@@ -50,8 +50,9 @@ bench("render no lsp", 5000, statusline.render)
 -- Two clients, one of them efm with linters for the filetype.
 vim.bo.filetype = "lua"
 local clients = {
-    { name = "lua_ls" },
+    { id = 1, name = "lua_ls" },
     {
+        id = 2,
         name = "efm",
         config = {
             settings = {
@@ -69,6 +70,13 @@ bench("draw", 5000, function()
 end)
 vim.diagnostic.config({ signs = { text = { "E", "W", "I", "H" } } })
 bench("render signs", 5000, statusline.render)
+-- The same diagnostics, from lua_ls, coloring its name instead of counted.
+local lua_ls = vim.api.nvim_create_namespace("nvim.lsp.lua_ls.1")
+vim.diagnostic.set(lua_ls, 0, diagnostics)
+require("statusline.config").options.diagnostics = "clients"
+bench("render clients", 5000, statusline.render)
+require("statusline.config").options.diagnostics = "counts"
+vim.diagnostic.reset(lua_ls)
 -- Prompts show the clients of the buffer before them.
 vim.bo.filetype = "TelescopePrompt"
 bench("render prompt", 5000, statusline.render)

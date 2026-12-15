@@ -221,13 +221,6 @@ function T.an_empty_filetype_does_not_warn()
     assert(warned == nil, warned)
 end
 
--- Commands
-
-function T.lsp_log_opens_the_log()
-    vim.cmd("LspLog")
-    assert(vim.api.nvim_buf_get_name(0) == vim.lsp.log.get_filename(), vim.api.nvim_buf_get_name(0))
-end
-
 -- Progress
 
 -- Fires LspRequest as the client would for a request of the method.

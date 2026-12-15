@@ -30,7 +30,6 @@ require("lang").setup({
 | Command | Function | Does |
 |:---:|---|---|
 | - | `require("lang").setup(opts)` | Sets up diagnostics, completion, treesitter and formatting. |
-| `:LspLog` | - | Opens the LSP log. |
 | - | `require("lang").toggle_virtual_diagnostics()` | Shows diagnostics as virtual lines instead of underlines. |
 | - | `require("lang").virtual_diagnostics_enabled` | Whether diagnostics show as virtual lines. |
 | - | `require("lang").toggle_format_on_save()` | Formats buffers when written. |

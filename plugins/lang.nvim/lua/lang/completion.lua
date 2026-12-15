@@ -121,9 +121,7 @@ function M.setup()
     vim.opt.pumborder = "rounded"
     vim.opt.complete = "o"
 
-    if pcall(vim.api.nvim_get_option_info2, "previewpopup", {}) then
-        vim.opt.previewpopup = { border = "rounded" }
-    end
+    vim.opt.previewpopup = { border = "rounded" }
 
     local group = vim.api.nvim_create_augroup("lang_completion", { clear = true })
     vim.api.nvim_create_autocmd("LspAttach", {

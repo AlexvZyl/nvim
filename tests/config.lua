@@ -14,7 +14,7 @@ vim.fn.writefile({ vim.json.encode({
     spellfile = vim.o.spellfile,
     markdown_spell = vim.wo.spell,
     review_loads = pcall(require, "review"),
-    lang_set_up = vim.fn.exists(":LspLog") == 2,
+    lang_set_up = vim.fn.exists("#lang_format") == 1,
     errors = vim.v.errmsg,
 }) }, %q)
 vim.cmd("qa!")

@@ -309,7 +309,7 @@ function Session:mount(buf)
         -- While typing only as it needs, after it in full, as TextChanged does not fire for what TextChangedI did.
         vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
             group = augroup,
-            buffer = buf,
+            buf = buf,
             callback = state.guarded(function(args)
                 local open = state.open_thread
                 if open and open.buf == buf then
@@ -320,7 +320,7 @@ function Session:mount(buf)
         -- Entering insert at the end of a full row moves the cursor to a row of its own, without a change.
         vim.api.nvim_create_autocmd("InsertEnter", {
             group = augroup,
-            buffer = buf,
+            buf = buf,
             callback = state.guarded(function()
                 vim.schedule(state.guarded(function()
                     local open = state.open_thread

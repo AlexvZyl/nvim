@@ -931,7 +931,7 @@ function T.comments_wrap_like_the_window_that_edits_them()
         local thread = { id = 1, comments = { { author = "r", body = table.concat(lines, "\n") } } }
         local rows, _, texts = layout.rail(thread, { window_width = window_width })
         local text = texts[1]
-        vim.api.nvim_win_set_width(win, text.width)
+        vim.api.nvim_win_resize(win, text.width, -1)
         local expected = {}
         for lnum, line in ipairs(lines) do
             local by_row, last = {}, -1
@@ -2838,7 +2838,7 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
     local buf = review({ thread(50, table.concat(words, " ")) })
     local main = vim.fn.win_findbuf(buf)[1]
     vim.api.nvim_set_current_win(main)
-    vim.api.nvim_win_set_width(main, 60)
+    vim.api.nvim_win_resize(main, 60, -1)
     h.flush()
     h.input("50G")
     h.input("zt")

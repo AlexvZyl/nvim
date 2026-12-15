@@ -556,14 +556,14 @@ local function create_buffer()
     end
     -- Scrolling without moving, like zz, hides it too.
     vim.api.nvim_create_autocmd({ "CursorMoved", "WinScrolled" }, {
-        buffer = buf,
+        buf = buf,
         callback = function()
             show_top_header(0, buf == viewed_bufnr and viewed_rows or rows)
         end,
     })
     -- To restore after another buffer replaces it.
     vim.api.nvim_create_autocmd("BufWinLeave", {
-        buffer = buf,
+        buf = buf,
         callback = function()
             saved_view = vim.api.nvim_get_current_win() == winid and vim.fn.winsaveview()
                 or saved_view
@@ -625,7 +625,7 @@ local function share_width(windows, widths, taken)
     local count = #windows
     for i = 1, count - 1 do
         local share = math.floor(taken / count) + (i <= taken % count and 1 or 0)
-        vim.api.nvim_win_set_width(windows[i], widths[i] - share)
+        vim.api.nvim_win_resize(windows[i], widths[i] - share, -1)
     end
 end
 
@@ -667,7 +667,7 @@ function M.toggle(just_loaded)
         for option, value in pairs(viewed_window_options()) do
             vim.wo[viewed_winid][0][option] = value
         end
-        vim.api.nvim_win_set_height(viewed_winid, viewed_height())
+        vim.api.nvim_win_resize(viewed_winid, -1, viewed_height())
         no_horizontal_line(winid)
         no_horizontal_line(viewed_winid)
         vim.api.nvim_set_current_win(winid)
@@ -772,10 +772,10 @@ end
 -- Keeps a ratio width after the editor resizes.
 function M.fit()
     if M.is_open() and config.options.width < 1 then
-        vim.api.nvim_win_set_width(winid, panel_width())
+        vim.api.nvim_win_resize(winid, panel_width(), -1)
     end
     if viewed_is_open() and config.options.viewed.height < 1 then
-        vim.api.nvim_win_set_height(viewed_winid, viewed_height())
+        vim.api.nvim_win_resize(viewed_winid, -1, viewed_height())
     end
 end
 

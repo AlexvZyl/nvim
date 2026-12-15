@@ -45,7 +45,7 @@ function M.patch(ui2)
             end)
             if width < messages.msg.width then
                 messages.msg.width = width
-                vim.api.nvim_win_set_width(win, width)
+                vim.api.nvim_win_resize(win, width, -1)
             end
         end
     end

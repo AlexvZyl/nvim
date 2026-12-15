@@ -31,12 +31,12 @@ function M.file_exists(file)
 end
 
 function M.in_dir(dir)
-    local cwd = vim.loop.cwd()
+    local cwd = vim.uv.cwd()
     return string.sub(cwd, 1, #dir) == dir
 end
 
 function M.in_home_dir(subdir)
-    local path = vim.loop.os_homedir()
+    local path = vim.uv.os_homedir()
     if subdir ~= nil then
         path = path .. "/" .. subdir
     end

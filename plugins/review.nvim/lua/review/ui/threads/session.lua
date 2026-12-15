@@ -313,6 +313,16 @@ function Session:mount(buf)
             callback = state.guarded(function(args)
                 local open = state.open_thread
                 if open and open.buf == buf then
+                    if
+                        args.event == "InsertLeave"
+                        and open.comment == nil
+                        and #open.thread.comments > 0
+                        and open:text() == ""
+                        and not state.drafts:is_sending(Drafts.key(open.thread))
+                    then
+                        open.button = "reply"
+                        return open:focus("buttons")
+                    end
                     open:changed(args.event ~= "TextChangedI")
                 end
             end),
@@ -1079,6 +1089,17 @@ function Session.map(buf, read_only, is_buttons)
                 key,
                 with_session(function(open)
                     open:step_button(1)
+                end),
+                { buffer = buf, nowait = true }
+            )
+        end
+        for _, key in ipairs({ "p", "P" }) do
+            vim.keymap.set(
+                "n",
+                key,
+                with_session(function(open)
+                    open:focus(nil, true)
+                    vim.api.nvim_feedkeys(key, "ni", false)
                 end),
                 { buffer = buf, nowait = true }
             )

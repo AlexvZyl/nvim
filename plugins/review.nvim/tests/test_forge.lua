@@ -2502,14 +2502,14 @@ function T.pasting_on_the_reply_writes_it()
             h.input("p")
         end,
         function()
+            h.input("<CR>")
             vim.paste({ "From the", "terminal" }, -1)
-            h.input("")
+            h.input("<Esc>")
         end,
     }) do
         h.input("3G")
         h.input("j")
         h.input("j")
-        h.input("<CR><Esc>")
         paste()
         local open = assert(state.open_thread)
         table.insert(pasted, vim.api.nvim_buf_get_lines(open.buf, 0, -1, false))
@@ -3574,14 +3574,13 @@ function T.the_editable_text_i_goes_to_has_the_selected_icon_on_its_first_row()
     local on_comment = selected_rows(buf, 3)
     h.input("j")
     h.input("j")
-    h.input("<CR><Esc>")
+    h.input("<CR>")
     local on_prompt = selected_rows(buf, 3)
     local chunk = marks_after_rail(buf, 3)[8]
     local prompt_row = rail_row(thread_rows(buf, 3)[8])
     -- Staying while writing.
-    h.input("A")
+    h.input("x<Esc>")
     local replying = selected_rows(buf, 3)
-    h.input("<Esc>")
     h.input("k")
     h.input("A")
     local editing = selected_rows(buf, 3)
@@ -4232,10 +4231,12 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local on_resolve = state.open_thread.button
     h.input("h")
     local back_reply = state.open_thread.button
-    local hls = {}
+    local hls, has_selected_icon = {}, false
     for _, chunk in ipairs(bottom_chunks(3)) do
         if chunk[1] == " Reply " or chunk[1] == " Resolve " then
             hls[chunk[1]] = chunk[2]
+        elseif chunk[1] == config.options.forge.selected_icon then
+            has_selected_icon = true
         end
     end
     h.input("<CR>")
@@ -4244,7 +4245,9 @@ function T.buttons_open_reply_and_collapse_when_empty()
     local opened_rail = marks.rails_on(buf, 3)[1]
     local opened_buttons = opened_rail.buttons
     local steady_height = opened_rail.rows == closed_rail.rows
-    h.input("<Esc>k")
+    h.input("<Esc>")
+    local back_to_buttons = state.open_thread.comment == "buttons"
+        and state.open_thread.button == "reply"
     local collapsed_prompt = marks.rails_on(buf, 3)[1].prompt
     vim.api.nvim_set_current_win(main)
     reply(3, "Drafting")
@@ -4263,16 +4266,26 @@ function T.buttons_open_reply_and_collapse_when_empty()
         vim.inspect({ buttons_hidden, on_reply, on_resolve, back_reply })
     )
     assert(
-        hls[" Reply "] == "ReviewThreadButtonSelected" and hls[" Resolve "] == "ReviewThreadButton",
-        vim.inspect(hls)
+        has_selected_icon
+            and hls[" Reply "] == "ReviewThreadButtonSelected"
+            and hls[" Resolve "] == "ReviewThreadButton",
+        vim.inspect({ has_selected_icon, hls })
     )
     assert(
         opened_mode == "i"
             and opened_comment == nil
             and opened_buttons == nil
             and steady_height
+            and back_to_buttons
             and collapsed_prompt == nil,
-        vim.inspect({ opened_mode, opened_comment, opened_buttons, steady_height, collapsed_prompt })
+        vim.inspect({
+            opened_mode,
+            opened_comment,
+            opened_buttons,
+            steady_height,
+            back_to_buttons,
+            collapsed_prompt,
+        })
     )
     assert(
         with_draft_prompt and with_draft_buttons == nil,

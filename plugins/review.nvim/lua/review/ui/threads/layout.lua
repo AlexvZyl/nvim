@@ -437,7 +437,7 @@ function M.rail(thread, layout)
         -- Two blank rows match the reply's blank row + header, keeping thread height steady on toggle.
         add("", groups.text)
         add("", groups.text)
-        local row, used = { unpack(rail) }, 0
+        local row, used = { unpack(active.button and selected_rail or rail) }, 0
         for _, chunk in ipairs(button_row.chunks) do
             if used < outer then
                 local text = fit(chunk[1], outer - used)

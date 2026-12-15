@@ -4225,6 +4225,7 @@ function T.buttons_open_reply_and_collapse_when_empty()
     h.input("j")
     h.input("j")
     local on_reply = state.open_thread.button
+    local buttons_hidden = vim.api.nvim_win_get_config(state.open_thread.winid).hide
     h.input("l")
     local on_resolve = state.open_thread.button
     h.input("h")
@@ -4256,8 +4257,11 @@ function T.buttons_open_reply_and_collapse_when_empty()
     )
     assert(draft_text == "[Reply]", draft_text)
     assert(
-        on_reply == "reply" and on_resolve == "resolve" and back_reply == "reply",
-        vim.inspect({ on_reply, on_resolve, back_reply })
+        buttons_hidden
+            and on_reply == "reply"
+            and on_resolve == "resolve"
+            and back_reply == "reply",
+        vim.inspect({ buttons_hidden, on_reply, on_resolve, back_reply })
     )
     assert(
         hls["[Reply]"] == "ReviewThreadButtonSelected"

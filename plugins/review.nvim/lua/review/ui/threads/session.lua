@@ -210,6 +210,9 @@ end
 
 -- The rows its window shows the text on, wrapped, with the cursor's, nil before it opens.
 function Session:rows()
+    if self.comment == "buttons" then
+        return self.winid and vim.api.nvim_win_is_valid(self.winid) and 1 or nil
+    end
     return self.winid
         and vim.api.nvim_win_is_valid(self.winid)
         and vim.api.nvim_win_text_height(self.winid, {}).all + (self:cursor_wraps() and 1 or 0)
@@ -508,15 +511,17 @@ function Session:place()
     local top, bottom = screen.text_rows(self.parent)
     local skipped = first and math.max(top - first, 0) or 0
     local shown = first and math.min(text.rows, bottom - first + 1) - skipped or 0
+    self.off_screen = shown < 1
+    local hidden = self.off_screen or self.comment == "buttons"
     vim.api.nvim_win_set_config(self.winid, {
         relative = "editor",
         row = shown > 0 and first + skipped or 0,
         col = vim.fn.win_screenpos(self.parent)[2] - 1 + text.col - gutter,
         width = math.max(text.width, 1) + gutter,
         height = math.max(shown, 1),
-        hide = shown < 1,
+        hide = hidden,
     })
-    if shown > 0 then
+    if not hidden then
         self:show_from(skipped, shown)
     else
         self:place_rail(false)
@@ -550,6 +555,9 @@ end
 
 -- The rows of the window's text above the line.
 function Session:rows_above(lnum)
+    if self.comment == "buttons" then
+        return lnum > 1 and 1 or 0
+    end
     return lnum > 1
             and vim.api.nvim_win_text_height(self.winid, { start_row = 0, end_row = lnum - 2 }).all
         or 0
@@ -604,7 +612,7 @@ function Session:scroll_key(key, count)
         end)
     end
     self:place()
-    if state.open_thread == self and vim.api.nvim_win_get_config(self.winid).hide then
+    if state.open_thread == self and self.off_screen then
         self:close()
         go_to_line(self.parent, vim.api.nvim_win_get_cursor(self.parent)[1])
     end
@@ -1110,6 +1118,7 @@ function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
         -- Over the rail, rather than in 'winborder'.
         border = "none",
         zindex = 35,
+        hide = comment == "buttons",
     })
     self:mount(buf)
     -- The code's cursor on the thread's line, for its cursorline, unless scrolled off, as the code would scroll back

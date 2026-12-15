@@ -157,7 +157,7 @@ local function content(list, results, checking, locals, updating)
             -- Hatched for local plugins, which have none.
             local rev = plugin.is_local and ("\u{2571}"):rep(7) or short_rev(plugin.rev)
             local result = results[name]
-            -- The type icon, coloured by the state: up to date, behind, or unchecked.
+            -- The type icon, coloured by the state: up to date, behind, or failed.
             local icon = plugin.is_local and icons.locals
                 or (is_dep(plugin) and icons.dependencies or icons.downloaded)
             local icon_group = plugin.is_local and "PackUpToDate" or nil
@@ -174,7 +174,7 @@ local function content(list, results, checking, locals, updating)
                 elseif result.updated_from then
                     rev, rev_group = short_rev(result.updated_to), "PackUpToDate"
                 end
-            elseif type(result) == "string" and result ~= "unchecked" then
+            elseif type(result) == "string" then
                 group, icon_group = "PackDim", "PackError"
                 status, status_group = icons.error, "PackError"
             end
@@ -460,7 +460,7 @@ local function apply_updates(names, check)
         local p = find_plugin(state.list, name)
         old_revs[name] = p and short_rev(p.rev) or "-"
         state.updating[name] = true
-        if state.results[name] == "unchecked" or state.results[name] == nil then
+        if state.results[name] == nil then
             offline = false
         end
     end

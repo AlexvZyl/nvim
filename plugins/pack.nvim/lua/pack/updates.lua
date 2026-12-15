@@ -9,47 +9,23 @@ local function git(path, args)
     return result
 end
 
-local function candidates(version)
-    if type(version) == "string" then
-        return { "origin/" .. version, version }
-    elseif version == nil then
-        return { "origin/HEAD" }
-    end
-end
-
-local function resolve(path, refs)
-    for _, ref in ipairs(refs) do
-        local result = git(path, { "rev-parse", "--verify", ref .. "^{commit}" })
-        if result.code == 0 then
-            return ref, vim.trim(result.stdout)
-        end
-    end
-end
-
--- Async: the result, or nil and the error.
+-- Fetches like vim.pack, without blocking, then asks it for the revision an update would go to. Async: the result,
+-- or nil and the error.
 function M.check(plugin)
-    local refs = candidates(plugin.spec.version)
-    if not refs then
-        return "unchecked"
-    end
-    if git(plugin.path, { "fetch", "--quiet", "origin" }).code ~= 0 then
+    local fetch = { "fetch", "--quiet", "--tags", "--force", "--recurse-submodules=yes", "origin" }
+    if git(plugin.path, fetch).code ~= 0 then
         return nil, "fetch failed"
     end
-    local ref, to = resolve(plugin.path, refs)
-    if not ref then
+    local info = vim.pack.get({ plugin.spec.name })[1]
+    local from, to = info.rev, info.rev_to
+    if not to then
         return nil, "no " .. tostring(plugin.spec.version or "default branch")
     end
-    local revs = git(plugin.path, { "rev-parse", "HEAD^{commit}", "--short", to })
-    if revs.code ~= 0 then
-        return nil, "rev-parse failed"
-    end
-    local lines = vim.split(vim.trim(revs.stdout), "\n", { plain = true })
-    local from, short = lines[1], lines[2]
     local counted = git(plugin.path, { "rev-list", "--count", from .. ".." .. to })
     if counted.code ~= 0 then
         return nil, "rev-list failed"
     end
-    return { behind = tonumber(vim.trim(counted.stdout)), rev = short, from = from, to = to }
+    return { behind = tonumber(vim.trim(counted.stdout)), rev = to:sub(1, 7), from = from, to = to }
 end
 
 function M.details(path, from, to)

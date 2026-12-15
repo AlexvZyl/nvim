@@ -4,56 +4,6 @@ local updates = require("pack.updates")
 
 local M = {}
 
-local function lockfile_path()
-    return vim.fs.joinpath(vim.fn.stdpath("config"), "nvim-pack-lock.json")
-end
-
-local function read_file(path)
-    local f = io.open(path, "rb")
-    if not f then
-        return nil
-    end
-    local data = f:read("*a")
-    f:close()
-    return data
-end
-
-local function write_file(path, data)
-    local f, err = io.open(path, "wb")
-    if not f then
-        error("Pack: failed to write " .. path .. ": " .. tostring(err), 2)
-    end
-    f:write(data)
-    f:close()
-end
-
-local function reset_pack_lock_cache()
-    -- vim.pack caches plugin_lock once per process, so clear it to re-read our updated lockfile.
-    local i = 1
-    while true do
-        local name = debug.getupvalue(vim.pack.update, i)
-        if not name then
-            return false
-        end
-        if name == "plugin_lock" then
-            debug.setupvalue(vim.pack.update, i, nil)
-            return true
-        end
-        i = i + 1
-    end
-end
-
-local function git_rev(path, rev)
-    local res = vim.system(
-        { "git", "-C", path, "rev-parse", "--verify", "--quiet", rev .. "^{commit}" },
-        { text = true }
-    ):wait()
-    if res.code ~= 0 then
-        return nil
-    end
-    return vim.trim(res.stdout)
-end
-
 function M.check(names)
     add.flush()
     local list = vim.pack.get(names and #names > 0 and names or nil, { info = false })
@@ -71,7 +21,7 @@ function M.check(names)
         error("Pack: timed out checking updates", 2)
     end
 
-    local pending, unchecked, errors = {}, {}, {}
+    local pending, errors = {}, {}
     for _, plugin in ipairs(list) do
         local name = plugin.spec.name
         local result = results[name]
@@ -88,111 +38,63 @@ function M.check(names)
                     stat = stat,
                 })
             end
-        elseif result == "unchecked" then
-            table.insert(unchecked, name)
         else
             table.insert(errors, { name = name, reason = errs[name] or tostring(result) })
         end
     end
 
-    return { updates = pending, unchecked = unchecked, errors = errors }
+    return { updates = pending, errors = errors }
 end
 
+-- Updates offline to the reviewed commits, which vim.pack goes to only while they are what the last check fetched.
 function M.apply(targets)
     add.flush()
     if type(targets) ~= "table" or next(targets) == nil then
         error("Pack: no targets to apply", 2)
     end
-
     local installed = {}
     for _, plugin in ipairs(vim.pack.get(nil, { info = false })) do
-        installed[plugin.spec.name] = plugin
+        installed[plugin.spec.name] = true
     end
-
     local names = vim.tbl_keys(targets)
     table.sort(names)
-
-    local resolved, before = {}, {}
     for _, name in ipairs(names) do
-        local plugin = installed[name]
-        if not plugin then
-            error("Pack: unknown plugin " .. tostring(name), 2)
-        end
         local sha = targets[name]
-        if type(sha) ~= "string" or #sha < 7 or #sha > 40 or not sha:match("^[0-9a-fA-F]+$") then
+        if not installed[name] then
+            error("Pack: unknown plugin " .. tostring(name), 2)
+        elseif
+            type(sha) ~= "string"
+            or not sha:match("^" .. ("%x"):rep(7) .. "%x*$")
+            or #sha > 40
+        then
             error("Pack: invalid commit hash for " .. name .. ": " .. tostring(sha), 2)
         end
-        local full = git_rev(plugin.path, sha)
-        if not full or not vim.startswith(full:lower(), sha:lower()) then
-            error("Pack: commit not found locally for " .. name .. ": " .. sha, 2)
-        end
-        resolved[name] = full
-        before[name] = git_rev(plugin.path, "HEAD") or plugin.rev
     end
 
-    local path = lockfile_path()
-    local raw = read_file(path)
-    if not raw then
-        error("Pack: lockfile not found: " .. path, 2)
-    end
-
-    local lock = vim.json.decode(raw)
-    lock.plugins = lock.plugins or {}
-    for _, name in ipairs(names) do
-        lock.plugins[name] = lock.plugins[name] or { src = installed[name].spec.src }
-        lock.plugins[name].rev = resolved[name]
-    end
-    write_file(path, vim.json.encode(lock) .. "\n")
-    local reset = reset_pack_lock_cache()
-
-    local ok, err =
-        pcall(vim.pack.update, names, { offline = true, force = true, target = "lockfile" })
-    if not ok then
-        local changed, on_disk = false, {}
-        for _, name in ipairs(names) do
-            local current = git_rev(installed[name].path, "HEAD")
-            if current and before[name] and current ~= before[name] then
-                changed = true
-            end
-            on_disk[name] = current or before[name]
+    local before = {}
+    for _, plugin in ipairs(vim.pack.get(names)) do
+        local name, to = plugin.spec.name, plugin.rev_to or ""
+        if not vim.startswith(to, targets[name]:lower()) then
+            error(
+                ("Pack: %s would update to %s, not the reviewed %s, as the last check fetched more. "):format(
+                    name,
+                    to:sub(1, 7),
+                    targets[name]
+                ) .. ("Run :Pack check %s and review again."):format(name),
+                2
+            )
         end
-        if not changed then
-            write_file(path, raw)
-        else
-            local fallback = vim.json.decode(raw)
-            fallback.plugins = fallback.plugins or {}
-            for _, name in ipairs(names) do
-                fallback.plugins[name] = fallback.plugins[name]
-                    or { src = installed[name].spec.src }
-                fallback.plugins[name].rev = on_disk[name]
-            end
-            write_file(path, vim.json.encode(fallback) .. "\n")
-        end
-        if reset then
-            reset_pack_lock_cache()
-        end
-        error(err, 0)
+        before[name] = { from = plugin.rev, to = to }
     end
-
-    if reset then
-        for _, name in ipairs(names) do
-            local actual = git_rev(installed[name].path, "HEAD")
-            if actual ~= resolved[name] then
-                error(
-                    ("Pack: %s is at %s, expected %s"):format(
-                        name,
-                        tostring(actual),
-                        resolved[name]
-                    ),
-                    2
-                )
-            end
-        end
-    end
+    vim.pack.update(names, { offline = true, force = true })
 
     local applied = {}
-    for _, name in ipairs(names) do
-        table.insert(applied, { name = name, from = before[name], to = resolved[name] })
+    for _, plugin in ipairs(vim.pack.get(names, { info = false })) do
+        local name = plugin.spec.name
+        if plugin.rev ~= before[name].to then
+            error(("Pack: %s is at %s, expected %s"):format(name, plugin.rev, before[name].to), 2)
+        end
+        table.insert(applied, { name = name, from = before[name].from, to = before[name].to })
     end
     return { applied = applied }
 end

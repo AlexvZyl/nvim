@@ -26,20 +26,33 @@ local function commit(path, message)
     git(path, "commit", "-q", "-m", message)
 end
 
--- An upstream and its clone, as vim.pack has it: detached at the commit.
-local function repo()
+local function upstream()
     local dir = vim.fn.tempname()
-    local upstream, clone = dir .. "/upstream", dir .. "/clone"
-    vim.fn.mkdir(upstream, "p")
-    git(upstream, "init", "-q", "-b", "main")
-    commit(upstream, "first")
-    git(dir, "clone", "-q", upstream, clone)
-    git(clone, "checkout", "-q", "--detach", "HEAD")
-    return { upstream = upstream, clone = clone }
+    vim.fn.mkdir(dir, "p")
+    git(dir, "init", "-q", "-b", "main")
+    commit(dir, "first")
+    return dir
 end
 
-local function check(path, version)
-    local plugin = { spec = { name = "x", version = version }, path = path }
+-- Installed by vim.pack under the name, following the version, replacing what a test before installed under it.
+local function install(name, source, version)
+    if pcall(vim.pack.get, { name }, { info = false }) then
+        vim.pack.del({ name }, { force = true })
+    end
+    local spec = { src = "file://" .. source, name = name, version = version }
+    vim.pack.add({ spec }, { load = false, confirm = false })
+    -- Its scheduled messages shown now, not in what the test captures.
+    vim.wait(1)
+    local clone = vim.pack.get({ name }, { info = false })[1].path
+    return { upstream = source, clone = clone, name = name, version = version }
+end
+
+local function repo(name, version)
+    return install(name or "x", upstream(), version)
+end
+
+local function check(r)
+    local plugin = { spec = { name = r.name, version = r.version }, path = r.clone }
     return vim.async.run(updates.check, plugin):wait(10000)
 end
 
@@ -52,10 +65,13 @@ local function plugin(name, path, active, data)
     }
 end
 
+-- The plugins listed, while info about them comes from the installed ones of the same names.
 local function fake_plugins(list)
     local get = vim.pack.get
-    vim.pack.get = function(names)
-        if not names then
+    vim.pack.get = function(names, opts)
+        if (opts or {}).info ~= false then
+            return get(names, opts)
+        elseif not names then
             return list
         end
         return vim.tbl_filter(function(p)
@@ -131,7 +147,7 @@ local function wait_done()
 end
 
 function T.pack_update_opens_dashboard_and_updates_behind_plugins_inline()
-    local behind, current = repo(), repo()
+    local behind, current = repo("behind"), repo("current")
     commit(behind.upstream, "second")
     local new_rev = git(behind.upstream, "rev-parse", "HEAD")
     local behind_plugin = plugin("behind", behind.clone, true)
@@ -188,7 +204,7 @@ function T.disabled_updates_refuse_update_and_apply_without_touching_anything()
 end
 
 function T.pack_update_with_names_updates_those()
-    local current = repo()
+    local current = repo("oil.nvim")
     local restore = fake_plugins({ plugin("oil.nvim", current.clone, true) })
     local calls = recording_update(function()
         vim.cmd("Pack update oil.nvim")
@@ -201,7 +217,7 @@ function T.pack_update_with_names_updates_those()
 end
 
 function T.pack_update_reuses_an_already_open_dashboard()
-    local behind = repo()
+    local behind = repo("behind")
     commit(behind.upstream, "second")
     local restore = fake_plugins({ plugin("behind", behind.clone, true) })
     vim.cmd("Pack")
@@ -223,7 +239,7 @@ function T.pack_update_reuses_an_already_open_dashboard()
 end
 
 function T.pack_update_suppresses_vim_pack_progress_messages()
-    local behind = repo()
+    local behind = repo("behind")
     commit(behind.upstream, "second")
     local restore = fake_plugins({ plugin("behind", behind.clone, true) })
     local seen_echo, seen_notify = {}, {}
@@ -257,7 +273,7 @@ function T.pack_update_suppresses_vim_pack_progress_messages()
 end
 
 function T.pack_update_skips_vim_pack_update_when_all_up_to_date()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local calls = recording_update(function()
         vim.cmd("Pack update")
         wait_done()
@@ -269,7 +285,7 @@ end
 
 -- One window, however often opened, which q closes.
 function T.pack_opens_the_dashboard_with_or_without_the_name()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local before = #vim.api.nvim_list_wins()
     local counts = {}
     for _, command in ipairs({ "Pack", "Pack dashboard" }) do
@@ -335,7 +351,7 @@ end
 -- The inactive plugins, or those named, closing the dashboard, and says when there is nothing to clean.
 function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     local restore = fake_plugins({
-        plugin("active.nvim", repo().clone, true),
+        plugin("active.nvim", repo("active.nvim").clone, true),
         plugin("unused-b.nvim", "x", false),
         plugin("unused-a.nvim", "x", false),
     })
@@ -384,11 +400,11 @@ end
 -- How far, with the full revisions it goes from and to.
 function T.a_plugin_behind_its_upstream_says_how_far()
     local r = repo()
-    local level = check(r.clone)
+    local level = check(r)
     local from = git(r.clone, "rev-parse", "HEAD")
     commit(r.upstream, "second")
     commit(r.upstream, "third")
-    local result = check(r.clone)
+    local result = check(r)
     local to = git(r.upstream, "rev-parse", "HEAD")
     assert(level.behind == 0, vim.inspect(level))
     assert(result.behind == 2 and result.rev == to:sub(1, 7), vim.inspect(result))
@@ -396,35 +412,56 @@ function T.a_plugin_behind_its_upstream_says_how_far()
 end
 
 function T.a_branch_version_follows_that_branch()
-    local r = repo()
-    git(r.upstream, "checkout", "-q", "-b", "other")
-    commit(r.upstream, "second")
-    git(r.upstream, "checkout", "-q", "main")
-    local main = check(r.clone, "main")
-    local other = check(r.clone, "other")
-    assert(main.behind == 0 and other.behind == 1, vim.inspect({ main, other }))
+    local source = upstream()
+    git(source, "checkout", "-q", "-b", "other")
+    git(source, "checkout", "-q", "main")
+    local main, other = install("main", source, "main"), install("other", source, "other")
+    git(source, "checkout", "-q", "other")
+    commit(source, "second")
+    git(source, "checkout", "-q", "main")
+    local main_result, other_result = check(main), check(other)
+    assert(
+        main_result.behind == 0 and other_result.behind == 1,
+        vim.inspect({ main_result, other_result })
+    )
 end
 
 function T.a_tag_version_follows_that_tag()
-    local r = repo()
-    commit(r.upstream, "second")
-    git(r.upstream, "tag", "v1")
-    commit(r.upstream, "third")
-    local result = check(r.clone, "v1")
+    local source = upstream()
+    git(source, "tag", "v1")
+    local r = install("tagged", source, "v1")
+    commit(source, "second")
+    git(source, "tag", "-f", "v1")
+    commit(source, "third")
+    local result = check(r)
     assert(result.behind == 1, vim.inspect(result))
 end
 
-function T.a_version_range_is_not_checked()
-    local result, err = check(repo().clone, vim.version.range("1.0"))
-    assert(result == "unchecked" and err == nil, vim.inspect({ result, err }))
+-- The highest tag in the range, as vim.pack would update to.
+function T.a_version_range_follows_its_highest_tag()
+    local source = upstream()
+    git(source, "tag", "v1.0.0")
+    local r = install("ranged", source, vim.version.range("1"))
+    commit(source, "second")
+    git(source, "tag", "v1.1.0")
+    commit(source, "third")
+    git(source, "tag", "v2.0.0")
+    local result = check(r)
+    local to = git(source, "rev-parse", "v1.1.0^{commit}")
+    assert(result.behind == 1 and result.to == to, vim.inspect(result))
 end
 
-function T.a_failing_fetch_or_an_unknown_branch_says_so()
-    local unknown, unknown_err = check(repo().clone, "nope")
+function T.a_failing_fetch_or_a_gone_branch_says_so()
+    local source = upstream()
+    git(source, "branch", "gone")
+    local gone = install("gone", source, "gone")
+    git(source, "branch", "-D", "gone")
+    git(gone.clone, "branch", "-rd", "origin/gone")
+    local unknown, unknown_err = check(gone)
     local r = repo()
     vim.fn.delete(r.upstream, "rf")
-    local failed, failed_err = check(r.clone)
-    assert(unknown == nil and unknown_err == "no nope", vim.inspect({ unknown, unknown_err }))
+    local failed, failed_err = check(r)
+    assert(unknown == nil and unknown_err == "no gone", vim.inspect({ unknown, unknown_err }))
     assert(failed == nil and failed_err == "fetch failed", vim.inspect({ failed, failed_err }))
 end
 
@@ -442,7 +479,7 @@ local function shown()
 end
 
 function T.times_and_revisions_are_right_aligned()
-    local behind, current = repo(), repo()
+    local behind, current = repo("behind"), repo("current")
     commit(behind.upstream, "second")
     local restore = fake_plugins({
         plugin("current", current.clone, true),
@@ -464,7 +501,8 @@ function T.times_and_revisions_are_right_aligned()
 end
 
 function T.the_window_is_thirty_percent_wide_and_as_high_as_the_content_by_default()
-    local restore, columns = fake_plugins({ plugin("current", repo().clone, true) }), vim.o.columns
+    local restore, columns =
+        fake_plugins({ plugin("current", repo("current").clone, true) }), vim.o.columns
     vim.o.columns = 200
     local win = shown()
     local width, height = vim.api.nvim_win_get_width(win), vim.api.nvim_win_get_height(win)
@@ -477,7 +515,7 @@ end
 
 function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
     local options = require("pack.config").options
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     options.width, options.height = 60, 10
     local fixed = shown()
     local fixed_size = { vim.api.nvim_win_get_width(fixed), vim.api.nvim_win_get_height(fixed) }
@@ -495,8 +533,8 @@ end
 -- And a rule across the window, between blank lines, separates startup from the plugins.
 function T.everything_inside_the_window_has_padding()
     local restore = fake_plugins({
-        plugin("direct", repo().clone, true),
-        plugin("plenary", repo().clone, true, { dep = true }),
+        plugin("direct", repo("direct").clone, true),
+        plugin("plenary", repo("plenary").clone, true, { dep = true }),
     })
     local win = shown()
     local width = vim.api.nvim_win_get_width(win)
@@ -528,7 +566,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     vim.fn.mkdir(dir .. "/c.nvim/after", "p")
     vim.opt.runtimepath:append(dir .. "/c.nvim/after")
     options.local_dirs = { dir }
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     options.local_dirs = {}
@@ -546,7 +584,7 @@ end
 
 -- Not the branch or tag a plugin follows.
 function T.the_version_is_not_shown()
-    local followed = plugin("current", repo().clone, true)
+    local followed = plugin("current", repo("current").clone, true)
     followed.spec.version = "stable"
     local restore = fake_plugins({ followed })
     local win, text = shown()
@@ -557,7 +595,7 @@ end
 
 -- Updates show in a column kept for them, so the window and the columns stay put.
 function T.updates_do_not_move_the_columns()
-    local behind = repo()
+    local behind = repo("behind")
     commit(behind.upstream, "second")
     local function current_line(list)
         local restore = fake_plugins(list)
@@ -567,7 +605,7 @@ function T.updates_do_not_move_the_columns()
         restore()
         return width, text:match("[^\n]*current[^\n]*")
     end
-    local current = plugin("current", repo().clone, true)
+    local current = plugin("current", repo("current").clone, true)
     local plain_width, plain = current_line({ current })
     local updates_width, updates = current_line({ current, plugin("behind", behind.clone, true) })
     assert(plain_width == updates_width and plain == updates, vim.inspect({ plain, updates }))
@@ -596,7 +634,7 @@ end
 
 -- No update count, deferred section or local plugins without any.
 function T.what_there_is_none_of_is_left_out()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
@@ -633,7 +671,7 @@ local function groups_of(buf, text)
 end
 
 function T.only_the_type_icons_are_green_when_up_to_date_and_yellow_when_behind()
-    local behind, current = repo(), repo()
+    local behind, current = repo("behind"), repo("current")
     commit(behind.upstream, "second")
     local restore = fake_plugins({
         plugin("current", current.clone, true),
@@ -660,7 +698,7 @@ function T.load_times_totals_and_startup_values_have_their_groups()
     local loads = require("pack.add").loads
     loads.current = { time = 1.5, deferred = false }
     startup.times = { UIEnter = 12.34 }
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local win = shown()
     local buf = vim.api.nvim_win_get_buf(win)
     local namespace = vim.api.nvim_create_namespace("pack")
@@ -848,8 +886,8 @@ function T.startup_shows_its_times_on_one_row()
     loads.current, loads.later = { time = 1.5, deferred = false }, { time = 2, deferred = true }
     startup.times = { Eager = 12.34, UIEnter = 20, Deferred = 30 }
     local restore = fake_plugins({
-        plugin("current", repo().clone, true),
-        plugin("later", repo().clone, true),
+        plugin("current", repo("current").clone, true),
+        plugin("later", repo("later").clone, true),
     })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
@@ -869,7 +907,7 @@ function T.section_load_time_lines_up_with_the_plugins()
     local loads = require("pack.add").loads
     local saved = loads.current
     loads.current = { time = 1.5, deferred = false }
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local win, text = shown()
     vim.api.nvim_win_close(win, true)
     restore()
@@ -979,7 +1017,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     local rtp = vim.opt.runtimepath:get()
     assert(configured, "config did not run")
     assert(vim.tbl_contains(rtp, dir) and vim.tbl_contains(rtp, dir .. "/after"), vim.inspect(rtp))
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     local win, text = shown()
     local groups = groups_of(vim.api.nvim_win_get_buf(win), "my-local.nvim")
     vim.api.nvim_win_close(win, true)
@@ -992,7 +1030,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
 end
 
 function T.dependencies_have_their_own_icon()
-    local direct_repo, dep_repo = repo(), repo()
+    local direct_repo, dep_repo = repo("direct"), repo("plenary")
     commit(dep_repo.upstream, "second")
     local restore = fake_plugins({
         plugin("direct", direct_repo.clone, true),
@@ -1007,7 +1045,7 @@ function T.dependencies_have_their_own_icon()
 end
 
 function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
-    local restore = fake_plugins({ plugin("current", repo().clone, true) })
+    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     require("pack.view").open()
     local fetching = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
     local done = wait_done()
@@ -1016,25 +1054,6 @@ function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
     local frame = fetching:match("\n  (%S+) \u{f1b2}  current")
     assert(frame and spinning(frame) and not fetching:find("checking", 1, true), fetching)
     assert(done:find("\n    \u{f1b2}  current", 1, true), done)
-end
-
-local function with_temp_lockfile(lock, fn)
-    local dir = vim.fn.tempname()
-    vim.fn.mkdir(dir, "p")
-    local path = dir .. "/nvim-pack-lock.json"
-    local f = assert(io.open(path, "wb"))
-    f:write(vim.json.encode(lock) .. "\n")
-    f:close()
-    local stdpath = vim.fn.stdpath
-    vim.fn.stdpath = function(what)
-        if what == "config" then
-            return dir
-        end
-        return stdpath(what)
-    end
-    local ok, err = pcall(fn, path)
-    vim.fn.stdpath = stdpath
-    assert(ok, err)
 end
 
 local function read_all(path)
@@ -1059,31 +1078,21 @@ function T.pack_flush_runs_deferred_callbacks_synchronously()
     assert(result.stdout == "false true", vim.inspect(result))
 end
 
-function T.pack_check_returns_pending_updates_unchecked_and_errors()
-    local behind, current, broken = repo(), repo(), repo()
+function T.pack_check_returns_pending_updates_and_errors()
+    local behind, current, broken = repo("behind"), repo("current"), repo("broken")
     local from = git(behind.clone, "rev-parse", "HEAD")
     commit(behind.upstream, "second")
     local to = git(behind.upstream, "rev-parse", "HEAD")
     git(broken.clone, "remote", "set-url", "origin", "/nonexistent/pack-test-repo")
-    local ranged = {
-        spec = { name = "ranged", version = vim.version.range("1.0") },
-        path = current.clone,
-        rev = from,
-        active = true,
-    }
     local restore = fake_plugins({
         plugin("behind", behind.clone, true),
         plugin("current", current.clone, true),
         plugin("broken", broken.clone, true),
-        ranged,
     })
     local report = require("pack").check()
     local filtered = require("pack").check({ "current", "broken" })
     restore()
-    assert(
-        #filtered.updates == 0 and #filtered.errors == 1 and #filtered.unchecked == 0,
-        vim.inspect(filtered)
-    )
+    assert(#filtered.updates == 0 and #filtered.errors == 1, vim.inspect(filtered))
     assert(#report.updates == 1, vim.inspect(report))
     local item = report.updates[1]
     assert(
@@ -1097,56 +1106,48 @@ function T.pack_check_returns_pending_updates_unchecked_and_errors()
             and item.stat:find("file", 1, true),
         vim.inspect(item)
     )
-    assert(vim.deep_equal(report.unchecked, { "ranged" }), vim.inspect(report.unchecked))
     assert(#report.errors == 1 and report.errors[1].name == "broken", vim.inspect(report.errors))
 end
 
-function T.pack_apply_pins_reviewed_sha_offline_via_lockfile()
-    local r = repo()
+-- What the check fetched, offline, with vim.pack writing it to the lockfile.
+function T.pack_apply_updates_to_the_reviewed_commit_offline()
+    local r = repo("oil.nvim")
     local first = git(r.clone, "rev-parse", "HEAD")
     commit(r.upstream, "reviewed")
     local reviewed = git(r.upstream, "rev-parse", "HEAD")
-    git(r.clone, "fetch", "--quiet", "origin")
-    -- Simulate an unreviewed commit pushed and even fetched after review.
-    commit(r.upstream, "unreviewed")
-    git(r.clone, "fetch", "--quiet", "origin")
-
-    local restore = fake_plugins({ plugin("oil.nvim", r.clone, true) })
-    with_temp_lockfile(
-        { plugins = { ["oil.nvim"] = { rev = first, src = r.upstream } } },
-        function(lock_path)
-            local seen_lock_rev
-            local calls = recording_update(function()
-                local res = require("pack").apply({ ["oil.nvim"] = reviewed:sub(1, 10) })
-                assert(
-                    #res.applied == 1
-                        and res.applied[1].from == first
-                        and res.applied[1].to == reviewed,
-                    vim.inspect(res)
-                )
-            end, function()
-                seen_lock_rev = vim.json.decode(read_all(lock_path)).plugins["oil.nvim"].rev
-            end)
-            assert(seen_lock_rev == reviewed, vim.inspect(seen_lock_rev))
-            assert(
-                #calls == 1
-                    and vim.deep_equal(calls[1][1], { "oil.nvim" })
-                    and vim.deep_equal(
-                        calls[1][2],
-                        { offline = true, force = true, target = "lockfile" }
-                    ),
-                vim.inspect(calls)
-            )
-        end
+    check(r)
+    local res = require("pack").apply({ ["oil.nvim"] = reviewed:sub(1, 10) })
+    local lock = vim.json.decode(read_all(vim.go.packlockfile))
+    assert(
+        #res.applied == 1 and res.applied[1].from == first and res.applied[1].to == reviewed,
+        vim.inspect(res)
     )
-    restore()
+    assert(git(r.clone, "rev-parse", "HEAD") == reviewed, "not at the reviewed commit")
+    assert(lock.plugins["oil.nvim"].rev == reviewed, vim.inspect(lock.plugins["oil.nvim"]))
+end
+
+-- A commit fetched after the review would be what vim.pack updates to, so it refuses and says what to do.
+function T.pack_apply_refuses_when_more_was_fetched_since_the_review()
+    local r = repo("oil.nvim")
+    local first = git(r.clone, "rev-parse", "HEAD")
+    commit(r.upstream, "reviewed")
+    local reviewed = git(r.upstream, "rev-parse", "HEAD")
+    commit(r.upstream, "unreviewed")
+    local unreviewed = git(r.upstream, "rev-parse", "HEAD")
+    check(r)
+    local ok, err = pcall(require("pack").apply, { ["oil.nvim"] = reviewed })
+    local expected = (
+        "Pack: oil.nvim would update to %s, not the reviewed %s, as the last check fetched more. Run "
+        .. ":Pack check oil.nvim and review again."
+    ):format(unreviewed:sub(1, 7), reviewed)
+    assert(not ok and err == expected, tostring(err))
+    assert(git(r.clone, "rev-parse", "HEAD") == first, "updated anyway")
 end
 
 function T.pack_apply_rejects_non_hex_refs_unknown_plugins_and_unfetched_commits()
-    local r = repo()
+    local r = repo("oil.nvim")
     commit(r.upstream, "unfetched")
     local unfetched = git(r.upstream, "rev-parse", "HEAD")
-    local restore = fake_plugins({ plugin("oil.nvim", r.clone, true) })
     local pack = require("pack")
 
     local ok_empty = pcall(pack.apply, {})
@@ -1157,7 +1158,6 @@ function T.pack_apply_rejects_non_hex_refs_unknown_plugins_and_unfetched_commits
     local ok_unfetched = pcall(pack.apply, { ["oil.nvim"] = unfetched })
     local ok_missing = pcall(vim.cmd, "Pack apply")
     local ok_unpaired = pcall(vim.cmd, "Pack apply oil.nvim")
-    restore()
 
     assert(
         not ok_empty
@@ -1171,66 +1171,7 @@ function T.pack_apply_rejects_non_hex_refs_unknown_plugins_and_unfetched_commits
     )
 end
 
-function T.pack_apply_restores_lockfile_on_update_failure()
-    local r = repo()
-    local first = git(r.clone, "rev-parse", "HEAD")
-    commit(r.upstream, "second")
-    local second = git(r.upstream, "rev-parse", "HEAD")
-    git(r.clone, "fetch", "--quiet", "origin")
-
-    local restore = fake_plugins({ plugin("oil.nvim", r.clone, true) })
-    with_temp_lockfile(
-        { plugins = { ["oil.nvim"] = { rev = first, src = r.upstream } } },
-        function(lock_path)
-            local before_raw = read_all(lock_path)
-            local update = vim.pack.update
-            vim.pack.update = function()
-                error("simulated failure")
-            end
-            local ok, err = pcall(require("pack").apply, { ["oil.nvim"] = second })
-            vim.pack.update = update
-            assert(not ok and tostring(err):find("simulated failure", 1, true), tostring(err))
-            assert(read_all(lock_path) == before_raw, read_all(lock_path))
-        end
-    )
-    restore()
-end
-
-function T.pack_apply_syncs_lockfile_on_partial_failure()
-    local a, b = repo(), repo()
-    local a_first, b_first = git(a.clone, "rev-parse", "HEAD"), git(b.clone, "rev-parse", "HEAD")
-    commit(a.upstream, "second")
-    commit(b.upstream, "second")
-    local a_second, b_second =
-        git(a.upstream, "rev-parse", "HEAD"), git(b.upstream, "rev-parse", "HEAD")
-    git(a.clone, "fetch", "--quiet", "origin")
-    git(b.clone, "fetch", "--quiet", "origin")
-
-    local restore = fake_plugins({
-        plugin("alpha", a.clone, true),
-        plugin("beta", b.clone, true),
-    })
-    with_temp_lockfile({
-        plugins = {
-            alpha = { rev = a_first, src = a.upstream },
-            beta = { rev = b_first, src = b.upstream },
-        },
-    }, function(lock_path)
-        local update = vim.pack.update
-        vim.pack.update = function()
-            git(a.clone, "checkout", "--quiet", a_second)
-            error("beta failed")
-        end
-        local ok = pcall(require("pack").apply, { alpha = a_second, beta = b_second })
-        vim.pack.update = update
-        assert(not ok)
-        local after = vim.json.decode(read_all(lock_path)).plugins
-        assert(after.alpha.rev == a_second and after.beta.rev == b_first, vim.inspect(after))
-    end)
-    restore()
-end
-
-function T.pack_check_and_apply_work_end_to_end_headless_and_pin_exact_sha()
+function T.pack_check_and_apply_work_end_to_end_headless()
     local root = vim.fn.tempname()
     local upstream = root .. "/upstream"
     local opt = root .. "/data/nvim/site/pack/core/opt"
@@ -1289,10 +1230,6 @@ function T.pack_check_and_apply_work_end_to_end_headless_and_pin_exact_sha()
         #report.updates == 1 and report.updates[1].from == first and report.updates[1].to == second,
         vim.inspect(report)
     )
-
-    -- Push and fetch an unreviewed commit before applying the reviewed one.
-    commit(upstream, "unreviewed")
-    git(clone, "fetch", "--quiet", "origin")
 
     local apply_res = vim.system({
         "nvim",

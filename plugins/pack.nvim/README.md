@@ -40,8 +40,8 @@ Call it early, as the startup time is measured from here.
 |:---:|---|---|
 | `:Pack` | `require("pack").open()` | The dashboard: the startup time, the downloaded and local plugins and, once fetched, the downloaded ones with updates. `q` or `<Esc>` closes it. |
 | `:Pack dashboard` | `require("pack").open()` | The same. |
-| `:Pack check [plugin ...]` | `require("pack").check(names)` | Fetches without checking out and returns pending updates (`from`, `to`, `behind`, `log`, `stat`). Prints JSON on stdout in `--headless` mode, or opens a summary float interactively. |
-| `:Pack apply <name>=<sha> ...` | `require("pack").apply(targets)` | Validates each commit hash exists locally, pins it in `nvim-pack-lock.json`, and updates offline via `vim.pack.update(..., { offline = true, force = true, target = "lockfile" })`. |
+| `:Pack check [plugin ...]` | `require("pack").check(names)` | Fetches without checking out and returns pending updates (`from`, `to`, `behind`, `log`, `stat`) and `errors`. Prints JSON on stdout in `--headless` mode, or opens a summary float interactively. |
+| `:Pack apply <name>=<sha> ...` | `require("pack").apply(targets)` | Updates offline via `vim.pack.update(..., { offline = true, force = true })` to the reviewed commits, which must be what the last check fetched, else refuses and says to check again. |
 | `:Pack update [plugin ...]` | `require("pack").update(names)` | Opens (or reuses) the dashboard and updates out-of-date plugins, or the named ones, inline via `vim.pack.update(..., { force = true })`. |
 | `:Pack skill` | - | Copies the skill for an agent to review and apply updates, or prints it with `--headless`. |
 | `:Pack clean [plugin ...]` | `require("pack").clean(names)` | Runs `vim.pack.del()` for those plugins, or all inactive ones. |
@@ -54,7 +54,7 @@ Call it early, as the startup time is measured from here.
 | - | `require("pack").setup(opts)` | Defines `:Pack` and starts measuring the startup time. |
 
 With `disable_updates`, `:Pack update`, `:Pack apply` and their functions error. Updates run unreviewed code, so they
-can be limited to a deliberate step, like only headless, where `:Pack apply` pins commits that were reviewed first.
+can be limited to a deliberate step, like only headless, where `:Pack apply` takes only the commits that were reviewed.
 
-Updates are found by fetching every plugin and counting the commits it is behind the branch or tag it follows. Plugins
-following a version range are not checked. The dashboard updates nothing.
+Updates are found by fetching every plugin, asking `vim.pack.get()` what it would update to, and counting the commits
+in between. The dashboard updates nothing.

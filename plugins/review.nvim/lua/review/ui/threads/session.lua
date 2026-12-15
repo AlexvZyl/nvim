@@ -174,10 +174,9 @@ end
 -- What the layout draws for it: the section the window is over, the one marked selected, and whether it is full
 -- width, as written text wraps at the most.
 function Session:active()
-    local selected = self.comment ~= "buttons" and (self:nearest_editable() or "reply") or nil
     return {
         section = self.comment or "reply",
-        selected = selected,
+        selected = self:nearest_editable() or "reply",
         button = self.comment == "buttons" and self.button or nil,
         full = self:editable(self.comment),
     }

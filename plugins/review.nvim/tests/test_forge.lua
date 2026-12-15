@@ -4224,6 +4224,9 @@ function T.buttons_open_reply_and_collapse_when_empty()
     vim.api.nvim_set_current_win(main)
     h.input("3G")
     h.input("j")
+    local indicator_from_comment = vim.iter(bottom_chunks(3)):any(function(chunk)
+        return chunk[1] == config.options.forge.selected_icon
+    end)
     h.input("j")
     local on_reply = state.open_thread.button
     local buttons_hidden = vim.api.nvim_win_get_config(state.open_thread.winid).hide
@@ -4266,10 +4269,11 @@ function T.buttons_open_reply_and_collapse_when_empty()
         vim.inspect({ buttons_hidden, on_reply, on_resolve, back_reply })
     )
     assert(
-        has_selected_icon
+        indicator_from_comment
+            and has_selected_icon
             and hls[" Reply "] == "ReviewThreadButtonSelected"
             and hls[" Resolve "] == "ReviewThreadButton",
-        vim.inspect({ has_selected_icon, hls })
+        vim.inspect({ indicator_from_comment, has_selected_icon, hls })
     )
     assert(
         opened_mode == "i"

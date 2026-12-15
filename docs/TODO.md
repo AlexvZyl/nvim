@@ -8,8 +8,6 @@ What's left from moving to the built-ins of Neovim 0.10 to 0.13.
   lines, is still needed with 0.13's ui2. Tests can't tell.
 - [ ] statusline.nvim: discuss the running progress in the statusline (d99a8fd): whether to have it, where it sits
   and how it reads, as `vim.ui.progress_status()` gives `40%(1)` and shows `0%` for spinners without a percent.
-- [ ] alex.nvim: `after/ftplugin/man.lua` sets `'statuscolumn'` and `'relativenumber'` with `vim.opt`, so a man page
-  changes them for every window, not only its own.
 - [ ] alex.nvim: the statuscolumn hides the `:` that 0.13's cmdwin (`q:`) shows through `'statuscolumn'`.
 - [ ] alex.nvim: keep `gh`, `RR`, `ca` and `<C-\>` for LSP, or move to Neovim's `K`, `grn`, `gra` and `<C-S>`.
 - [ ] alex.nvim: pick from the newer features: LSP folding, linked editing and document colours, `an`/`in`/`]N` and

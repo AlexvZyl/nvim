@@ -1,2 +1,2 @@
-vim.opt.statuscolumn = nil
-vim.opt.relativenumber = true
+vim.opt_local.statuscolumn = ""
+vim.opt_local.relativenumber = true

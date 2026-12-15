@@ -23,7 +23,7 @@ function Mock.read(file)
 end
 
 function Mock.write(file, state)
-    vim.fn.mkdir(vim.fn.fnamemodify(file, ":h"), "p")
+    vim.fs.mkdir(vim.fs.dirname(file), { parents = true })
     vim.fn.writefile({ vim.json.encode(state) }, file)
 end
 

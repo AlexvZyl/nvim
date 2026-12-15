@@ -56,7 +56,7 @@ local function save_progress()
         undo = saved.undo,
         redo = saved.redo,
     })
-    vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+    vim.fs.mkdir(vim.fs.dirname(path), { parents = true })
     vim.fn.writefile({ encoded }, path .. ".tmp")
     vim.uv.fs_rename(path .. ".tmp", path)
 end

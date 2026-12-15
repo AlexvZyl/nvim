@@ -32,7 +32,7 @@ local results = {}
 for _, plugin in ipairs(plugins) do
     results[plugin] = { passed = 0, failed = 0, failures = {}, outputs = {} }
     vim.fn.delete(logs_dir .. "/" .. plugin, "rf")
-    vim.fn.mkdir(logs_dir .. "/" .. plugin, "p")
+    vim.fs.mkdir(logs_dir .. "/" .. plugin, { parents = true })
 end
 
 -- Counts the shard's tests, keeping each failure with its message, and logs it unless it ran nothing.

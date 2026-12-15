@@ -65,7 +65,7 @@ local function read_json(path)
 end
 
 local function write_json(path, data)
-    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    vim.fs.mkdir(vim.fs.dirname(path), { parents = true })
     local file = assert(io.open(path, "w"))
     file:write(vim.json.encode(data, { indent = "  ", sort_keys = true }) .. "\n")
     file:close()

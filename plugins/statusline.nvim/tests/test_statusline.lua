@@ -96,26 +96,6 @@ function T.diagnostics_are_counted_by_severity()
     assert(disabled == "", disabled)
 end
 
--- Neovim's running progress messages, until they are done.
-function T.progress_shows_while_running()
-    local idle = parts.progress()
-    local opts = {
-        id = "statusline.test",
-        source = "test",
-        kind = "progress",
-        status = "running",
-        percent = 40,
-    }
-    vim.api.nvim_echo({ { "Working" } }, false, opts)
-    local running = parts.progress()
-    opts.status = "success"
-    vim.api.nvim_echo({ { "Done" } }, false, opts)
-    local done = parts.progress()
-    assert(idle == "", idle)
-    assert(running == "  %#StatuslineProgress#40%%(1)%*", running)
-    assert(done == "", done)
-end
-
 -- Clients by name, efm by the linters it runs for the filetype, and prompts keep the clients of the buffer before.
 function T.lsp_clients_show_by_name()
     local efm = {

@@ -88,12 +88,6 @@ function M.diagnostics()
     return "  " .. table.concat(parts, " ")
 end
 
--- Neovim's running progress messages, with % escaped as it starts statusline items.
-function M.progress()
-    local status = vim.ui.progress_status()
-    return status == "" and "" or "  " .. highlight("StatuslineProgress", status:gsub("%%", "%%%%"))
-end
-
 function M.toggles()
     local parts = {}
     for i, toggle in ipairs(config.options.toggles) do

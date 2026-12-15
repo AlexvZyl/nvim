@@ -39,16 +39,13 @@ local function load_lines(bufnr, repo_path)
         end
     end
     local head_content, base_content = git.show(repo_path, at("HEAD"), at(session.merge_base))
-    local lines = vim.split(base_content or "", "\n", { plain = true })
-    if lines[#lines] == "" and #lines > 1 then
-        table.remove(lines)
-    end
     vim.bo[bufnr].modifiable = true
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    -- As a string, which drops a trailing newline like a file and skips splitting it in Lua.
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, base_content or "")
     vim.bo[bufnr].modifiable = false
     vim.api.nvim_buf_clear_namespace(bufnr, Buffer.namespace, 0, -1)
     -- In HEAD when only deleted locally.
-    Buffer.sign(bufnr, 1, #lines, head_content ~= nil, "Delete")
+    Buffer.sign(bufnr, 1, vim.api.nvim_buf_line_count(bufnr), head_content ~= nil, "Delete")
 end
 
 function M.open(path)

@@ -333,6 +333,12 @@ mutation($comment: ID!, $body: String!) {
 local DELETE = [[
 mutation($comment: ID!) { deletePullRequestReviewComment(input: { id: $comment }) { clientMutationId } }
 ]]
+local RESOLVE = [[
+mutation($thread: ID!) { resolveReviewThread(input: { threadId: $thread }) { thread { isResolved } } }
+]]
+local UNRESOLVE = [[
+mutation($thread: ID!) { unresolveReviewThread(input: { threadId: $thread }) { thread { isResolved } } }
+]]
 
 function Gh:edit(thread, index, body, callback)
     local command =
@@ -349,6 +355,15 @@ end
 function Gh:delete(thread, index, callback)
     self:run(
         graphql(DELETE, "-f", "comment=" .. thread.comments[index].node_id),
+        function(result, reason)
+            callback(result and true, reason)
+        end
+    )
+end
+
+function Gh:resolve(thread, resolved, callback)
+    self:run(
+        graphql(resolved and RESOLVE or UNRESOLVE, "-f", "thread=" .. thread.node_id),
         function(result, reason)
             callback(result and true, reason)
         end

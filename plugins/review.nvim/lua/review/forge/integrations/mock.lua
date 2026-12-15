@@ -167,4 +167,18 @@ function Mock:delete(thread, index, callback)
     end)
 end
 
+function Mock:resolve(thread, resolved, callback)
+    self:change(callback, function(state)
+        for _, request in ipairs(state.requests) do
+            for _, stored in ipairs(request.threads) do
+                if stored.id == thread.id then
+                    stored.resolved = resolved
+                    return true
+                end
+            end
+        end
+        return nil, "No thread " .. tostring(thread.id)
+    end)
+end
+
 return Mock

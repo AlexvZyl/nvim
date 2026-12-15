@@ -1,4 +1,5 @@
 -- A thread's comments, on a rail of virtual lines under its line or in a float.
+local Button = require("shared.button")
 local config = require("review.config")
 local syntax = require("review.ui.syntax")
 
@@ -174,6 +175,23 @@ end
 -- The thread as virtual lines from the window's first cell: a rail of its comments under their authors, then the
 -- reply under ours.
 -- Also returns where the reply's and each comment's texts are.
+function M.buttons(thread, show_reply)
+    if #thread.comments == 0 then
+        return {}
+    end
+    local buttons = {}
+    if not show_reply then
+        table.insert(buttons, { id = "reply", text = "Reply" })
+    end
+    if not (thread.new or thread.draft) then
+        table.insert(
+            buttons,
+            { id = "resolve", text = thread.resolved and "Unresolve" or "Resolve" }
+        )
+    end
+    return buttons
+end
+
 function M.rail(thread, layout)
     local options = config.options.forge
     local groups = thread.resolved
@@ -280,9 +298,16 @@ function M.rail(thread, layout)
             widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
     end
-    -- The reply, like a comment: under our name, its draft or a placeholder.
+    -- The reply, like a comment: under our name, its draft or a placeholder, shown once opened or drafted.
+    local show_reply = not layout.bare
+        and (
+            #comments == 0
+            or (layout.draft or "") ~= ""
+            or statuses.reply ~= nil
+            or active.section == "reply"
+        )
     local reply
-    if not layout.bare then
+    if show_reply then
         local empty_draft = (layout.draft or "") == ""
         local reply_lines =
             wrap(empty_draft and "Reply" or layout.draft, max_inner, not empty_draft)
@@ -300,6 +325,18 @@ function M.rail(thread, layout)
         for _, line in ipairs(reply.lines) do
             widest = math.max(widest, vim.api.nvim_strwidth(line.text))
         end
+    end
+    local buttons = not layout.bare and M.buttons(thread, show_reply) or {}
+    local button_row = #buttons > 0
+            and Button.row(buttons, {
+                selected = active.button,
+                group = "ReviewThreadButton",
+                selected_group = "ReviewThreadButtonSelected",
+                gap_group = groups.text,
+            })
+        or nil
+    if button_row then
+        widest = math.max(widest, button_row.width)
     end
     local inner = math.min(widest, max_inner)
     -- With the padding after the text, which headers' statuses go in.
@@ -397,8 +434,24 @@ function M.rail(thread, layout)
             add(line, reply.group, row == 1 and active.selected == "reply")
         end
     end
-    -- And one at the bottom.
-    add("", groups.text)
+    local buttons_rect
+    if button_row then
+        local row, used = { unpack(rail) }, 0
+        for _, chunk in ipairs(button_row.chunks) do
+            if used < outer then
+                local text = fit(chunk[1], outer - used)
+                table.insert(row, { text, chunk[2] })
+                used = used + vim.api.nvim_strwidth(text)
+            end
+        end
+        if used < outer then
+            table.insert(row, { string.rep(" ", outer - used), groups.text })
+        end
+        table.insert(rows, row)
+        buttons_rect = { row = #rows, rows = 1, col = text_col, width = inner }
+    else
+        add("", groups.text)
+    end
     local right = math.max(room - inner, 0)
     for _, row in ipairs(rows) do
         vim.list_extend(row, { right_edge, { string.rep(" ", right) } })
@@ -411,7 +464,8 @@ function M.rail(thread, layout)
             col = text_col,
             width = inner,
         },
-        texts
+        texts,
+        buttons_rect
 end
 
 -- Writes the rows of chunks into the buffer as its lines, highlighted in the namespace.

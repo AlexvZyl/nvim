@@ -300,6 +300,24 @@ function Glab:delete(thread, index, callback)
     end
 end
 
+function Glab:resolve(thread, resolved, callback)
+    local endpoint = self:discussions(callback)
+    if endpoint then
+        self:run(
+            api(
+                "-X",
+                "PUT",
+                endpoint .. "/" .. thread.id,
+                "-F",
+                "resolved=" .. tostring(resolved)
+            ),
+            function(result, reason)
+                callback(result and true, reason)
+            end
+        )
+    end
+end
+
 -- Publishes our draft notes with the body as the summary, then sets the event: approved, or changes requested.
 function Glab:submit(event, body, callback)
     local endpoint = self:drafts(callback)

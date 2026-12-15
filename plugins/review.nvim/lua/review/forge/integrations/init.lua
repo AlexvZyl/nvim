@@ -54,6 +54,10 @@ Integration.edit = not_implemented("edit")
 ---@type fun(self: review.Integration, thread: review.Thread, index: integer, callback: fun(deleted: boolean?, reason: string?))
 Integration.delete = not_implemented("delete")
 
+-- Resolves or unresolves the thread, calling back with true, or nil and why.
+---@type fun(self: review.Integration, thread: review.Thread, resolved: boolean, callback: fun(resolved: boolean?, reason: string?))
+Integration.resolve = not_implemented("resolve")
+
 -- Helpers for those through a forge's command
 
 -- Why the command failed: what the forge said was wrong when its output has it, else what the command said.

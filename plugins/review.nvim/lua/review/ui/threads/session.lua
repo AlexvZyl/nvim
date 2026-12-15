@@ -1,4 +1,5 @@
--- Session is the thread the cursor is in: a window over one of its sections, a comment or the reply, at a time.
+-- Session is the thread the cursor is in: a window over one of its sections, a comment, the reply or the buttons, at a time.
+local Button = require("shared.button")
 local Drafts = require("review.forge.drafts")
 local layout = require("review.ui.threads.layout")
 local marks = require("review.ui.threads.marks")
@@ -10,7 +11,9 @@ local state = require("review.forge.state")
 ---@field bufnr integer The code's buffer
 ---@field line integer The thread's line
 ---@field thread review.Thread
----@field comment integer? The section's comment index, nil for the reply
+---@field comment integer|"buttons"|nil The section's comment index, "buttons" for actions, nil for the reply
+---@field button string? Selected button id when comment == "buttons"
+---@field buttons_buf integer? Scratch buffer for the buttons row
 ---@field buf integer The section's buffer
 ---@field winid integer
 ---@field rail table A shared.cell over the rail's cell, which smoothscroll's <<< covers on the top row
@@ -27,6 +30,7 @@ Session.__index = Session
 
 local augroup = vim.api.nvim_create_augroup("review_thread_session", { clear = true })
 local placeholder_namespace = vim.api.nvim_create_namespace("review_input_placeholder")
+local button_namespace = vim.api.nvim_create_namespace("review_thread_buttons")
 
 -- Puts the cursor on the line of the window, without stepping into a thread for it.
 local function go_to_line(winid, line)
@@ -40,6 +44,18 @@ end
 -- The thread's first section: its first comment, or the reply without comments.
 local function first_section(thread)
     return #thread.comments > 0 and 1 or nil
+end
+
+local function reply_shown(thread, comment)
+    return #thread.comments == 0
+        or comment == nil
+        or state.drafts:draft(thread) ~= nil
+        or state.drafts:is_sending(Drafts.key(thread))
+end
+
+local function last_section(thread)
+    local buttons = layout.buttons(thread, reply_shown(thread, false))
+    return #buttons > 0 and "buttons" or nil
 end
 
 -- Drops new threads with nothing written or sending, once not open. Later, so going from one to another keeps them.
@@ -58,18 +74,75 @@ end
 
 -- Sections
 
+function Session:buttons()
+    return layout.buttons(self.thread, reply_shown(self.thread, self.comment))
+end
+
+function Session:ensure_button()
+    local buttons = self:buttons()
+    for _, button in ipairs(buttons) do
+        if button.id == self.button then
+            return buttons
+        end
+    end
+    self.button = buttons[1] and buttons[1].id or nil
+    return buttons
+end
+
+function Session:draw_buttons()
+    local buttons = self:ensure_button()
+    if not (self.buttons_buf and vim.api.nvim_buf_is_valid(self.buttons_buf)) then
+        self.buttons_buf = vim.api.nvim_create_buf(false, true)
+        vim.bo[self.buttons_buf].bufhidden = "hide"
+    end
+    local text_group = self.thread.resolved and "ReviewThreadResolved" or "ReviewThreadText"
+    local row = Button.row(buttons, {
+        selected = self.button,
+        group = "ReviewThreadButton",
+        selected_group = "ReviewThreadButtonSelected",
+        gap_group = text_group,
+    })
+    Button.write(self.buttons_buf, button_namespace, row)
+    return self.buttons_buf, row
+end
+
 -- Whether the comment of the index is ours to edit, the reply too.
 function Session:editable(comment)
+    if comment == "buttons" then
+        return false
+    end
     local author = state.integration and state.integration.author
     return comment == nil or self.thread.comments[comment].author == author
 end
 
--- The section next to it down or up, nil for the reply, and whether there is one.
+-- The section next to it down or up, nil for the reply, "buttons" for actions, and whether there is one.
 function Session:neighbour(down, comment)
     local count = #self.thread.comments
+    local has_reply = reply_shown(self.thread, comment)
+    local has_buttons = #layout.buttons(self.thread, has_reply) > 0
     if down then
-        if comment then
-            return true, comment < count and comment + 1 or nil
+        if type(comment) == "number" then
+            if comment < count then
+                return true, comment + 1
+            elseif has_reply then
+                return true, nil
+            elseif has_buttons then
+                return true, "buttons"
+            end
+            return false
+        elseif comment == nil then
+            if has_buttons then
+                return true, "buttons"
+            end
+            return false
+        end
+        return false
+    end
+    if comment == "buttons" then
+        if has_reply then
+            return true, nil
+        elseif count > 0 then
+            return true, count
         end
         return false
     end
@@ -80,6 +153,9 @@ end
 -- The editable section i goes to: this one, else the nearest, down first, the reply as the last.
 function Session:nearest_editable()
     local comment, count = self.comment, #self.thread.comments
+    if comment == "buttons" then
+        return nil
+    end
     if self:editable(comment) then
         return comment
     end
@@ -97,9 +173,11 @@ end
 -- What the layout draws for it: the section the window is over, the one marked selected, and whether it is full
 -- width, as written text wraps at the most.
 function Session:active()
+    local selected = self.comment ~= "buttons" and (self:nearest_editable() or "reply") or nil
     return {
         section = self.comment or "reply",
-        selected = self:nearest_editable() or "reply",
+        selected = selected,
+        button = self.comment == "buttons" and self.button or nil,
         full = self:editable(self.comment),
     }
 end
@@ -142,8 +220,11 @@ end
 
 -- Buffers
 
--- The section's buffer: its draft's when ours, else its comment as it is.
+-- The section's buffer: its draft's when ours, buttons' scratch buffer, else its comment as it is.
 function Session:section_buffer()
+    if self.comment == "buttons" then
+        return (self:draw_buttons())
+    end
     return state.drafts:buffer(self.thread, self.comment, not self:editable(self.comment))
 end
 
@@ -220,7 +301,7 @@ function Session:mount(buf)
     -- Once, as the buffers are kept.
     if not vim.b[buf].review_thread_keys then
         vim.b[buf].review_thread_keys = true
-        Session.map(buf, not self:editable(self.comment))
+        Session.map(buf, not self:editable(self.comment), self.comment == "buttons")
         -- While typing only as it needs, after it in full, as TextChanged does not fire for what TextChangedI did.
         vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "InsertLeave" }, {
             group = augroup,
@@ -281,7 +362,8 @@ function Session:redraw()
     for _ = 1, 2 do
         local rows = self:rows()
         self.drawn_rows = rows
-        self.dirty = state.drafts:draft(self.thread, self.comment) ~= nil
+        self.dirty = self.comment ~= "buttons"
+            and state.drafts:draft(self.thread, self.comment) ~= nil
         marks.mark_line(self.bufnr, self.line)
         if state.open_thread ~= self or self:rows() == rows then
             return
@@ -293,7 +375,8 @@ end
 -- typing changes no other section's status.
 function Session:changed(always)
     self:mark_placeholder()
-    local dirty = state.drafts:draft(self.thread, self.comment) ~= nil
+    local dirty = self.comment ~= "buttons"
+        and state.drafts:draft(self.thread, self.comment) ~= nil
     if always or self:rows() ~= self.drawn_rows then
         self:redraw()
     elseif dirty ~= self.dirty then
@@ -399,14 +482,25 @@ function Session:place()
         return self:close()
     end
     -- As last loaded, like after an edit was saved.
+    local prev_resolved = self.thread.resolved
     self.thread = rail.thread
-    if self.comment and not self.thread.comments[self.comment] then
+    if type(self.comment) == "number" and not self.thread.comments[self.comment] then
         self.comment = first_section(self.thread) and #self.thread.comments
     end
-    local buf = self:section_buffer()
+    local buf, button_row
+    if self.comment == "buttons" then
+        buf, button_row = self:draw_buttons()
+    else
+        buf = self:section_buffer()
+    end
     if buf ~= self.buf then
         self:mount(buf)
         return self:redraw()
+    elseif prev_resolved ~= self.thread.resolved then
+        self:mount(buf)
+    end
+    if button_row and self.button and button_row.ranges[self.button] then
+        vim.api.nvim_win_set_cursor(self.winid, { 1, button_row.ranges[self.button].byte })
     end
     self:mark_selected()
     local first = screen.row(self.parent, self.line, text.row)
@@ -441,6 +535,9 @@ function Session:close()
             vim.cmd.stopinsert()
         end
         vim.api.nvim_win_close(self.winid, true)
+    end
+    if self.buttons_buf and vim.api.nvim_buf_is_valid(self.buttons_buf) then
+        vim.api.nvim_buf_delete(self.buttons_buf, { force = true })
     end
     if vim.api.nvim_buf_is_loaded(self.bufnr) then
         marks.mark_line(self.bufnr, self.line)
@@ -531,13 +628,31 @@ function Session.go_to_row(winid, row)
     if mark_row then
         for _, rail in ipairs(marks.rails_on(bufnr, line)) do
             if mark_row < rail.first_row + rail.rows then
-                -- The comments, then the reply.
-                for i = 1, #rail.texts + 1 do
-                    local comment = rail.texts[i] and i or nil
-                    local text = marks.text_of(rail, comment)
-                    if not comment or mark_row < text.row + text.rows then
-                        local offset = math.min(math.max(mark_row - text.row, 0), text.rows - 1)
-                        return Session.open(winid, bufnr, line, rail.thread, comment, false, offset)
+                local sections = {}
+                for i = 1, #rail.texts do
+                    table.insert(sections, { comment = i, text = rail.texts[i] })
+                end
+                if rail.prompt then
+                    table.insert(sections, { comment = nil, text = rail.prompt })
+                end
+                if rail.buttons then
+                    table.insert(sections, { comment = "buttons", text = rail.buttons })
+                end
+                for i, section in ipairs(sections) do
+                    if i == #sections or mark_row < section.text.row + section.text.rows then
+                        local offset = math.min(
+                            math.max(mark_row - section.text.row, 0),
+                            section.text.rows - 1
+                        )
+                        return Session.open(
+                            winid,
+                            bufnr,
+                            line,
+                            rail.thread,
+                            section.comment,
+                            false,
+                            offset
+                        )
                     end
                 end
             end
@@ -593,10 +708,37 @@ end
 -- Puts the window on the section, the cursor on its first line or last.
 function Session:focus(comment, at_end)
     self.comment = comment
+    if comment == "buttons" then
+        self:ensure_button()
+    end
     local buf = self:section_buffer()
     self:mount(buf)
     vim.api.nvim_set_current_win(self.winid)
     self:show_cursor_at(at_end and vim.api.nvim_buf_line_count(buf) or 1)
+end
+
+function Session:step_button(delta)
+    local next_id = Button.step(self:buttons(), self.button, delta)
+    if next_id and next_id ~= self.button then
+        self.button = next_id
+        local _, row = self:draw_buttons()
+        local range = row.ranges[self.button]
+        if range then
+            vim.api.nvim_win_set_cursor(self.winid, { 1, range.byte })
+        end
+        marks.mark_line(self.bufnr, self.line)
+    end
+end
+
+function Session:press_button()
+    if self.button == "reply" then
+        self:focus(nil, true)
+        if state.open_thread == self then
+            vim.cmd.startinsert({ bang = true })
+        end
+    elseif self.button == "resolve" then
+        Session.resolve(self.bufnr, self.line, self.thread)
+    end
 end
 
 -- Puts the cursor on the line, the code scrolled to show it before and after drawing, as placing keeps the cursor
@@ -617,7 +759,7 @@ function Session:step_out(down)
     for i, thread in ipairs(threads) do
         local next_thread = threads[i + (down and 1 or -1)]
         if thread.id == self.thread.id and next_thread then
-            local comment = down and first_section(next_thread) or nil
+            local comment = down and first_section(next_thread) or last_section(next_thread)
             return Session.open(self.parent, self.bufnr, self.line, next_thread, comment, not down)
         end
     end
@@ -644,7 +786,7 @@ end
 -- when it is below, else at its end.
 function Session:write(key)
     local comment = self:nearest_editable()
-    local below = comment == nil or comment > self.comment
+    local below = comment == nil or (type(self.comment) == "number" and comment > self.comment)
     self:focus(comment, not below)
     local exact = vim.list_contains({ "o", "O", "A", "I" }, key)
     vim.api.nvim_feedkeys(exact and key or below and "i" or "A", "ni", false)
@@ -748,6 +890,46 @@ function Session.send(bufnr, line, thread, comment)
     end
 end
 
+function Session.resolve(bufnr, line, thread)
+    local function redraw()
+        if vim.api.nvim_buf_is_loaded(bufnr) then
+            marks.mark_line(bufnr, line)
+        end
+    end
+    local posting, key = state.generation, Drafts.key(thread, "resolve")
+    if state.drafts:is_sending(key) then
+        return redraw()
+    end
+    local target = not thread.resolved
+    state.drafts:send_started(key)
+    marks.spin()
+    redraw()
+    local integration = assert(state.integration)
+    integration:resolve(
+        thread,
+        target,
+        state.guarded(function(result, reason)
+            if posting ~= state.generation then
+                return
+            end
+            if reason or not result then
+                state.drafts:send_done(key)
+                redraw()
+                return state.warn(reason or "Could not update thread")
+            end
+            require("review.forge").load(function()
+                state.drafts:send_done(key)
+            end, function(threads)
+                for _, loaded in ipairs(threads) do
+                    if loaded.id == thread.id then
+                        return loaded.resolved == target
+                    end
+                end
+            end)
+        end)
+    )
+end
+
 -- Keys
 
 local function with_session(fn)
@@ -771,7 +953,9 @@ local handlers = {
         go_to_line(open.parent, open.line)
     end,
     ["<CR>"] = function(open)
-        if open:editable(open.comment) then
+        if open.comment == "buttons" then
+            open:press_button()
+        elseif open:editable(open.comment) then
             Session.send(open.bufnr, open.line, open.thread, open.comment)
         end
     end,
@@ -838,7 +1022,7 @@ end
 local write_keys = { "i", "a", "I", "A", "o", "O" }
 
 -- Maps the keys in the section's buffer, and on a comment of someone else's, the keys that write in ours.
-function Session.map(buf, read_only)
+function Session.map(buf, read_only, is_buttons)
     for key, handler in pairs(handlers) do
         vim.keymap.set("n", key, with_session(handler), { buffer = buf, nowait = true })
     end
@@ -849,6 +1033,28 @@ function Session.map(buf, read_only)
                 key,
                 with_session(function(open)
                     open:write(key)
+                end),
+                { buffer = buf, nowait = true }
+            )
+        end
+    end
+    if is_buttons then
+        for _, key in ipairs({ "h", "<Left>", "<S-Tab>" }) do
+            vim.keymap.set(
+                "n",
+                key,
+                with_session(function(open)
+                    open:step_button(-1)
+                end),
+                { buffer = buf, nowait = true }
+            )
+        end
+        for _, key in ipairs({ "l", "<Right>", "<Tab>" }) do
+            vim.keymap.set(
+                "n",
+                key,
+                with_session(function(open)
+                    open:step_button(1)
                 end),
                 { buffer = buf, nowait = true }
             )
@@ -872,6 +1078,9 @@ function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
         comment = comment,
         rail = require("shared.cell").new({ zindex = 36 }),
     }, Session)
+    if comment == "buttons" then
+        self:ensure_button()
+    end
     state.open_thread = self
     marks.mark_line(bufnr, line)
     local text, rail = self:text_rect()
@@ -944,7 +1153,7 @@ function Session.step_in()
         if thread then
             -- As before the move, which scrolled to the line past the thread, so only the thread scrolls in.
             vim.fn.winrestview(before.view)
-            local comment = down and first_section(thread) or nil
+            local comment = down and first_section(thread) or last_section(thread)
             Session.open(winid, bufnr, down and before.line or line, thread, comment, not down)
         end
     end
@@ -963,15 +1172,15 @@ function Session.down()
     vim.cmd("normal! " .. vim.v.count1 .. "j")
 end
 
--- Steps into the thread in the window, at its first section or its reply, else goes to the line, like when threads
+-- Steps into the thread in the window, at its first section or its end, else goes to the line, like when threads
 -- are hidden.
-function Session.step_to(winid, thread, line, at_reply)
+function Session.step_to(winid, thread, line, at_end)
     local bufnr = vim.api.nvim_win_get_buf(winid)
     for _, found in ipairs(marks.threads_in(bufnr)) do
         if found.thread.id == thread.id then
             -- The code scrolled to the thread's line first, for the thread to show.
             go_to_line(winid, found.line)
-            local comment = not at_reply and first_section(found.thread) or nil
+            local comment = at_end and last_section(found.thread) or first_section(found.thread)
             return Session.open(winid, bufnr, found.line, found.thread, comment)
         end
     end
@@ -990,8 +1199,9 @@ function Session.jump(forward, to_end)
     for i, found in ipairs(threads) do
         if open and found.thread.id == open.thread.id then
             local start = open.comment == first_section(found.thread)
-            first = 2 * i + (start and 0 or open.comment and 0.5 or 1)
-            last = open.comment == nil and 2 * i + 1 or first
+            local at_end = open.comment == last_section(found.thread)
+            first = 2 * i + (start and 0 or at_end and 1 or 0.5)
+            last = at_end and 2 * i + 1 or first
             break
         elseif not open and found.line >= cursor_line then
             first, last = 2 * i - 0.5, 2 * i - 0.5
@@ -1007,7 +1217,8 @@ function Session.jump(forward, to_end)
         return
     end
     if open and target.thread.id == open.thread.id then
-        return open:focus(not to_end and first_section(open.thread) or nil, false)
+        local comment = to_end and last_section(open.thread) or first_section(open.thread)
+        return open:focus(comment, false)
     end
     if open then
         open:close()

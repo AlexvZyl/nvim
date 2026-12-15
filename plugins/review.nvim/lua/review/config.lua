@@ -125,6 +125,8 @@ function M.set_highlights()
         ReviewThreadAuthor = "Title",
         ReviewThreadPlaceholder = "Comment",
         ReviewThreadTime = "Comment",
+        ReviewThreadButton = "Pmenu",
+        ReviewThreadButtonSelected = "PmenuSel",
         ReviewThreadResolvedIcon = "DiagnosticOk",
         ReviewThreadPendingIcon = "Statement",
         ReviewThreadOutdatedIcon = "DiagnosticWarn",

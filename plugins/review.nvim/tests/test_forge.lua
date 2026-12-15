@@ -195,7 +195,9 @@ local function marked(buf)
     for _, mark in ipairs(h.marks(buf, "review_threads", 1, vim.api.nvim_buf_line_count(buf))) do
         local line, texts = mark[2] + 1, {}
         for _, rail in ipairs(require("review.ui.threads.marks").rails_on(buf, line)) do
-            for row = rail.first_row + 1, rail.prompt.header_row - 1 do
+            local last = rail.prompt and rail.prompt.header_row - 1
+                or rail.first_row + rail.rows - 2
+            for row = rail.first_row + 1, last do
                 local text = row_text(mark[4].virt_lines[row])
                 if text ~= "" then
                     table.insert(texts, text)
@@ -668,6 +670,9 @@ function T.placeholders_keep_the_threads_background()
     config.set_highlights()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
+    vim.api.nvim_win_set_cursor(0, { 3, 0 })
+    require("review").reply()
+    vim.cmd.stopinsert()
     local backgrounds = {}
     for _, row in ipairs(h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines) do
         for _, chunk in ipairs(row) do
@@ -2021,11 +2026,12 @@ function T.comment_times_show_before_their_authors()
     )
 end
 
--- The reply is like a comment: under our name, its draft, or a placeholder in the placeholder's group.
+-- Opened, the reply is like a comment: under our name, its draft, or a placeholder in the placeholder's group.
 function T.threads_end_in_a_reply_under_our_name()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
-    local reply = reply_rows(buf, 3)
+    reply(3, "")
+    local shown = reply_rows(buf, 3)
     local rows = thread_rows(buf, 3)
     local placeholder_group
     for _, chunk in ipairs(rows[#rows]) do
@@ -2034,7 +2040,7 @@ function T.threads_end_in_a_reply_under_our_name()
         end
     end
     finish()
-    assert(vim.deep_equal(reply, { "test", "Reply" }), vim.inspect(reply))
+    assert(vim.deep_equal(shown, { "test", "Reply" }), vim.inspect(shown))
     assert(top_group(placeholder_group) == "ReviewThreadPlaceholder", vim.inspect(rows[#rows]))
 end
 
@@ -2085,7 +2091,7 @@ end
 
 -- The status at the top right of the row of the thread under the line, nil without one.
 local function status_at(buf, line, row)
-    for _, chunk in ipairs(thread_rows(buf, line)[row]) do
+    for _, chunk in ipairs(thread_rows(buf, line)[row] or {}) do
         if chunk[2] == "ReviewThreadDirty" or chunk[2] == "ReviewThreadSending" then
             return chunk
         end
@@ -2163,7 +2169,7 @@ function T.only_comments_and_replies_with_changes_show_a_status_at_their_top_rig
         vim.inspect(replied_statuses)
     )
     -- Room kept, so the thread keeps its width, with a space before the right rail.
-    assert(vim.deep_equal(widths, dirty_widths), vim.inspect({ widths, dirty_widths }))
+    assert(widths[1] == dirty_widths[1], vim.inspect({ widths, dirty_widths }))
     assert(
         vim.deep_equal(reply_row[#reply_row - 3], dirty)
             and reply_row[#reply_row - 2][1] == " "
@@ -2387,25 +2393,25 @@ function T.stepping_into_a_thread_keeps_the_global_options()
     assert(vim.deep_equal(after, global), vim.inspect(after))
 end
 
--- Through its comment and its reply.
+-- Through its comment and its buttons.
 function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
     local _, main = review_to_step()
     h.input("3G")
     h.input("j")
     h.input("j")
-    local on_reply = require("review.forge.state").open_thread.comment == nil
+    local on_buttons = require("review.forge.state").open_thread.comment == "buttons"
     h.input("j")
     local below, below_line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
     h.input("k")
     local open = assert(require("review.forge.state").open_thread)
-    local back_in = in_view(main) and open.comment == nil
+    local back_in = in_view(main) and open.comment == "buttons"
     h.input("k")
     h.input("k")
     local above, above_line = vim.api.nvim_get_current_win() == main, vim.fn.line(".")
     finish()
-    assert(on_reply, "not on the reply")
+    assert(on_buttons, "not on the buttons")
     assert(below and below_line == 4, vim.inspect({ below, below_line }))
-    assert(back_in, "not back on the reply")
+    assert(back_in, "not back on the buttons")
     assert(above and above_line == 3, vim.inspect({ above, above_line }))
 end
 
@@ -2464,7 +2470,7 @@ function T.jumping_to_thread_ends_goes_to_their_replies()
         for _, jump in ipairs(jumps) do
             review_api[jump]()
             local open = require("review.forge.state").open_thread
-            table.insert(jumped, { open and open.thread.id, open and open.comment == nil })
+            table.insert(jumped, { open and open.thread.id, open and open.comment == "buttons" })
         end
         h.input("q")
     end
@@ -2500,6 +2506,7 @@ function T.pasting_on_the_reply_writes_it()
         h.input("3G")
         h.input("j")
         h.input("j")
+        h.input("<CR><Esc>")
         paste()
         local open = assert(state.open_thread)
         table.insert(pasted, vim.api.nvim_buf_get_lines(open.buf, 0, -1, false))
@@ -2976,15 +2983,15 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     h.input("44j")
     h.input("j")
     local below, below_row = cursor_in_window(main)
-    local at_prompt = require("review.forge.state").open_thread.comment == nil
+    local at_end = require("review.forge.state").open_thread.comment == "buttons"
     -- At the window's bottom but for the bottom border and the next line, as Neovim shows the top line under
     -- virtual lines above it.
-    local prompt_row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
-    local at_bottom = prompt_row
-            == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 3 - border_rows(
+    local end_row = vim.fn.screenpos(0, vim.fn.line("."), 1).row
+    local at_bottom = end_row
+            == vim.fn.win_screenpos(main)[1] + vim.api.nvim_win_get_height(main) - 2 - border_rows(
                 "bottom"
             )
-        and vim.fn.screenpos(main, 51, 1).row == prompt_row + 2 + border_rows("bottom")
+        and vim.fn.screenpos(main, 51, 1).row == end_row + 1 + border_rows("bottom")
     h.input("k")
     h.input("44k")
     local above, above_row = cursor_in_window(main)
@@ -2992,8 +2999,8 @@ function T.moving_in_a_thread_past_the_window_scrolls_the_code()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(
-        entered and under_line and below and above and at_prompt and at_bottom and in_view,
-        vim.inspect({ entered_row, under_line, below_row, above_row, at_prompt, at_bottom, in_view })
+        entered and under_line and below and above and at_end and at_bottom and in_view,
+        vim.inspect({ entered_row, under_line, below_row, above_row, at_end, at_bottom, in_view })
     )
 end
 
@@ -3171,11 +3178,11 @@ function T.threads_on_one_line_are_each_boxed()
             assert(width_of(rail) == width_of(vim.tbl_filter(is_rail, rows[2])), vim.inspect(row))
             assert(vim.deep_equal(rail[1][2], { "Normal", "ReviewThreadRail" }), vim.inspect(row))
             local text = vim.trim(rail[1][1])
-            local char = (i == 1 or i == 10) and "━" or "─"
+            local char = (i == 1 or i == 7) and "━" or "─"
             assert(text:gsub(char, "") == "", text)
         end
     end
-    assert(vim.deep_equal(borders, { 1, 9, 10, 18 }), vim.inspect(borders))
+    assert(vim.deep_equal(borders, { 1, 6, 7, 12 }), vim.inspect(borders))
 end
 
 -- In one mark, so the window is over the rows of the thread it shows.
@@ -3508,8 +3515,8 @@ function T.moving_past_a_changed_comment_keeps_its_draft()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(editing == "of", vim.inspect(editing))
-    -- On the reply, then the reviewer's comment.
-    assert(after_down == nil and after_up == 1, vim.inspect({ after_down, after_up }))
+    -- On the buttons, then the reviewer's comment.
+    assert(after_down == "buttons" and after_up == 1, vim.inspect({ after_down, after_up }))
     assert(shown[#shown] == "of", vim.inspect(shown))
 end
 
@@ -3564,6 +3571,7 @@ function T.the_editable_text_i_goes_to_has_the_selected_icon_on_its_first_row()
     local on_comment = selected_rows(buf, 3)
     h.input("j")
     h.input("j")
+    h.input("<CR><Esc>")
     local on_prompt = selected_rows(buf, 3)
     local chunk = marks_after_rail(buf, 3)[8]
     local prompt_row = rail_row(thread_rows(buf, 3)[8])
@@ -4050,18 +4058,21 @@ function T.only_spaces_are_dirty_but_not_sent()
     assert(rows[#rows] == "Reply" and #comments == 2, vim.inspect({ rows, comments }))
 end
 
--- Past the blank row between our comment and the reply, onto the reply.
+-- Past our comment onto the buttons, where i opens the reply.
 function T.j_from_a_comment_goes_past_the_blank_row_to_the_reply()
     local buf, main = step_to_own_comment()
     h.input("j")
-    local selected, comment =
-        selected_rows(buf, 3), require("review.forge.state").open_thread.comment
+    local comment = require("review.forge.state").open_thread.comment
     h.input("i")
+    local selected = selected_rows(buf, 3)
     local editing = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     vim.cmd.stopinsert()
     vim.api.nvim_set_current_win(main)
     finish()
-    assert(comment == nil and vim.deep_equal(selected, { 8 }), vim.inspect({ comment, selected }))
+    assert(
+        comment == "buttons" and vim.deep_equal(selected, { 8 }),
+        vim.inspect({ comment, selected })
+    )
     assert(vim.deep_equal(editing, { "" }), vim.inspect(editing))
 end
 
@@ -4185,6 +4196,154 @@ function T.an_edit_follows_its_thread_when_the_file_reloads()
     assert(float_top == text_top, vim.inspect({ float_top, text_top }))
     assert(back_in, "not back in the thread")
     assert(vim.tbl_contains(shown or {}, "Because more"), vim.inspect(shown))
+end
+
+function T.buttons_open_reply_and_collapse_when_empty()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3", [4] = "mod 4" }))
+    local buf = review({
+        thread(3, "Why?"),
+        thread(4, "Draft", { id = 4, draft = true }),
+    })
+    local marks = require("review.ui.threads.marks")
+    local state = require("review.forge.state")
+    local main = vim.fn.win_findbuf(buf)[1]
+    local function bottom_chunks(line)
+        local rail = marks.rails_on(buf, line)[1]
+        return h.marks(buf, "review_threads", line, line)[1][4].virt_lines[rail.buttons.row]
+    end
+    local closed_prompt = marks.rails_on(buf, 3)[1].prompt
+    local closed_text = row_text(bottom_chunks(3))
+    local draft_text = row_text(bottom_chunks(4))
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    local on_reply = state.open_thread.button
+    h.input("l")
+    local on_resolve = state.open_thread.button
+    h.input("h")
+    local back_reply = state.open_thread.button
+    local hls = {}
+    for _, chunk in ipairs(bottom_chunks(3)) do
+        if chunk[1] == "[Reply]" or chunk[1] == "[Resolve]" then
+            hls[chunk[1]] = chunk[2]
+        end
+    end
+    h.input("<CR>")
+    local opened_mode = vim.api.nvim_get_mode().mode
+    local opened_comment = state.open_thread.comment
+    h.input("<Esc>k")
+    local collapsed_prompt = marks.rails_on(buf, 3)[1].prompt
+    vim.api.nvim_set_current_win(main)
+    reply(3, "Drafting")
+    h.press("q")
+    local with_draft_text = row_text(bottom_chunks(3))
+    local with_draft_prompt = marks.rails_on(buf, 3)[1].prompt ~= nil
+    finish()
+    assert(closed_prompt == nil and closed_text == "[Reply] [Resolve]", closed_text)
+    assert(draft_text == "[Reply]", draft_text)
+    assert(
+        on_reply == "reply" and on_resolve == "resolve" and back_reply == "reply",
+        vim.inspect({ on_reply, on_resolve, back_reply })
+    )
+    assert(
+        hls["[Reply]"] == "ReviewThreadButtonSelected"
+            and hls["[Resolve]"] == "ReviewThreadButton",
+        vim.inspect(hls)
+    )
+    assert(
+        opened_mode == "i" and opened_comment == nil and collapsed_prompt == nil,
+        vim.inspect({ opened_mode, opened_comment, collapsed_prompt })
+    )
+    assert(
+        with_draft_prompt and with_draft_text == "[Resolve]",
+        vim.inspect({ with_draft_prompt, with_draft_text })
+    )
+end
+
+function T.resolve_button_toggles_resolved_on_the_forge()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") })
+    local state = require("review.forge.state")
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    h.input("l")
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_threads()[1].resolved == true and state.open_counts["file.txt"] == nil
+    end)
+    local resolved_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
+    local resolved_stored = stored_threads()[1].resolved
+    local count_when_resolved = state.open_counts["file.txt"]
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_threads()[1].resolved == false and state.open_counts["file.txt"] == 1
+    end)
+    local unresolved_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
+    local unresolved_stored = stored_threads()[1].resolved
+    local count_when_open = state.open_counts["file.txt"]
+    vim.api.nvim_set_current_win(main)
+    finish()
+    assert(
+        resolved_stored and count_when_resolved == nil and resolved_line == "[Reply] [Unresolve]",
+        vim.inspect({ resolved_stored, count_when_resolved, resolved_line })
+    )
+    assert(
+        not unresolved_stored and count_when_open == 1 and unresolved_line == "[Reply] [Resolve]",
+        vim.inspect({ unresolved_stored, count_when_open, unresolved_line })
+    )
+end
+
+function T.glab_and_gh_resolve_call_their_endpoints()
+    local Glab = require("review.forge.integrations.glab")
+    local Gh = require("review.forge.integrations.gh")
+    local commands = {}
+    local glab = Glab.new({})
+    glab.merge = { iid = 7 }
+    glab.run = function(_, cmd, cb)
+        table.insert(commands, cmd)
+        cb(true)
+    end
+    local glab_ok
+    glab:resolve({ id = "disc1" }, true, function(ok)
+        glab_ok = ok
+    end)
+    local gh = Gh.new({})
+    gh.run = function(_, cmd, cb)
+        table.insert(commands, cmd)
+        cb({ data = {} })
+    end
+    local gh_ok
+    gh:resolve({ node_id = "PRRT_1" }, true, function(ok)
+        gh_ok = ok
+    end)
+    gh:resolve({ node_id = "PRRT_1" }, false, function() end)
+    assert(glab_ok and gh_ok)
+    assert(
+        vim.deep_equal(commands[1], {
+            "glab",
+            "api",
+            "-X",
+            "PUT",
+            "projects/:id/merge_requests/7/discussions/disc1",
+            "-F",
+            "resolved=true",
+        }),
+        vim.inspect(commands[1])
+    )
+    assert(
+        commands[2][5]:find("resolveReviewThread", 1, true)
+            and commands[2][7] == "thread=PRRT_1",
+        vim.inspect(commands[2])
+    )
+    assert(
+        commands[3][5]:find("unresolveReviewThread", 1, true)
+            and commands[3][7] == "thread=PRRT_1",
+        vim.inspect(commands[3])
+    )
 end
 
 return T

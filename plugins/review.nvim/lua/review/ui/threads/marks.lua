@@ -110,7 +110,7 @@ local function draw_line(bufnr, line, threads, id)
         if state.drafts:sending_in(found.thread) then
             M.spin()
         end
-        local rail_lines, prompt, texts =
+        local rail_lines, prompt, texts, buttons =
             rail(found.thread, found.outdated, bufnr, window_width - rail_col)
         -- A border row above and below, from rail to rail, unless empty.
         local first_line = rail_lines[1]
@@ -152,7 +152,14 @@ local function draw_line(bufnr, line, threads, id)
         local first_row = #virt_lines + 1
         vim.list_extend(virt_lines, rail_lines)
         add_border("bottom")
-        for _, text in ipairs(vim.list_extend({ prompt }, texts)) do
+        local sections = vim.list_slice(texts)
+        if prompt then
+            table.insert(sections, prompt)
+        end
+        if buttons then
+            table.insert(sections, buttons)
+        end
+        for _, text in ipairs(sections) do
             text.col = text.col + rail_col
             text.row = first_row + text.row - 1
             text.header_row = text.header_row and first_row + text.header_row - 1
@@ -164,6 +171,7 @@ local function draw_line(bufnr, line, threads, id)
             rows = #rail_lines,
             prompt = prompt,
             texts = texts,
+            buttons = buttons,
         })
     end
     if rail_col > 0 then
@@ -309,9 +317,15 @@ function M.threads_at(bufnr, line)
     end, threads_by_line(bufnr)[line] or {})
 end
 
--- Where the text written in the rail is: the comment's of the index, else the prompt's.
+-- Where the text written in the rail is: the comment's of the index, "buttons" for the actions, else the prompt's.
 function M.text_of(found, comment)
-    return found and (comment and found.texts[comment] or found.prompt)
+    if not found then
+        return nil
+    end
+    if comment == "buttons" then
+        return found.buttons
+    end
+    return comment and found.texts[comment] or found.prompt
 end
 
 -- Preview

@@ -37,6 +37,8 @@ local window_options = {
     list = false,
     spell = false,
     winfixwidth = true,
+    -- Kept by :only, closed only by commands aimed at it.
+    winpinned = true,
     signcolumn = "no",
     statuscolumn = " %=%{%v:lua.require'review.ui.panel'.number()%}%#WinSeparator# ",
     winbar = " " .. ICON .. " %{%v:lua.require'review.ui.panel'.winbar()%}",

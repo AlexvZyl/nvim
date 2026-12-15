@@ -743,6 +743,17 @@ function T.opening_from_a_lone_panel_opens_a_window()
     assert(#wins == 2 and kept and opened:match("file.txt$"), vim.inspect({ wins, kept, opened }))
 end
 
+-- Pinned, so :only in a file keeps it, while closing it by its own window still works.
+function T.only_in_a_file_keeps_the_panel()
+    h.repo(h.lines(5), h.lines(6))
+    local main, panel = h.review("file.txt")
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("silent! only")
+    local kept = vim.api.nvim_win_is_valid(panel)
+    teardown()
+    assert(kept, "the panel closed")
+end
+
 -- The last window cannot close, so it leaves the panel for an empty buffer.
 function T.closing_a_lone_panel_leaves_an_empty_buffer()
     h.repo(h.lines(5), h.lines(6))

@@ -16,8 +16,12 @@ function M.current_buffer_file_relative()
     return vim.fn.expand("%")
 end
 
+function M.float_width()
+    return math.floor(vim.o.columns * 0.8)
+end
+
 function M.open_float(lines, filetype)
-    local width = math.floor(vim.o.columns * 0.8)
+    local width = M.float_width()
     local height = math.floor(vim.o.lines * 0.8)
     local buf = vim.api.nvim_create_buf(false, true)
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)

@@ -23,7 +23,9 @@ function M.show_line_commit()
     if not sha or sha:match("^0+$") then
         return vim.notify("Uncommitted change", vim.log.levels.INFO)
     end
-    local show = git(file_dir, "show", sha)
+    -- Git wraps the message to the float, leaving the diff unwrapped
+    local format = "format:commit %%H%%nAuthor: %%an <%%ae>%%nDate:   %%ad%%n%%n%%w(%d,4,4)%%B"
+    local show = git(file_dir, "show", "--pretty=" .. format:format(U.float_width()), sha)
     if not show then
         return vim.notify("Failed to show commit " .. sha, vim.log.levels.ERROR)
     end

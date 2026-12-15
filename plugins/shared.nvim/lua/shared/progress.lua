@@ -2,7 +2,7 @@
 local Spinner = require("shared.spinner")
 
 ---@class shared.Progress
----@field id string The message's, so it updates in place
+---@field echo_opts table Neovim's progress message, by its id so it updates in place
 ---@field message string
 ---@field done_icon string
 ---@field spinner table? Nil when vim.notify is replaced, as only nvim_echo updates a message
@@ -17,7 +17,7 @@ end
 -- Spins on the message with Neovim's own vim.notify, or notifies it once with another, which draws its own.
 function Progress.new(id, message, opts)
     local self = setmetatable({
-        id = id,
+        echo_opts = { id = id, kind = "progress", source = id, status = "running" },
         message = message,
         done_icon = (opts or {}).done_icon or "\u{f0e1e}",
     }, Progress)
@@ -37,7 +37,7 @@ end
 
 function Progress:draw()
     local text = self.spinner:frame() .. " " .. self.message
-    vim.api.nvim_echo({ { text } }, false, { id = self.id })
+    vim.api.nvim_echo({ { text } }, false, self.echo_opts)
 end
 
 -- Changes the message, still spinning.
@@ -66,9 +66,10 @@ function Progress:done(result, level)
     local group = level == vim.log.levels.ERROR and "ErrorMsg"
         or level == vim.log.levels.WARN and "WarningMsg"
         or nil
+    self.echo_opts.status = group == "ErrorMsg" and "failed" or result and "success" or "cancel"
     -- In the spinner's place when it went well.
     local text = result and (group and result or self.done_icon .. " " .. result) or ""
-    vim.api.nvim_echo({ { text, group } }, result ~= nil, { id = self.id })
+    vim.api.nvim_echo({ { text, group } }, result ~= nil, self.echo_opts)
 end
 
 return Progress

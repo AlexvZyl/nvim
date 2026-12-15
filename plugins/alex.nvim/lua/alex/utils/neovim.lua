@@ -30,7 +30,6 @@ function M.open_float(lines, filetype)
         row = math.floor((vim.o.lines - height) / 2),
         col = math.floor((vim.o.columns - width) / 2),
         style = "minimal",
-        border = "rounded",
     })
     local function close()
         if vim.api.nvim_win_is_valid(win) then

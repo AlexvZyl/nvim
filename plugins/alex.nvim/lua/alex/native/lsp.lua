@@ -1,60 +1,38 @@
-local LU = require("lspconfig.util")
-
 vim.lsp.commands = vim.lsp.commands or {}
 vim.lsp.commands["editor.action.triggerParameterHints"] = function()
     vim.lsp.buf.signature_help()
 end
 
-vim.lsp.config("*", {
-    capabilities = {
-        textDocument = {
-            completion = {
-                completionItem = {
-                    snippetSupport = true,
-                },
-            },
-        },
-    },
-})
-
 -- These LSPs use the configs provided by `nvim-lspconfig`.
-
-vim.lsp.enable("cssls")
-vim.lsp.enable("nixd")
-vim.lsp.enable("bashls")
-vim.lsp.enable("pyright")
-vim.lsp.enable("rust_analyzer")
-vim.lsp.enable("yamlls")
-vim.lsp.enable("gopls")
-vim.lsp.enable("terraformls")
-vim.lsp.enable("buf_ls")
-vim.lsp.enable("clangd")
-vim.lsp.enable("ts_ls")
-vim.lsp.enable("cmake")
-vim.lsp.enable("dockerls")
-vim.lsp.enable("docker_language_server")
-vim.lsp.enable("html")
-vim.lsp.enable("jsonls")
-vim.lsp.enable("lua_ls")
-vim.lsp.enable("docker_compose_language_service")
-vim.lsp.enable("zls")
-vim.lsp.enable("kotlin_lsp")
-vim.lsp.enable("efm")
-vim.lsp.enable("gdscript")
-vim.lsp.enable("sqlls")
+vim.lsp.enable({
+    "cssls",
+    "nixd",
+    "bashls",
+    "pyright",
+    "rust_analyzer",
+    "yamlls",
+    "gopls",
+    "terraformls",
+    "buf_ls",
+    "clangd",
+    "ts_ls",
+    "cmake",
+    "dockerls",
+    "docker_language_server",
+    "html",
+    "jsonls",
+    "lua_ls",
+    "docker_compose_language_service",
+    "zls",
+    "kotlin_lsp",
+    "efm",
+    "gdscript",
+    "sqlls",
+})
 
 -- Override some of the configs.
 
-vim.lsp.config("cmake", {
-    root_dir = LU.root_pattern("CMakeLists.txt"),
-})
-
-vim.lsp.config("docker_compose_language_service", {
-    root_dir = LU.root_pattern({
-        "docker-compose.ya?ml",
-        "compose.ya?ml",
-    }),
-})
+vim.lsp.config("cmake", { root_markers = { "CMakeLists.txt" } })
 
 vim.lsp.config("bashls", {
     settings = {

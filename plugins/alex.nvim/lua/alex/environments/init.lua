@@ -11,9 +11,8 @@ function M.init()
     end
 
     -- Setup environment variables.
-    local U = require("alex.utils.lua")
     local env_file = os.getenv("HOME") .. "/.private/nvim_env.lua"
-    if U.file_exists(env_file) then
+    if vim.uv.fs_stat(env_file) then
         vim.cmd("luafile " .. env_file)
     end
 

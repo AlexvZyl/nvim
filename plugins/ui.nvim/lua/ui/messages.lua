@@ -1,5 +1,3 @@
-local config = require("ui.config")
-
 local M = {}
 
 -- A cell of padding either side, as a border of spaces, so ui2 still sizes the window to the text.
@@ -48,13 +46,6 @@ function M.patch(ui2)
                 vim.api.nvim_win_resize(win, width, -1)
             end
         end
-    end
-    local msg_show = messages.msg_show
-    messages.msg_show = function(kind, ...)
-        if kind == "undo" and config.options.hide_undo then
-            return
-        end
-        return msg_show(kind, ...)
     end
 end
 

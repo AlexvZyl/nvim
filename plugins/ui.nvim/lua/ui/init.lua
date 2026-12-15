@@ -34,6 +34,11 @@ function M.setup(opts)
         require("ui.messages").patch(ui2)
         require("ui.cmdline").patch(ui2)
     end
+    if config.options.hide_undo then
+        vim.opt.shortmess:append("u")
+    else
+        vim.opt.shortmess:remove("u")
+    end
     if config.options.winbar_separator then
         require("ui.separator").enable()
     elseif package.loaded["ui.separator"] then

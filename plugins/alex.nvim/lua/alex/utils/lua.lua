@@ -20,16 +20,6 @@ function M.length(table)
     return count
 end
 
-function M.file_exists(file)
-    local f = io.open(file, "r")
-    if f then
-        io.close(f)
-        return true
-    else
-        return false
-    end
-end
-
 function M.in_dir(dir)
     local cwd = vim.uv.cwd()
     return string.sub(cwd, 1, #dir) == dir

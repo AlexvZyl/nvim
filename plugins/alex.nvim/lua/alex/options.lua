@@ -8,14 +8,11 @@ vim.opt.winborder = "rounded"
 -- Not the first writable runtimepath directory, which is the root of the config.
 vim.opt.spellfile = require("alexvzyl").path("alex") .. "/spell/en.utf-8.add"
 
-vim.opt.showmode = false
 vim.opt.mouse = ""
-vim.opt.hlsearch = true
 vim.opt.fixeol = true
 
 vim.opt.swapfile = false
 vim.opt.autowrite = false
-vim.opt.autoread = true
 
 vim.opt.clipboard:append("unnamedplus")
 
@@ -28,12 +25,10 @@ vim.opt.shiftwidth = 4
 vim.opt.textwidth = 0
 
 vim.opt.expandtab = true
-vim.opt.autoindent = true
 vim.opt.smartindent = true
 vim.opt.wrap = false
 vim.opt.showtabline = 0
 
-vim.opt.inccommand = "nosplit"
 vim.opt.showmode = false
 vim.opt.showcmd = false
 
@@ -60,8 +55,6 @@ vim.opt.cursorlineopt = "number"
 vim.opt.winblend = 0
 vim.opt.pumblend = 0
 vim.opt.pumheight = 10
-
-vim.cmd("filetype plugin indent on")
 
 -- For diffs.
 vim.cmd("packadd nvim.difftool")

@@ -17,8 +17,6 @@ local MAPPINGS = {
     n = ACTIONS,
 }
 
-local SINGLE_SELECT_ICON = "   "
-local SINGLE_SELECT_ENTRY_PREFIX = "   "
 local LARGE_WIDTH = 141
 local SMALL_WIDTH = 140
 local SMALL_HEIGHT = 35
@@ -77,14 +75,6 @@ local small_no_preview = {
 }
 small_no_preview = U.merge(baseline, small_no_preview)
 
-local single_select_small = {
-    entry_prefix = SINGLE_SELECT_ENTRY_PREFIX,
-    selection_caret = SINGLE_SELECT_ICON,
-    previewer = false,
-    multi_icon = "",
-}
-single_select_small = U.merge(small_no_preview, single_select_small)
-
 local preview_vertical = {
     layout_strategy = "vertical",
     previewer = true,
@@ -111,8 +101,6 @@ TS.setup({
         oldfiles = small_no_preview,
         find_files = small_no_preview,
         registers = small_no_preview,
-
-        spell_suggest = single_select_small,
 
         jumplist = preview_vertical,
         highlights = preview_vertical,

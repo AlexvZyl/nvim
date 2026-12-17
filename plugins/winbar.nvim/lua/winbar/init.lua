@@ -51,10 +51,10 @@ function M.setup(opts)
             callback = M.set_winbar,
         }
     )
-    -- In every window of the buffer, as each has its own winbar.
+    -- The marks, in every window of the buffer, as each has its own winbar.
     vim.api.nvim_create_autocmd("OptionSet", {
         group = group,
-        pattern = "modified",
+        pattern = { "modified", "readonly" },
         callback = function()
             for _, win in ipairs(vim.fn.win_findbuf(vim.api.nvim_get_current_buf())) do
                 vim.api.nvim_win_call(win, M.set_winbar)

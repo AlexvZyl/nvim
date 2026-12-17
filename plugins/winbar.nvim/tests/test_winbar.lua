@@ -88,12 +88,14 @@ function T.an_unnamed_buffer_has_no_name()
     assert(vim.wo.winbar:match("%[No Name%]$"), vim.wo.winbar)
 end
 
+-- Until made writable again.
 function T.a_readonly_buffer_shows_a_lock()
     edit()
-    vim.bo.readonly = true
-    vim.cmd.doautocmd("BufWinEnter")
-    local lock = require("winbar").get_winbar():match("dir/file.lua(.+)$")
-    assert(lock and not lock:find("●"), vim.wo.winbar)
+    press("<Cmd>set readonly<CR>")
+    local lock = vim.wo.winbar:match("dir/file.lua(.+)$")
+    press("<Cmd>set noreadonly<CR>")
+    assert(lock and not lock:find("●"), lock)
+    assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
 end
 
 function T.a_built_in_bar_shows_by_filetype()

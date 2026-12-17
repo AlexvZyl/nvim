@@ -47,6 +47,13 @@ vim.opt.signcolumn = "yes"
 vim.opt.number = true
 vim.opt.numberwidth = 4
 
+-- The cmdwin's own column is a ':', which the inherited number and sign columns would pad.
+vim.api.nvim_create_autocmd("CmdwinEnter", {
+    callback = function()
+        vim.wo.number, vim.wo.relativenumber, vim.wo.signcolumn = false, false, "no"
+    end,
+})
+
 M.relative()
 
 return M

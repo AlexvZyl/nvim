@@ -130,7 +130,12 @@ function M.track_progress(args)
         local text = type(data.data) == "table" and data.data.text
             or table.concat(type(data.text) == "table" and data.text or { data.text })
         table.insert(running, { id = data.id, text = text })
+        -- Made before the config sets shared's frames, so read when it starts.
+        local shared = require("shared").options.spinner
+        spinner.frames, spinner.rate = shared.frames, shared.rate
         spinner:start()
+    elseif #running == 0 then
+        spinner:stop()
     end
     vim.cmd.redrawstatus()
 end

@@ -247,6 +247,21 @@ function T.progress_shows_with_a_spinner_while_running()
     assert(done == "", done)
 end
 
+-- With shared's spinner, as set up when progress starts.
+function T.progress_spins_with_the_shared_spinner()
+    require("shared").setup({ spinner = { frames = { "x", "y" }, rate = 20 } })
+    echo_progress("c", "Working", "running")
+    local first = parts.progress()
+    vim.wait(500, function()
+        return parts.progress():find("#y", 1, true) ~= nil
+    end, 5)
+    local second = parts.progress()
+    echo_progress("c", "Worked", "success")
+    require("shared").setup({})
+    assert(first:find("#x Working", 1, true), first)
+    assert(second:find("#y Working", 1, true), second)
+end
+
 -- In its place, Neovim's progress bar in the terminal is off.
 function T.progress_turns_off_the_terminal_progress_bar()
     local toggles = require("statusline.config").options.toggles

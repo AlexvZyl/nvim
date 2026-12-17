@@ -100,7 +100,7 @@ function Integration:run(command, callback)
             local ok, decoded =
                 pcall(vim.json.decode, output, { luanil = { object = true, array = true } })
             if not ok then
-                return callback(nil, "Could not read what " .. command[1] .. " gave: " .. decoded)
+                return callback(nil, command[1] .. " output unreadable: " .. decoded)
             end
             callback(decoded)
         end)

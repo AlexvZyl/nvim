@@ -130,7 +130,7 @@ function M.setup()
             local client = vim.lsp.get_client_by_id(ev.data.client_id)
             if client == nil then
                 vim.schedule(function()
-                    vim.notify("LspAttach called without client", vim.log.levels.WARN)
+                    vim.notify("LspAttach without client", vim.log.levels.WARN)
                 end)
                 return
             end
@@ -147,7 +147,7 @@ function M.setup()
                 })
             elseif client.name ~= "efm" then
                 vim.schedule(function()
-                    vim.notify("LSP does not support auto complete", vim.log.levels.WARN)
+                    vim.notify(client.name .. ": no completion", vim.log.levels.WARN)
                 end)
             end
         end,

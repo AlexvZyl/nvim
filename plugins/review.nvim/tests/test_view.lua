@@ -87,7 +87,7 @@ function T.a_pruned_reviewed_version_shows_all_and_warns()
     vim.notify = notify
     finish()
     assert(vim.deep_equal(shown, { 3, 9 }), vim.inspect(shown))
-    assert(#warnings == 1 and warnings[1]:find("git gc"), vim.inspect(warnings))
+    assert(#warnings == 1 and warnings[1]:find("gone", 1, true), vim.inspect(warnings))
 end
 
 -- Opening a file changed after review clears its dot, but it still shows the changes since the review, in the file

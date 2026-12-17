@@ -76,11 +76,11 @@ function M.apply(targets)
         local name, to = plugin.spec.name, plugin.rev_to or ""
         if not vim.startswith(to, targets[name]:lower()) then
             error(
-                ("Pack: %s would update to %s, not the reviewed %s, as the last check fetched more. "):format(
+                ("Pack: %s moved to %s since review, run :Pack check %s"):format(
                     name,
                     to:sub(1, 7),
-                    targets[name]
-                ) .. ("Run :Pack check %s and review again."):format(name),
+                    name
+                ),
                 0
             )
         end
@@ -101,7 +101,7 @@ end
 
 function M.open_summary(result)
     if #result.updates == 0 and #result.errors == 0 then
-        return vim.notify("Pack: all plugins up to date", vim.log.levels.INFO)
+        return vim.notify("Pack: up to date", vim.log.levels.INFO)
     end
     local lines = { "" }
     for _, item in ipairs(result.updates) do

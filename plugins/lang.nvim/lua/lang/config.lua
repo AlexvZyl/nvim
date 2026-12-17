@@ -9,14 +9,11 @@ local defaults = {
         delay = 300,
         methods = {
             ["textDocument/rename"] = { "Renaming", "Renamed" },
-            ["textDocument/references"] = { "Finding references", "Found references" },
-            ["textDocument/implementation"] = {
-                "Finding implementations",
-                "Found implementations",
-            },
-            ["textDocument/codeAction"] = { "Getting code actions", "Got code actions" },
+            ["textDocument/references"] = { "References", "Found references" },
+            ["textDocument/implementation"] = { "Implementations", "Found implementations" },
+            ["textDocument/codeAction"] = { "Code actions", "Got code actions" },
             ["textDocument/formatting"] = { "Formatting", "Formatted" },
-            ["workspace/executeCommand"] = { "Running the command", "Ran the command" },
+            ["workspace/executeCommand"] = { "Running", "Ran" },
         },
     },
 }

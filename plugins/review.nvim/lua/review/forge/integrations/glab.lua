@@ -191,7 +191,7 @@ end
 function Glab:reply(thread, body, callback)
     if self.comment_mode == "review" then
         if thread.draft then
-            return callback(nil, "Submit the review to reply to a thread it starts")
+            return callback(nil, "Submit the review first")
         end
         local endpoint = self:drafts(callback)
         return endpoint

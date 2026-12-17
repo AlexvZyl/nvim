@@ -79,7 +79,7 @@ M.load = guarded(function(on_loaded, has_it)
         end
         if progress then
             progress:done(
-                not reason and "Loaded threads" .. (state.found and " of " .. state.found or "")
+                not reason and "Loaded " .. (state.found or "threads")
                     or nil
             )
         end
@@ -138,7 +138,7 @@ M.load = guarded(function(on_loaded, has_it)
     end)
     local base = session.branch ~= "HEAD" and base_branch()
     if not base then
-        local reason = "Not loading threads, as the review is not between branches"
+        local reason = "No threads: not between branches"
         -- Said once as info, not warned, as reviewing a commit is not a mistake.
         if reason ~= state.missing_reason then
             vim.notify(reason, vim.log.levels.INFO)
@@ -147,7 +147,7 @@ M.load = guarded(function(on_loaded, has_it)
         return loaded(nil, reason)
     end
     if not state.checked then
-        local message = ("Checking for a pull request from %s into %s"):format(session.branch, base)
+        local message = ("Finding %s → %s"):format(session.branch, base)
         progress = state.progress(message)
     end
     -- Once, not on every load of the same one.
@@ -155,9 +155,9 @@ M.load = guarded(function(on_loaded, has_it)
         if loading == state.generation and name ~= state.found then
             state.found = name
             if progress then
-                progress:say("Loading threads of " .. name)
+                progress:say("Loading " .. name)
             else
-                progress = state.progress("Loading threads of " .. name)
+                progress = state.progress("Loading " .. name)
             end
         end
     end)
@@ -352,11 +352,11 @@ M.comment = guarded(function()
         vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf(), vim.fn.line(".")
     local buffer, repo_path = require("review.ui.buffer").get(bufnr), locate.repo_path_of(bufnr)
     if not buffer or not repo_path then
-        return warn("Not a file in the review")
+        return warn("Not in the review")
     end
     local head_line = require("review.forge.anchor").old_line(buffer.from_head, line)
     if not head_line then
-        return warn("Commit the line to comment on it")
+        return warn("Line not committed")
     end
     show_hidden()
     local thread = {
@@ -388,16 +388,14 @@ local review_events =
 -- Submits our pending review as the event, by default comment, then loads its threads, as they are no longer pending.
 M.submit = guarded(function(event, body)
     if config.options.forge.comment_mode ~= "review" or not state.integration.submit then
-        return warn('Submitting needs forge.comment_mode = "review", on GitHub or GitLab')
+        return warn('Needs comment_mode = "review"')
     end
     event = event or "comment"
     if not review_events[event] then
-        return warn(
-            ("Unknown review event: %s, use comment, approve or request_changes"):format(event)
-        )
+        return warn("Unknown event: " .. event)
     end
     local submitting = state.generation
-    local progress = state.progress("Submitting the review: " .. event)
+    local progress = state.progress("Submitting " .. event)
     local ok, err = pcall(
         state.integration.submit,
         state.integration,
@@ -410,7 +408,7 @@ M.submit = guarded(function(event, body)
             if not submitted then
                 return progress:done(reason, vim.log.levels.WARN)
             end
-            progress:done("Submitted the review: " .. event)
+            progress:done("Submitted " .. event)
             M.load()
         end)
     )
@@ -422,7 +420,7 @@ end)
 
 M.approve = guarded(function(body)
     if not state.integration.approve then
-        return warn("Approving is not supported by this integration")
+        return warn("Approving unsupported")
     end
     local approving = state.generation
     local target = state.found and " " .. state.found or ""

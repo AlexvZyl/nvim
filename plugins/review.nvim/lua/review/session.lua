@@ -100,9 +100,7 @@ function M.warn_missing_reviewed(repo_path)
     if hash and hash ~= "" and not warned_missing[hash] then
         warned_missing[hash] = true
         vim.notify(
-            "The reviewed version of "
-                .. repo_path
-                .. " is gone from git, likely pruned by git gc, so all its changes show",
+            "Reviewed version of " .. repo_path .. " gone, showing all changes",
             vim.log.levels.WARN
         )
     end

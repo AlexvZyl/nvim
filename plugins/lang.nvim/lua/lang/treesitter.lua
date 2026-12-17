@@ -31,7 +31,7 @@ function M.setup()
                 return
             end
             if not pcall(vim.treesitter.start, args.buf) then
-                vim.notify("No treesitter parser for filetype: " .. args.match, vim.log.levels.WARN)
+                vim.notify("No parser: " .. args.match, vim.log.levels.WARN)
             end
         end,
     })

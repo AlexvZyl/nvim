@@ -1209,10 +1209,9 @@ function T.pack_apply_refuses_when_more_was_fetched_since_the_review()
     -- Only the message, as an agent running the command headless reads it.
     vim.v.errmsg = ""
     vim.cmd("silent! Pack apply oil.nvim=" .. reviewed)
-    local expected = (
-        "Pack: oil.nvim would update to %s, not the reviewed %s, as the last check fetched more. Run "
-        .. ":Pack check oil.nvim and review again."
-    ):format(unreviewed:sub(1, 7), reviewed)
+    local expected = ("Pack: oil.nvim moved to %s since review, run :Pack check oil.nvim"):format(
+        unreviewed:sub(1, 7)
+    )
     assert(not ok and err == expected, tostring(err))
     assert(vim.v.errmsg == expected, vim.v.errmsg)
     assert(git(r.clone, "rev-parse", "HEAD") == first, "updated anyway")

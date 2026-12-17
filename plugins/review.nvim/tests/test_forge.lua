@@ -1405,9 +1405,9 @@ function T.finding_a_pull_request_says_it_is_loading_it()
     end, messages)
     assert(
         vim.deep_equal(texts, {
-            "Checking for a pull request from branch into dev",
-            "Loading threads of pull request 1",
-            "Loaded threads of pull request 1",
+            "Finding branch → dev",
+            "Loading pull request 1",
+            "Loaded pull request 1",
         }),
         vim.inspect(messages)
     )
@@ -1425,7 +1425,8 @@ function T.loading_threads_spins_on_one_message_with_neovims_notify()
     local echoed, echo, notify = {}, vim.api.nvim_echo, vim.notify
     vim.notify = _G.builtin_notify
     vim.api.nvim_echo = function(chunks, history, opts)
-        if opts.id == "review.progress" then
+        -- Without the empty one ending the progress message before the result.
+        if opts.id == "review.progress" and chunks[1][1] ~= "" then
             table.insert(echoed, { text = chunks[1][1], history = history })
         end
     end
@@ -1443,12 +1444,12 @@ function T.loading_threads_spins_on_one_message_with_neovims_notify()
     assert(ok, err)
     assert(spun > 3 and #echoed == spun, vim.inspect(echoed))
     for i = 1, spun - 1 do
-        assert(echoed[i].text:match("^.- Loading threads of pull request 2$"), vim.inspect(echoed))
+        assert(echoed[i].text:match("^.- Loading pull request 2$"), vim.inspect(echoed))
     end
     assert(
         vim.deep_equal(
             echoed[spun],
-            { text = "\u{f0e1e} Loaded threads of pull request 2", history = true }
+            { text = "\u{f0e1e} Loaded pull request 2", history = true }
         ),
         vim.inspect(echoed[spun])
     )
@@ -1490,12 +1491,12 @@ function T.submitting_sends_the_pending_review_in_review_mode()
     end, messages)
     assert(
         vim.deep_equal(texts, {
-            'Submitting needs forge.comment_mode = "review", on GitHub or GitLab',
-            "Unknown review event: merge, use comment, approve or request_changes",
-            "Submitting the review: approve",
-            "Submitted the review: approve",
-            "Submitting the review: comment",
-            "Submitted the review: comment",
+            'Needs comment_mode = "review"',
+            "Unknown event: merge",
+            "Submitting approve",
+            "Submitted approve",
+            "Submitting comment",
+            "Submitted comment",
         }),
         vim.inspect(texts)
     )
@@ -1512,7 +1513,8 @@ function T.submitting_spins_on_one_message_with_neovims_notify()
     local echoed, echo, notify = {}, vim.api.nvim_echo, vim.notify
     vim.notify = _G.builtin_notify
     vim.api.nvim_echo = function(chunks, history, opts)
-        if opts.id == "review.progress" then
+        -- Without the empty one ending the progress message before the result.
+        if opts.id == "review.progress" and chunks[1][1] ~= "" then
             table.insert(echoed, { text = chunks[1][1], history = history })
         end
     end
@@ -1532,12 +1534,12 @@ function T.submitting_spins_on_one_message_with_neovims_notify()
     assert(ok, err)
     assert(spun > 3 and #echoed == spun, vim.inspect(echoed))
     for i = 1, spun - 1 do
-        assert(echoed[i].text:match("^.- Submitting the review: comment$"), vim.inspect(echoed))
+        assert(echoed[i].text:match("^.- Submitting comment$"), vim.inspect(echoed))
     end
     assert(
         vim.deep_equal(
             echoed[spun],
-            { text = "\u{f0e1e} Submitted the review: comment", history = true }
+            { text = "\u{f0e1e} Submitted comment", history = true }
         ),
         vim.inspect(echoed[spun])
     )
@@ -1562,7 +1564,7 @@ function T.submitting_says_when_it_starts_and_fails()
     finish()
     assert(
         #started == 1
-            and started[1].message == "Submitting the review: request_changes"
+            and started[1].message == "Submitting request_changes"
             and started[1].level == vim.log.levels.INFO,
         vim.inspect(started)
     )
@@ -1694,7 +1696,7 @@ function T.switching_branch_ends_the_old_progress_for_the_new()
     assert(
         vim.deep_equal(
             echoed[#echoed],
-            { text = "\u{f0e1e} Loaded threads of pull request of other", history = true }
+            { text = "\u{f0e1e} Loaded pull request of other", history = true }
         ),
         vim.inspect(echoed)
     )
@@ -1987,7 +1989,7 @@ function T.uncommitted_lines_cannot_be_commented()
     local opened = require("review.forge.state").open_thread ~= nil
     finish()
     assert(not opened, "opened")
-    assert(warned:find("Commit", 1, true), warned)
+    assert(warned == "Line not committed", warned)
 end
 
 -- With times shown, each header says when, as "time author", and nothing for comments without one.

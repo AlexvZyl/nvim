@@ -277,7 +277,7 @@ function T.overlapping_requests_share_one_message()
         request(4, "complete")
         request(5, "cancel")
     end)
-    assert(texts[#texts - 1]:find("Finding references %(LSP%)$"), vim.inspect(texts))
+    assert(texts[#texts - 1]:find("References %(LSP%)$"), vim.inspect(texts))
     assert(texts[#texts] == "", vim.inspect(texts))
 end
 

@@ -20,7 +20,7 @@ local key_namespace = vim.api.nvim_create_namespace("review_keys")
 local function when_active(fn)
     return function(...)
         if not session.active() then
-            return vim.notify("No review running, start one with :Review", vim.log.levels.WARN)
+            return vim.notify("No review running", vim.log.levels.WARN)
         end
         fn(...)
     end
@@ -72,10 +72,7 @@ end)
 local function when_threads(fn)
     return when_active(function(...)
         if not config.options.forge.enabled then
-            return vim.notify(
-                "Threads are off, set forge.enabled to show them",
-                vim.log.levels.WARN
-            )
+            return vim.notify("Threads off", vim.log.levels.WARN)
         end
         fn(require("review.forge"), ...)
     end)
@@ -132,7 +129,7 @@ local function stop_after(message)
     pcall(M.stop)
     vim.schedule(function()
         vim.notify(
-            "review.nvim stopped after an error, run :Review to resume:\n" .. tostring(message),
+            "review.nvim stopped, :Review resumes:\n" .. tostring(message),
             vim.log.levels.ERROR
         )
     end)

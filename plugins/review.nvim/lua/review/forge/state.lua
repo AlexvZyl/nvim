@@ -56,8 +56,7 @@ function M.guarded(fn)
             require("review.forge").stop()
             vim.schedule(function()
                 vim.notify(
-                    "review.nvim threads stopped after an error, run :Review to resume:\n"
-                        .. message,
+                    "review.nvim threads stopped, :Review resumes:\n" .. message,
                     vim.log.levels.ERROR
                 )
             end)

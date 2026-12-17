@@ -924,7 +924,7 @@ function Session.resolve(bufnr, line, thread)
             if reason or not result then
                 state.drafts:send_done(key)
                 redraw()
-                return progress:done(reason or "Could not update thread", vim.log.levels.WARN)
+                return progress:done(reason or "Update failed", vim.log.levels.WARN)
             end
             require("review.forge").load(function()
                 state.drafts:send_done(key)

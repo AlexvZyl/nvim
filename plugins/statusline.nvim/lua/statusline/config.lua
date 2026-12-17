@@ -7,6 +7,8 @@ local defaults = {
     diagnostics = "counts",
     -- Running progress messages with a spinner, instead of Neovim's progress bar in the terminal.
     progress = true,
+    -- Running progress messages in the cmdline too. Off drops progress:c from 'messagesopt'; results still show.
+    progress_messages = true,
 }
 
 return require("shared.plugin").config(defaults)

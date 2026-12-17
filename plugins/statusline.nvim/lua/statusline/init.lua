@@ -71,6 +71,9 @@ function M.setup(opts)
         pcall(vim.api.nvim_del_augroup_by_name, "nvim.progress")
         vim.api.nvim_create_autocmd("Progress", { group = group, callback = parts.track_progress })
     end
+    if not config.options.progress_messages then
+        vim.opt.messagesopt:remove("progress:c")
+    end
 end
 
 return M

@@ -231,6 +231,18 @@ function T.progress_turns_off_the_terminal_progress_bar()
     assert(kept, "nvim.progress removed with progress off")
 end
 
+-- With progress_messages off, running ones leave the cmdline, as the statusline shows them.
+function T.progress_messages_can_leave_the_cmdline()
+    local toggles, messagesopt = require("statusline.config").options.toggles, vim.o.messagesopt
+    local kept = vim.o.messagesopt
+    require("statusline").setup({ toggles = toggles, progress_messages = false })
+    local hidden = vim.o.messagesopt
+    vim.o.messagesopt = messagesopt
+    require("statusline").setup({ toggles = toggles })
+    assert(kept:find("progress:c", 1, true), kept)
+    assert(not hidden:find("progress:c", 1, true) and hidden:find("history:", 1, true), hidden)
+end
+
 function T.an_unknown_mode_shows_once_as_an_error()
     local messages = {}
     with(vim.api, "nvim_get_mode", function()

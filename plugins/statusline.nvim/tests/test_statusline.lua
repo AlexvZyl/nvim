@@ -97,6 +97,24 @@ function T.diagnostics_are_counted_by_severity()
     assert(disabled == "", disabled)
 end
 
+-- As the clients, like a diagnostic's own float.
+function T.floats_keep_the_diagnostics_of_the_window_under_them()
+    local ns = vim.api.nvim_create_namespace("statusline_test")
+    local code = vim.api.nvim_get_current_win()
+    vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, message = "x", severity = 1 } })
+    local before = parts.diagnostics()
+    local float = vim.api.nvim_open_win(
+        vim.api.nvim_create_buf(false, true),
+        true,
+        { relative = "editor", row = 0, col = 0, width = 10, height = 1 }
+    )
+    local shown = parts.diagnostics()
+    vim.api.nvim_win_close(float, true)
+    vim.api.nvim_set_current_win(code)
+    vim.diagnostic.reset(ns)
+    assert(before ~= "" and shown == before, vim.inspect({ before, shown }))
+end
+
 -- Clients by name, efm by the linters it runs for the filetype, and prompts keep the clients of the buffer before.
 function T.lsp_clients_show_by_name()
     local efm = {
@@ -213,11 +231,7 @@ function T.recording_shows_its_register()
     _G.statusline_test = nil
     local redraws = #vim.api.nvim_get_autocmds({ event = { "RecordingEnter", "RecordingLeave" } })
     local right = recording:find("%=", 1, true)
-    local at = recording:find(
-        "%#StatuslineRecording#[ \u{ebb4} a ]%*",
-        1,
-        true
-    )
+    local at = recording:find("%#StatuslineRecording#[ \u{ebb4} a ]%*", 1, true)
     assert(at and at > right, recording)
     assert(not idle:find("StatuslineRecording", 1, true), idle)
     assert(redraws == 2, redraws)

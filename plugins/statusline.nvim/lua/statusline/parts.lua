@@ -85,8 +85,9 @@ function M.lsp_clients()
     return "  " .. highlight("StatuslineOff", "\u{ee1b} [" .. table.concat(names, "•") .. "]")
 end
 
+-- Of the main buffer, as the clients.
 function M.diagnostics()
-    local buf = vim.api.nvim_get_current_buf()
+    local buf = require("shared.plugin").main_buf()
     -- Disabling them does not change them, so it is checked on each redraw.
     if
         config.options.diagnostics == "clients"
@@ -143,7 +144,10 @@ end
 function M.progress()
     local latest = running[#running]
     return latest
-            and "  " .. highlight("StatuslineProgress", spinner:frame() .. " " .. latest.text:gsub("%%", "%%%%"))
+            and "  " .. highlight(
+                "StatuslineProgress",
+                spinner:frame() .. " " .. latest.text:gsub("%%", "%%%%")
+            )
         or ""
 end
 

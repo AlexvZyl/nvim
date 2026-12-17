@@ -89,8 +89,12 @@ local function find(parser, kind, forward, to_end, cursor)
     -- A node directly in one of its kind is part of it, like vim script's signature in its function.
     local function visit(node, parent_kind)
         local start_row, start_col, end_row, end_col = node:range()
-        local start = start_row * ROW + start_col
-        if forward and end_row * ROW + end_col - 1 <= cursor or not forward and start >= cursor then
+        local start, last = start_row * ROW + start_col, end_row * ROW + end_col - 1
+        -- Its targets lie from its start to its last character: none past the cursor, or nearer than the best.
+        if
+            forward and (last <= cursor or best and start >= best)
+            or not forward and (start >= cursor or best and last <= best)
+        then
             return
         end
         local own_kind = node_kind(node)
@@ -102,7 +106,9 @@ local function find(parser, kind, forward, to_end, cursor)
                 best = target
             end
         end
-        for i = 0, node:named_child_count() - 1 do
+        -- Nearest first, so the best prunes the rest.
+        local count = node:named_child_count()
+        for i = forward and 0 or count - 1, forward and count - 1 or 0, forward and 1 or -1 do
             visit(node:named_child(i), own_kind)
         end
     end

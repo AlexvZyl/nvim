@@ -2,13 +2,14 @@ require("statusline").setup({
     diagnostics = "clients",
     progress_messages = false,
     toggles = {
+        { separator = "[ " },
         {
             enabled = function()
                 return vim.o.relativenumber
             end,
             icon = " ",
         },
-        { separator = "· " },
+        { separator = "• " },
         {
             enabled = function()
                 return package.loaded.lang ~= nil and require("lang").virtual_diagnostics_enabled
@@ -27,7 +28,7 @@ require("statusline").setup({
             end,
             icon = "󰉼 ",
         },
-        { separator = "· " },
+        { separator = "• " },
         {
             enabled = function()
                 return package.loaded.review ~= nil and require("review").view() == "all"
@@ -40,5 +41,6 @@ require("statusline").setup({
             end,
             icon = "󰅺 ",
         },
+        { separator = "]" },
     },
 })

@@ -153,6 +153,7 @@ return {
     StatuslineModeUnknown = { fg = P.bg_dark, bg = P.green, bold = true },
     StatuslineOn = { fg = P.green },
     StatuslineOff = { fg = P.gray2 },
+    StatuslineSeparator = { fg = P.gray2 },
 
     -- Rust things.
     ["module.rust"] = { link = "@module" },

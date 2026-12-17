@@ -48,6 +48,7 @@ vim.opt.fillchars = {
 -- Cursor
 vim.opt.cursorline = true
 vim.opt.cursorlineopt = "number"
+vim.opt.scrolloff = 5
 
 -- Windows
 vim.opt.winblend = 0

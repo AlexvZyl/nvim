@@ -51,15 +51,17 @@ function M.setup(opts)
             callback = M.set_winbar,
         }
     )
-    -- The marks, in every window of the buffer, as each has its own winbar.
+    -- In every window of the buffer, as each has its own winbar.
+    local function set_buffer_winbars()
+        for _, win in ipairs(vim.fn.win_findbuf(vim.api.nvim_get_current_buf())) do
+            vim.api.nvim_win_call(win, M.set_winbar)
+        end
+    end
+    vim.api.nvim_create_autocmd("FileType", { group = group, callback = set_buffer_winbars })
     vim.api.nvim_create_autocmd("OptionSet", {
         group = group,
         pattern = { "modified", "readonly" },
-        callback = function()
-            for _, win in ipairs(vim.fn.win_findbuf(vim.api.nvim_get_current_buf())) do
-                vim.api.nvim_win_call(win, M.set_winbar)
-            end
-        end,
+        callback = set_buffer_winbars,
     })
 end
 

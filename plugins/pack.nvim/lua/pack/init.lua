@@ -82,6 +82,14 @@ end
 -- The named plugins, or all inactive ones.
 function M.clean(names)
     require("pack.view").close()
+    if not (names and #names > 0) then
+        local inactive = vim.tbl_filter(function(plugin)
+            return not plugin.active
+        end, vim.pack.get(nil, { info = false }))
+        if #inactive == 0 then
+            return vim.notify("Pack: nothing to clean", vim.log.levels.INFO)
+        end
+    end
     vim.cmd({ cmd = "packdel", args = names and #names > 0 and names or { "++all" } })
 end
 

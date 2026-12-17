@@ -365,8 +365,12 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
     restore()
     restore = fake_plugins({ plugin("active.nvim", "x", true) })
     vim.v.errmsg = ""
-    vim.cmd("silent! Pack clean")
-    local none = vim.v.errmsg
+    local notify, none = vim.notify, nil
+    vim.notify = function(msg, level)
+        none = { msg, level }
+    end
+    vim.cmd("Pack clean")
+    vim.notify = notify
     restore()
     assert(open == 0, open)
     assert(
@@ -375,7 +379,10 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
             and vim.deep_equal(calls[2][1], { "unused-a.nvim" }),
         vim.inspect(calls)
     )
-    assert(none == "E5809: Nothing to remove", none)
+    assert(
+        vim.v.errmsg == "" and vim.deep_equal(none, { "Pack: nothing to clean", vim.log.levels.INFO }),
+        vim.inspect({ vim.v.errmsg, none })
+    )
 end
 
 -- At UIEnter, not VimEnter, as with a terminal UI that is the same time.

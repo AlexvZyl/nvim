@@ -132,6 +132,19 @@ function T.format_on_save_trims_trailing_whitespace_keeping_the_cursor()
     assert(cursor[1] == 2 and cursor[2] == 2, vim.inspect(cursor))
 end
 
+-- Writing is allowed in one, where trimming is not.
+function T.format_on_save_writes_a_nomodifiable_buffer_as_it_is()
+    vim.cmd.edit(vim.fn.tempname() .. ".txt")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "text  " })
+    vim.bo.modifiable = false
+    lang.toggle_format_on_save()
+    local ok, err = pcall(vim.cmd, "silent write")
+    lang.toggle_format_on_save()
+    local written = vim.fn.readfile(vim.api.nvim_buf_get_name(0))
+    assert(ok, err)
+    assert(vim.deep_equal(written, { "text  " }), vim.inspect(written))
+end
+
 -- The client set for the filetype, else every client.
 function T.formatting_uses_the_client_set_for_the_filetype()
     local used = {}

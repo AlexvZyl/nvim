@@ -24,6 +24,10 @@ local function format_with_lsp()
 end
 
 function M.buffer()
+    -- One can still be written, as it is.
+    if not vim.bo.modifiable then
+        return
+    end
     remove_trailing_whitespace()
     format_with_lsp()
 end

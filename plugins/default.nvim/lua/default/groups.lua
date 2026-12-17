@@ -106,6 +106,9 @@ return {
     PackUpdate = { fg = P.yellow },
     PackStartupValue = { fg = P.fg, italic = true },
 
+    -- No neck pain, whose side windows take only a colour, read from this.
+    NoNeckPain = { bg = P.bg_float },
+
     -- Todo comments
     TodoFgTODO = { fg = P.cyan, bold = true },
 

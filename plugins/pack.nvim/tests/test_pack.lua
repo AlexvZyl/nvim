@@ -717,7 +717,7 @@ function T.only_the_type_icons_are_green_when_up_to_date_and_yellow_when_behind(
         behind_groups.line == nil and behind_groups["\u{f1b2}"] == "PackUpdate",
         vim.inspect(behind_groups)
     )
-    assert(text:find("    \u{f1b2}  current", 1, true), text)
+    assert(text:find("\n    \u{f1b2}  current", 1, true), text)
     assert(text:find("    \u{f1b2}  behind", 1, true), text)
 end
 
@@ -1098,16 +1098,22 @@ function T.dependencies_have_their_own_icon()
     assert(text:find("    \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
 end
 
-function T.a_spinner_shows_left_of_the_icon_while_the_state_is_fetched()
-    local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
+-- One spinner per section heading while its plugins are fetched, none on the plugins' rows.
+function T.a_spinner_shows_on_the_section_heading_while_the_state_is_fetched()
+    local restore = fake_plugins({
+        plugin("current", repo("current").clone, true),
+        plugin("other", repo("other").clone, true),
+    })
     require("pack.view").open()
     local fetching = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
     local done = wait_done()
     vim.api.nvim_win_close(0, true)
     restore()
-    local frame = fetching:match("\n  (%S+) \u{f1b2}  current")
-    assert(frame and spinning(frame) and not fetching:find("checking", 1, true), fetching)
-    assert(done:find("\n    \u{f1b2}  current", 1, true), done)
+    local frame = fetching:match("Eager %[2%] (%S+)\n")
+    local _, spinners = fetching:gsub(vim.pesc(frame or "\0"), "")
+    assert(frame and spinning(frame) and spinners == 1, fetching)
+    assert(fetching:find("\n    \u{f1b2}  current", 1, true), fetching)
+    assert(done:find("\n    \u{f1b2}  current", 1, true) and not spinning(done), done)
 end
 
 local function read_all(path)

@@ -126,8 +126,14 @@ local function content(list, results, checking, locals, updating)
             time_width = math.max(time_width, #milliseconds(totals[items]))
         end
     end
+    -- While the plugin's state is fetched or updated.
+    local function fetching(plugin)
+        return updating[plugin.spec.name]
+            or (checking and results[plugin.spec.name] == nil and not plugin.is_local)
+    end
     local function add_section(section_icon, title, items)
         local updates_count, updated_count, total = 0, 0, totals[items]
+        local spinner = vim.iter(items):any(fetching) and state.spinner:frame() or ""
         for _, plugin in ipairs(items) do
             local result = results[plugin.spec.name]
             if updating[plugin.spec.name] or type(result) == "table" and result.behind > 0 then
@@ -143,11 +149,13 @@ local function content(list, results, checking, locals, updating)
         end
         local counter = count > 0 and ("%s %d"):format(count_icon, count) or ""
         local left = heading(section_icon, ("%s [%d]"):format(title, #items))
+            .. (spinner ~= "" and " " .. spinner or "")
         -- Over the plugins' times, blank where their counts and revisions are.
         local right = total
                 and { ("%" .. time_width .. "s  "):format(milliseconds(total)), "", (" "):rep(7) }
             or ""
         add(count > 0 and left .. " · " .. counter or left, "PackTitle", right, {
+            { spinner, "PackSpinner" },
             { counter, count_group },
             { total and milliseconds(total) or "", "PackValue" },
         })
@@ -178,12 +186,7 @@ local function content(list, results, checking, locals, updating)
                 status, status_group = icons.error, "PackError"
             end
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
-            -- In the indent left of the icon while the state is fetched or updated.
-            local fetching = updating[name]
-                or (checking and results[name] == nil and not plugin.is_local)
-            local spinner = fetching and state.spinner:frame() or " "
-            add(("%s %s  %s"):format(spinner, icon, name), group, { time, status, rev }, {
-                { spinner, "PackSpinner" },
+            add(("  %s  %s"):format(icon, name), group, { time, status, rev }, {
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
                 { status, status_group },

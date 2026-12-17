@@ -2278,6 +2278,24 @@ function T.a_reply_spins_on_its_prompt_while_it_is_sent()
     assert(#after == 0, vim.inspect(after))
 end
 
+-- At its own rate, not shared's, as it is a status rather than a loading spinner.
+function T.a_sending_status_turns_at_its_rate()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    config.options.forge.sending_rate = 20
+    local buf = review({ thread(3, "Why?") }, 600)
+    reply(3, "Sent")
+    h.press("<CR>")
+    local started = vim.uv.hrtime()
+    local frames = next_frames(buf, 3, 4)
+    local took = (vim.uv.hrtime() - started) / 1e6
+    vim.wait(2000, function()
+        return #(marked(buf)[3] or {}) > 2
+    end)
+    config.options.forge.sending_rate = 150
+    finish()
+    assert(frames[3] and took < 120, vim.inspect({ frames, took }))
+end
+
 -- The spinner stops while hidden, as nothing shows it.
 function T.a_reply_sending_spins_again_once_threads_show_again()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))

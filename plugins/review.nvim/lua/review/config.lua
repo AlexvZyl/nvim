@@ -65,6 +65,8 @@ local defaults = {
         dirty_icon = "󰝦",
         -- Spun through from the first while sending, like the panel's progress.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" },
+        -- Milliseconds per sending icon.
+        sending_rate = 150,
         -- In place of the thread icon on resolved threads, then with a comment in our pending review, then on
         -- outdated ones, then on ones started here and not posted, in the pending colour in review mode.
         resolved_icon = "\u{f017f}",

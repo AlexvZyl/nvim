@@ -16,7 +16,7 @@ local rails_by_mark = {}
 -- The window width each buffer's threads fit, by buffer.
 local drawn_widths = {}
 -- Spins the status of threads sending, with its frame of the sending icons.
-local spinner = require("shared.spinner").new({ rate = 150 })
+local spinner = require("shared.spinner").new({ frames = {} })
 
 local function width_of(chunks)
     local width = 0
@@ -414,6 +414,7 @@ end
 -- Starts the spinner from its first frame, if not spinning.
 function M.spin()
     spinner.on_tick = state.guarded(next_frame)
+    spinner.rate = config.options.forge.sending_rate
     spinner:start()
 end
 

@@ -40,6 +40,7 @@ require("review").setup({
         thread_icon = "󰅺",
         dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
+        sending_rate = 150, -- Milliseconds per sending icon.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
         pending_icon = "\u{f11bf}", -- Then with a comment in your pending review.
         outdated_icon = "\u{f0817}", -- Then on outdated ones, whose line changed since.

@@ -78,10 +78,7 @@ M.load = guarded(function(on_loaded, has_it)
             return
         end
         if progress then
-            progress:done(
-                not reason and "Loaded " .. (state.found or "threads")
-                    or nil
-            )
+            progress:done(not reason and "Loaded " .. (state.found or "threads") or nil)
         end
         state.checked = true
         loading_generation = nil

@@ -247,10 +247,7 @@ function M.rail(thread, layout)
     local active = layout.active or {}
     local full = layout.full_width or active.full
     local comments, widest =
-        {}, math.max(
-            full and max_inner or math.min(columns(options.min_width), max_inner),
-            1
-        )
+        {}, math.max(full and max_inner or math.min(columns(options.min_width), max_inner), 1)
     for i, comment in ipairs(thread.comments) do
         -- The time, then the name bold in the name's colour.
         local header = { { config.author_name(comment.author), groups.header } }

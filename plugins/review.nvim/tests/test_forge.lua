@@ -1465,10 +1465,7 @@ function T.loading_threads_spins_on_one_message_with_neovims_notify()
         assert(echoed[i].text:match("^.- Loading pull request 2$"), vim.inspect(echoed))
     end
     assert(
-        vim.deep_equal(
-            echoed[spun],
-            { text = "\u{f0e1e} Loaded pull request 2", history = true }
-        ),
+        vim.deep_equal(echoed[spun], { text = "\u{f0e1e} Loaded pull request 2", history = true }),
         vim.inspect(echoed[spun])
     )
 end
@@ -1555,10 +1552,7 @@ function T.submitting_spins_on_one_message_with_neovims_notify()
         assert(echoed[i].text:match("^.- Submitting comment$"), vim.inspect(echoed))
     end
     assert(
-        vim.deep_equal(
-            echoed[spun],
-            { text = "\u{f0e1e} Submitted comment", history = true }
-        ),
+        vim.deep_equal(echoed[spun], { text = "\u{f0e1e} Submitted comment", history = true }),
         vim.inspect(echoed[spun])
     )
 end
@@ -4371,7 +4365,10 @@ function T.resolving_spins_right_of_the_buttons()
     local frames = require("shared").options.spinner.frames
     finish()
     assert(#messages == 0, vim.inspect(messages))
-    assert(spinning == " Reply   Resolve  " .. frames[1] and drawn, vim.inspect({ spinning, drawn }))
+    assert(
+        spinning == " Reply   Resolve  " .. frames[1] and drawn,
+        vim.inspect({ spinning, drawn })
+    )
     assert(done == " Reply   Unresolve ", done)
 end
 

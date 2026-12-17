@@ -103,28 +103,55 @@ function T.lsp_clients_show_by_name()
         name = "efm",
         config = { settings = { languages = { lua = { { lintSource = "luacheck" }, {} } } } },
     }
-    local shown = {}
-    with(vim.lsp, "get_clients", function(_)
-        return { { name = "lua_ls" }, efm }
+    local shown, code = {}, vim.api.nvim_get_current_buf()
+    with(vim.lsp, "get_clients", function(opts)
+        return opts.bufnr == code and { { name = "lua_ls" }, efm } or {}
     end, function()
         vim.bo.filetype = "lua"
         shown.lua = parts.lsp_clients()
         vim.bo.filetype = "python"
         shown.python = parts.lsp_clients()
-    end)
-    with(vim.lsp, "get_clients", function(_)
-        return {}
-    end, function()
-        vim.bo.filetype = "TelescopePrompt"
+        local prompt = vim.api.nvim_create_buf(false, true)
+        vim.bo[prompt].filetype = "TelescopePrompt"
+        vim.api.nvim_set_current_buf(prompt)
         shown.prompt = parts.lsp_clients()
-        vim.bo.filetype = "text"
+        vim.bo[prompt].filetype = "text"
         shown.none = parts.lsp_clients()
+        vim.api.nvim_set_current_buf(code)
+        vim.api.nvim_buf_delete(prompt, { force = true })
     end)
     vim.bo.filetype = ""
     assert(shown.lua:find("[lua_ls•luacheck]", 1, true), shown.lua)
     assert(shown.python:find("[lua_ls•efm]", 1, true), shown.python)
     assert(shown.prompt == shown.python, shown.prompt)
     assert(shown.none:find("[]", 1, true), shown.none)
+end
+
+-- Floating windows, like a review thread's, keep the clients of the window under them, whatever their filetype.
+function T.floats_keep_the_clients_of_the_window_under_them()
+    local code = vim.api.nvim_get_current_win()
+    local shown
+    with(vim.lsp, "get_clients", function(opts)
+        return vim.bo[opts.bufnr == 0 and vim.api.nvim_get_current_buf() or opts.bufnr].filetype
+                    == "lua"
+                and { { name = "lua_ls" } }
+            or {}
+    end, function()
+        vim.bo.filetype = "lua"
+        parts.lsp_clients()
+        local buf = vim.api.nvim_create_buf(false, true)
+        vim.bo[buf].filetype = "markdown"
+        local float = vim.api.nvim_open_win(
+            buf,
+            true,
+            { relative = "editor", row = 0, col = 0, width = 10, height = 1 }
+        )
+        shown = parts.lsp_clients()
+        vim.api.nvim_win_close(float, true)
+        vim.api.nvim_set_current_win(code)
+    end)
+    vim.bo.filetype = ""
+    assert(shown:find("[lua_ls]", 1, true), shown)
 end
 
 -- In clients mode, each client's name in the colour of its worst diagnostic, efm's linters by source, without counts.

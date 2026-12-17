@@ -1,5 +1,3 @@
-require("alex.native.float")
-
 local T = {}
 
 local function open_float(enter)

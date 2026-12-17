@@ -22,6 +22,8 @@ require("ui").setup({
     },
     -- Gives the separator cell next to a winbar its background, with a float over it.
     winbar_separator = false,
+    -- Closing a float you are in returns to the window you entered it from, not the first window.
+    float_return = true,
     -- Hides undo and redo messages.
     hide_undo = true,
 })

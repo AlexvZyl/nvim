@@ -30,6 +30,7 @@ function M.setup(opts)
     else
         vim.opt.shortmess:remove("u")
     end
+    require("ui.float_return")[config.options.float_return and "enable" or "disable"]()
     if config.options.winbar_separator then
         require("ui.separator").enable()
     elseif package.loaded["ui.separator"] then

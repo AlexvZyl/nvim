@@ -1,12 +1,14 @@
 -- Closing a float you are in returns to the window you entered it from.
 local M = {}
 
+local GROUP = "ui_float_return"
+
 local function is_float(win)
     return vim.api.nvim_win_get_config(win).relative ~= ""
 end
 
-function M.setup()
-    local group = vim.api.nvim_create_augroup("alex_float_return", { clear = true })
+function M.enable()
+    local group = vim.api.nvim_create_augroup(GROUP, { clear = true })
     vim.api.nvim_create_autocmd("WinEnter", {
         group = group,
         callback = function()
@@ -35,6 +37,8 @@ function M.setup()
     })
 end
 
-M.setup()
+function M.disable()
+    pcall(vim.api.nvim_del_augroup_by_name, GROUP)
+end
 
 return M

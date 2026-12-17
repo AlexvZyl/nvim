@@ -95,7 +95,7 @@ function Session:draw_buttons()
         self.buttons_buf = vim.api.nvim_create_buf(false, true)
         vim.bo[self.buttons_buf].bufhidden = "hide"
     end
-    local text_group = self.thread.resolved and "ReviewThreadResolved" or "ReviewThreadText"
+    local text_group = "ReviewThreadText"
     local row = Button.row(buttons, {
         selected = self.button,
         edges = require("review.config").options.forge.button_edges,
@@ -249,10 +249,7 @@ function Session:mark_placeholder()
             virt_text = {
                 {
                     placeholder,
-                    {
-                        self.thread.resolved and "ReviewThreadResolved" or "ReviewThreadText",
-                        "ReviewThreadPlaceholder",
-                    },
+                    { "ReviewThreadText", "ReviewThreadPlaceholder" },
                 },
             },
             virt_text_pos = "overlay",
@@ -284,13 +281,7 @@ function Session:mount(buf)
         -- The rail on the cursor's row past the text, which column() does not draw.
         fillchars = "eob:" .. layout.cell(require("review.config").options.forge.rail.left),
         -- LineNr under column(), whose rail and icon have no background of their own.
-        winhighlight = self.thread.resolved and table.concat({
-            "Normal:ReviewThreadResolved",
-            "NormalFloat:ReviewThreadResolved",
-            "LineNr:ReviewThreadResolved",
-            "EndOfBuffer:ReviewThreadResolvedRail",
-            "NonText:ReviewThreadHidden",
-        }, ",") or table.concat({
+        winhighlight = table.concat({
             "Normal:ReviewThreadText",
             "NormalFloat:ReviewThreadText",
             "LineNr:ReviewThread",
@@ -420,18 +411,12 @@ end
 -- The window's column: the rail, then the selected icon on the first row of the text i goes to, then a space.
 function Session.column()
     local open, options = state.open_thread, require("review.config").options.forge
-    local resolved = open and open.thread.resolved
     local icon = open
         and open.selected
         and vim.v.lnum == 1
         and vim.v.virtnum == 0
         and "%#ReviewThreadEditable#" .. layout.cell(options.selected_icon)
-    return ("%%#%s#%s%s%%#%s# "):format(
-        resolved and "ReviewThreadResolvedRail" or "ReviewThreadRail",
-        options.rail.left,
-        icon or " ",
-        resolved and "ReviewThreadResolved" or "ReviewThreadText"
-    )
+    return ("%%#ReviewThreadRail#%s%s%%#ReviewThreadText# "):format(options.rail.left, icon or " ")
 end
 
 function Session:show_from(skipped, height)
@@ -475,7 +460,7 @@ function Session:place_rail(shown)
     self.rail:show(
         require("review.config").options.forge.rail.left,
         { relative = "win", win = self.winid, row = 0, col = 0 },
-        self.thread.resolved and "ReviewThreadResolvedRailCell" or "ReviewThreadRailCell"
+        "ReviewThreadRailCell"
     )
 end
 
@@ -494,7 +479,6 @@ function Session:place()
         return self:close()
     end
     -- As last loaded, like after an edit was saved.
-    local prev_resolved = self.thread.resolved
     self.thread = rail.thread
     if type(self.comment) == "number" and not self.thread.comments[self.comment] then
         self.comment = first_section(self.thread) and #self.thread.comments
@@ -508,8 +492,6 @@ function Session:place()
     if buf ~= self.buf then
         self:mount(buf)
         return self:redraw()
-    elseif prev_resolved ~= self.thread.resolved then
-        self:mount(buf)
     end
     if button_row and self.button and button_row.ranges[self.button] then
         vim.api.nvim_win_set_cursor(self.winid, { 1, button_row.ranges[self.button].byte })

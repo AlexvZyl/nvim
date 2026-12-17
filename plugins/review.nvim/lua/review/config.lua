@@ -150,23 +150,14 @@ function M.set_highlights()
         ReviewDeleteNumber = { fg = hl("LineNr").fg, bg = hl("ReviewDeleteNr").bg },
         ReviewLocalDeleteNumber = { fg = hl("LineNr").fg, bg = hl("ReviewLocalDeleteNr").bg },
     })
-    local thread, comment, author, added =
-        hl("ReviewThread"), hl("Comment"), hl("ReviewThreadAuthor"), hl("Added")
+    local thread, author, added = hl("ReviewThread"), hl("ReviewThreadAuthor"), hl("Added")
     local derived = {
-        -- On the threads' background: dimmed when resolved, the text, and the authors.
-        ReviewThreadResolved = { fg = comment.fg, bg = thread.bg, italic = comment.italic },
-        ReviewThreadResolvedHeader = {
-            fg = comment.fg,
-            bg = thread.bg,
-            italic = comment.italic,
-            bold = true,
-        },
+        -- On the threads' background: the text and the authors.
         ReviewThreadText = { fg = hl("Normal").fg, bg = thread.bg },
         -- Unseen on the thread, like smoothscroll's <<<.
         ReviewThreadHidden = { fg = thread.bg, bg = thread.bg },
         -- The rail on the thread's background, where nothing is under it, like over smoothscroll's <<<.
         ReviewThreadRailCell = { fg = thread.fg, bg = thread.bg },
-        ReviewThreadResolvedRailCell = { fg = comment.fg, bg = thread.bg },
         ReviewThreadHeader = { fg = author.fg, bg = thread.bg, bold = true },
         ReviewThreadSynced = { fg = added.fg, bg = thread.bg },
         ReviewThreadUnsynced = { fg = author.fg, bg = thread.bg },
@@ -174,7 +165,6 @@ function M.set_highlights()
         ReviewThreadSending = { fg = author.fg, bg = thread.bg },
         -- Only the colour, over the line's or the thread's background.
         ReviewThreadRail = { fg = thread.fg },
-        ReviewThreadResolvedRail = { fg = comment.fg },
         ReviewThreadEditable = { fg = added.fg },
         -- Background only, to put over syntax highlights.
         ReviewDeleteBackground = { bg = hl("ReviewDelete").bg },

@@ -191,19 +191,12 @@ end
 
 function M.rail(thread, layout)
     local options = config.options.forge
-    local groups = thread.resolved
-            and {
-                rail = "ReviewThreadResolved",
-                rail_fg = "ReviewThreadResolvedRail",
-                header = "ReviewThreadResolvedHeader",
-                text = "ReviewThreadResolved",
-            }
-        or {
-            rail = "ReviewThread",
-            rail_fg = "ReviewThreadRail",
-            header = "ReviewThreadHeader",
-            text = "ReviewThreadText",
-        }
+    local groups = {
+        rail = "ReviewThread",
+        rail_fg = "ReviewThreadRail",
+        header = "ReviewThreadHeader",
+        text = "ReviewThreadText",
+    }
     -- Over the text's background, which Comment it links to has none of.
     local placeholder_group = { groups.text, "ReviewThreadPlaceholder" }
     -- The rail's cell, then two spaces, on the threads' background.

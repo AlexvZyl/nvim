@@ -647,22 +647,18 @@ function T.a_reviewed_file_with_open_threads_stays_in_the_panel_with_only_the_th
     assert(other == nil, vim.inspect(other))
 end
 
-function T.threads_have_the_virtual_lines_background_resolved_ones_too()
+function T.threads_have_the_virtual_lines_background()
     vim.api.nvim_set_hl(0, "DiagnosticVirtualLinesInfo", { fg = "#0000ff", bg = "#111111" })
     config.set_highlights()
     vim.api.nvim_set_hl(0, "Normal", { fg = "#ffffff" })
     config.set_highlights()
     local rail_hl = vim.api.nvim_get_hl(0, { name = "ReviewThread", link = false })
     local text_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadText", link = false })
-    local resolved_hl = vim.api.nvim_get_hl(0, { name = "ReviewThreadResolved", link = false })
     vim.cmd("hi clear DiagnosticVirtualLinesInfo | hi clear Normal")
     config.set_highlights()
     -- A blue rail, white text.
     assert(rail_hl.fg == 0x0000ff and text_hl.fg == 0xffffff, vim.inspect({ rail_hl, text_hl }))
-    assert(
-        rail_hl.bg == 0x111111 and text_hl.bg == 0x111111 and resolved_hl.bg == 0x111111,
-        vim.inspect({ rail_hl, text_hl, resolved_hl })
-    )
+    assert(rail_hl.bg == 0x111111 and text_hl.bg == 0x111111, vim.inspect({ rail_hl, text_hl }))
 end
 
 -- Placeholders link to Comment, which has no background, so they go over the threads'.
@@ -805,17 +801,13 @@ end
 -- Its column draws the rail and icon over LineNr, which would give them its background.
 function T.a_threads_column_has_the_threads_background()
     h.repo(h.lines(9), h.edit(h.lines(9), { [3] = "mod 3" }))
-    local buf = review({ thread(3, "This"), thread(3, "Done", { id = 4, resolved = true }) })
+    local buf = review({ thread(3, "This") })
     vim.api.nvim_set_current_win(vim.fn.win_findbuf(buf)[1])
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
-    local mapped = {}
-    for _ = 1, 2 do
-        require("review").next_thread()
-        local winhighlight = vim.wo.winhighlight
-        table.insert(mapped, winhighlight:match("LineNr:(%a+)") or winhighlight)
-    end
+    require("review").next_thread()
+    local mapped = vim.wo.winhighlight:match("LineNr:(%a+)")
     finish()
-    assert(vim.deep_equal(mapped, { "ReviewThread", "ReviewThreadResolved" }), vim.inspect(mapped))
+    assert(mapped == "ReviewThread", vim.inspect(mapped))
 end
 
 function T.moving_left_from_a_thread_goes_left_of_the_code()
@@ -1186,25 +1178,33 @@ function T.a_new_thread_in_review_mode_is_in_the_pending_colour()
     assert(group == "ReviewThreadPendingIcon", vim.inspect(group))
 end
 
-function T.resolved_threads_are_dimmed()
-    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
-    config.options.forge.border = { top = "━", bottom = "━" }
-    local buf = review({ thread(3, "Done", { resolved = true }) })
-    local virt_lines = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
-    finish()
-    -- The first comment's, under the border and the row with the icon.
-    local rail = vim.tbl_filter(is_rail, virt_lines[3])
-    assert(
-        #rail > 1
-            and rail[1][2][2] == "ReviewThreadResolvedRail"
-            and rail[2][2] == "ReviewThreadResolved",
-        vim.inspect(virt_lines)
-    )
-    -- The borders dimmed too.
-    for _, border in ipairs({ virt_lines[1], virt_lines[#virt_lines] }) do
-        local chunks = vim.tbl_filter(is_rail, border)
-        assert(chunks[1][2][2] == "ReviewThreadResolvedRail", vim.inspect(border))
+-- Only the icon tells them apart.
+function T.resolved_threads_look_like_open_ones_but_their_icon()
+    local function groups(resolved)
+        h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+        config.options.forge.border = { top = "━", bottom = "━" }
+        local buf = review({ thread(3, "Done", { resolved = resolved }) })
+        local virt_lines = h.marks(buf, "review_threads", 3, 3)[1][4].virt_lines
+        local window = vim.fn.win_findbuf(buf)[1]
+        vim.api.nvim_set_current_win(window)
+        vim.api.nvim_win_set_cursor(0, { 1, 0 })
+        require("review").next_thread()
+        local winhighlight = vim.wo.winhighlight
+        finish()
+        local top = table.remove(virt_lines, 2)
+        -- Without the buttons, whose Resolve reads Unresolve.
+        virt_lines = vim.tbl_filter(function(row)
+            return not vim.iter(row):any(function(chunk)
+                return chunk[2] == "ReviewThreadButton"
+            end)
+        end, virt_lines)
+        return virt_lines, winhighlight, top_group(top[2][2])
     end
+    local open, open_window = groups(false)
+    local resolved, resolved_window, icon = groups(true)
+    assert(vim.deep_equal(open, resolved), vim.inspect({ open, resolved }))
+    assert(open_window == resolved_window, vim.inspect({ open_window, resolved_window }))
+    assert(icon == "ReviewThreadResolvedIcon", vim.inspect(icon))
 end
 
 -- Hidden too, and from inside a thread, its own rather than the cursor line's.

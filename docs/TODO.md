@@ -4,8 +4,6 @@
 
 What's left from moving to the built-ins of Neovim 0.10 to 0.13.
 
-- [ ] ui.nvim: check in a real UI whether the `cmdline_hide` patch, which holds back the cmdline buffer's cursor and
-  lines, is still needed with 0.13's ui2. Tests can't tell.
 - [ ] alex.nvim: the statuscolumn hides the `:` that 0.13's cmdwin (`q:`) shows through `'statuscolumn'`.
   Headless, with the whole config, the cmdwin keeps its local `%#NonText#:`, so check in a real UI.
 - [ ] alex.nvim: pick from the newer features: LSP folding, linked editing and document colours, `an`/`in`/`]N` and

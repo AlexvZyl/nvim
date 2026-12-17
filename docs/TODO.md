@@ -54,11 +54,6 @@
 - [ ] Format on save with `async = true`, like kotlin with efm, still lands after the write and leaves the buffer
   modified, now that it runs on BufWritePre.
 
-## winbar.nvim
-
-- [ ] Lines set by the API in a buffer that is not current fire no OptionSet for `modified` in 0.13, so the mark in
-  its window waits for the next event.
-
 ## Benchmarks
 
 - [ ] Alternate the two sides run by run instead of reusing cached results.

@@ -58,6 +58,19 @@ function T.an_edit_marks_the_file_modified_until_undone()
     assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
 end
 
+-- Changed by the API while another window is current, which fires no OptionSet.
+function T.a_buffer_changed_from_another_window_shows_modified_in_its_own()
+    edit()
+    local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+    vim.cmd.vsplit()
+    edit("other/file.lua")
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, {})
+    press("<Ignore>")
+    local winbar = vim.wo[win].winbar
+    vim.cmd("silent only")
+    assert(winbar == "  <lua> dir/file.lua ●", winbar)
+end
+
 function T.an_unnamed_buffer_has_no_name()
     vim.cmd.enew()
     vim.cmd.doautocmd("BufWinEnter")

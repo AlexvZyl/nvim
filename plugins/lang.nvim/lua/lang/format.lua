@@ -10,6 +10,10 @@ local function remove_trailing_whitespace()
 end
 
 local function format_with_lsp()
+    -- Quietly without one, as vim.lsp.buf.format warns.
+    if not next(vim.lsp.get_clients({ bufnr = 0, method = "textDocument/formatting" })) then
+        return
+    end
     local chosen = config.options.format_clients[vim.bo.filetype]
     local ok = pcall(vim.lsp.buf.format, {
         async = chosen ~= nil and chosen.async == true,

@@ -132,6 +132,20 @@ function T.format_on_save_trims_trailing_whitespace_keeping_the_cursor()
     assert(cursor[1] == 2 and cursor[2] == 2, vim.inspect(cursor))
 end
 
+-- Nothing about formatting, that is: a text file still has no parser.
+function T.format_on_save_without_a_language_server_says_nothing()
+    local notified = {}
+    lang.toggle_format_on_save()
+    local ok, err = pcall(with, vim, "notify", function(message)
+        if not message:find("^No parser") then
+            table.insert(notified, message)
+        end
+    end, write_with_trailing_whitespace)
+    lang.toggle_format_on_save()
+    assert(ok, err)
+    assert(#notified == 0, vim.inspect(notified))
+end
+
 -- Writing is allowed in one, where trimming is not.
 function T.format_on_save_writes_a_nomodifiable_buffer_as_it_is()
     vim.cmd.edit(vim.fn.tempname() .. ".txt")
@@ -148,13 +162,18 @@ end
 -- The client set for the filetype, else every client.
 function T.formatting_uses_the_client_set_for_the_filetype()
     local used = {}
-    with(vim.lsp.buf, "format", function(opts)
-        used[vim.bo.filetype] = opts
+    -- With a client that formats, as without one it is not asked.
+    with(vim.lsp, "get_clients", function()
+        return { {} }
     end, function()
-        for _, filetype in ipairs({ "kotlin", "lua" }) do
-            vim.bo.filetype = filetype
-            lang.format_buffer()
-        end
+        with(vim.lsp.buf, "format", function(opts)
+            used[vim.bo.filetype] = opts
+        end, function()
+            for _, filetype in ipairs({ "kotlin", "lua" }) do
+                vim.bo.filetype = filetype
+                lang.format_buffer()
+            end
+        end)
     end)
     local kotlin, lua = used.kotlin, used.lua
     assert(

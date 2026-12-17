@@ -23,7 +23,6 @@ I keep my own plugins in [plugins](plugins), my config being one of them.
 | [pack.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/pack.nvim) | Startup time, plugins and updates for `vim.pack`. |
 | [review.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/review.nvim) | Review a branch against a base ref, in place. |
 | [statusline.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/statusline.nvim) | A minimal global statusline. |
-| [tmux.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/tmux.nvim) | Moves between and resizes Neovim windows, and the tmux panes past them. |
 | [ui.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/ui.nvim) | Minor tweaks and improvements to Neovim's UI. |
 | [winbar.nvim](https://github.com/AlexvZyl/nvim/tree/main/plugins/winbar.nvim) | A minimal local winbar. |
 
@@ -49,13 +48,12 @@ vim.pack.add({
     "https://github.com/AlexvZyl/nvim",
 })
 
-require("alexvzyl").load({ "default", "lang", "pack", "review", "statusline", "tmux", "ui", "winbar" })
+require("alexvzyl").load({ "default", "lang", "pack", "review", "statusline", "ui", "winbar" })
 require("default").load()
 require("lang").setup()
 require("pack").setup()
 require("review").setup()
 require("statusline").setup()
-require("tmux").setup()
 require("ui").setup()
 require("winbar").setup()
 ```
@@ -85,7 +83,6 @@ pack.add_local({
     { "default", config = function() require("default").load() end },
     { "lang", config = function() require("lang").setup() end },
     { "statusline", config = function() require("statusline").setup() end },
-    { "tmux", config = function() require("tmux").setup() end },
     { "ui", config = function() require("ui").setup() end },
     { "winbar", config = function() require("winbar").setup() end },
 })
@@ -108,13 +105,12 @@ pack.defer_local({
     lazy = false, -- Otherwise, you probably need this.
     dependencies = { "nvim-tree/nvim-web-devicons", "nvim-telescope/telescope.nvim" },
     config = function()
-        require("alexvzyl").load({ "default", "lang", "pack", "review", "statusline", "tmux", "ui", "winbar" })
+        require("alexvzyl").load({ "default", "lang", "pack", "review", "statusline", "ui", "winbar" })
         require("default").load()
         require("lang").setup()
         require("pack").setup()
         require("review").setup()
         require("statusline").setup()
-        require("tmux").setup()
         require("ui").setup()
         require("winbar").setup()
     end,

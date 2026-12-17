@@ -27,7 +27,6 @@ pack.add_local({
     { "statusline", config = config("statusline") },
     { "ui", config = config("ui") },
     { "winbar", config = config("winbar") },
-    { "tmux", config = config("tmux") },
 })
 
 pack.defer_local({

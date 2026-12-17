@@ -1,13 +1,14 @@
-local tmux = require("tmux")
+local tmux = require("alex.native.tmux")
 
 local T = {}
 
 -- The tmux commands run while running the function, inside tmux or not.
 local function commands(inside, fn)
     local ran, system, getenv = {}, vim.system, os.getenv
-    vim.system = function(cmd)
+    -- rawset, so lua-language-server keeps vim.system's real type in other files.
+    rawset(vim, "system", function(cmd)
         table.insert(ran, table.concat(cmd, " "))
-    end
+    end)
     os.getenv = function(name)
         if name == "TMUX" then
             return inside and "/tmp/tmux" or nil
@@ -15,7 +16,8 @@ local function commands(inside, fn)
         return name == "TMUX_PANE" and "%1" or getenv(name)
     end
     local ok, err = pcall(fn)
-    vim.system, os.getenv = system, getenv
+    rawset(vim, "system", system)
+    os.getenv = getenv
     assert(ok, err)
     return ran
 end
@@ -95,7 +97,7 @@ function T.resizing_moves_the_edge_after_the_window()
     local wider = vim.api.nvim_win_get_width(0)
     tmux.resize("h")
     assert(
-        wider == width + 2 and vim.api.nvim_win_get_width(0) == width,
+        wider == width + 1 and vim.api.nvim_win_get_width(0) == width,
         vim.inspect({ width, wider })
     )
 end
@@ -106,7 +108,7 @@ function T.resizing_the_last_window_moves_the_edge_before_it()
     vim.cmd.wincmd("j")
     local height = vim.api.nvim_win_get_height(0)
     tmux.resize("k")
-    assert(vim.api.nvim_win_get_height(0) == height + 2, vim.inspect(height))
+    assert(vim.api.nvim_win_get_height(0) == height + 1, vim.inspect(height))
 end
 
 function T.resizing_the_only_window_resizes_the_tmux_pane()
@@ -116,7 +118,7 @@ function T.resizing_the_only_window_resizes_the_tmux_pane()
         tmux.resize("k")
     end)
     assert(
-        vim.deep_equal(ran, { "tmux resize-pane -t %1 -L 2", "tmux resize-pane -t %1 -U 2" }),
+        vim.deep_equal(ran, { "tmux resize-pane -t %1 -L 1", "tmux resize-pane -t %1 -U 1" }),
         vim.inspect(ran)
     )
 end

@@ -60,6 +60,7 @@ function M.init()
     M.editing()
     M.lsp()
     M.pack()
+    M.tmux()
 end
 
 function M.lsp()
@@ -106,7 +107,7 @@ function M.pack()
 end
 
 function M.tmux()
-    local tmux = require("tmux")
+    local tmux = require("alex.native.tmux")
     for _, direction in ipairs({ "h", "j", "k", "l" }) do
         keymap(n, "<C-" .. direction .. ">", function()
             tmux.navigate(direction)

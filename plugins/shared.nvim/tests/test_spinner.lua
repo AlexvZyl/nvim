@@ -38,10 +38,23 @@ function T.starting_again_while_spinning_keeps_the_frame_and_after_a_stop_restar
     )
 end
 
-function T.without_frames_the_frame_is_empty_and_the_defaults_are_braille()
+function T.without_frames_the_frame_is_empty()
     assert(Spinner.new({ frames = {} }):frame() == "")
-    local spinner = Spinner.new({})
-    assert(spinner:frame() == "⠋" and spinner.rate == 80, vim.inspect(spinner))
+end
+
+-- Shared's, set once for every spinner that does not pick its own, read when each is made.
+function T.spinners_default_to_shared_setup()
+    local defaults = require("shared").options.spinner
+    require("shared").setup({ spinner = { frames = { "x", "y" }, rate = 20 } })
+    local default, own = Spinner.new({}), Spinner.new({ frames = { "a" }, rate = 5 })
+    require("shared").setup({})
+    local reset = Spinner.new({})
+    assert(default:frame() == "x" and default.rate == 20, vim.inspect(default))
+    assert(own:frame() == "a" and own.rate == 5, vim.inspect(own))
+    assert(
+        reset:frame() == defaults.frames[1] and reset.rate == defaults.rate,
+        vim.inspect({ reset, defaults })
+    )
 end
 
 return T

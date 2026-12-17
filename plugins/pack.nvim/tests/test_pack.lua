@@ -127,7 +127,7 @@ end
 
 -- Whether the text has a spinner frame, as it does while fetching or updating.
 local function spinning(text)
-    for _, frame in ipairs({ "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }) do
+    for _, frame in ipairs(require("shared").options.spinner.frames) do
         if text:find(frame, 1, true) then
             return true
         end

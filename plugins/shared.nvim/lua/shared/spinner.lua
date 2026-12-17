@@ -2,12 +2,11 @@
 local Spinner = {}
 Spinner.__index = Spinner
 
--- Frames, milliseconds per frame, and the call each turn: returning false stops it.
+-- Frames, milliseconds per frame, by default shared's, and the call each turn: returning false stops it.
 function Spinner.new(opts)
     return setmetatable({
-        frames = opts.frames
-            or { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" },
-        rate = opts.rate or 80,
+        frames = opts.frames or require("shared").options.spinner.frames,
+        rate = opts.rate or require("shared").options.spinner.rate,
         on_tick = opts.on_tick,
         index = 1,
     }, Spinner)

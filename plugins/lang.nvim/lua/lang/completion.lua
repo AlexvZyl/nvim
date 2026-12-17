@@ -120,6 +120,7 @@ function M.setup()
     vim.opt.completeopt = { "menuone", "fuzzy", "popup", "noselect" }
     vim.opt.pumborder = "rounded"
     vim.opt.complete = "o"
+    vim.opt.shortmess:append("c")
 
     vim.opt.previewpopup = { border = "rounded" }
 

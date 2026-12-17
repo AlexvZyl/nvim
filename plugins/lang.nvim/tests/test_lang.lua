@@ -163,6 +163,12 @@ function T.completion_items_are_padded_with_their_kind_icon_and_highlight()
     assert(item.kind_hlgroup == "@variable", vim.inspect(item))
 end
 
+-- Without "match 1 of 2" messages while moving through the menu.
+function T.completion_shows_no_match_messages()
+    require("lang.completion").setup()
+    assert(vim.o.shortmess:find("c", 1, true), vim.o.shortmess)
+end
+
 -- By the width they take, so they are not cut inside a character and line up, wide ones of two cells too.
 function T.long_completion_labels_are_cut_by_width()
     local completion = require("lang.completion")

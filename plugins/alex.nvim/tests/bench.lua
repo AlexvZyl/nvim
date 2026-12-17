@@ -43,4 +43,24 @@ vim.cmd("only")
 vim.api.nvim_set_current_buf(file)
 assert(vim.wo.statuscolumn ~= "" and vim.b.review_attached ~= false)
 redraw("redraw in a review")
+
+-- Jumps from the middle of 2000 functions of 5 lines, each holding a table and a call.
+local jump = require("alex.native.jump").jump
+local source = {}
+for i = 1, 2000 do
+    vim.list_extend(
+        source,
+        { "local function f" .. i .. "()", "    local t = { 1 }", "    print(t)", "end", "" }
+    )
+end
+vim.cmd("enew")
+vim.bo.filetype = "lua"
+vim.api.nvim_buf_set_lines(0, 0, -1, false, source)
+vim.treesitter.get_parser():parse()
+for _, case in ipairs({ { "jump next start", true, false }, { "jump previous end", false, true } }) do
+    bench.run(case[1], 100, function()
+        vim.api.nvim_win_set_cursor(0, { 5003, 4 })
+        jump("function", case[2], case[3])
+    end, "ms")
+end
 bench.finish()

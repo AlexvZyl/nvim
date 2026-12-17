@@ -25,7 +25,8 @@ local function target(path, version)
         local head = git(path, { "rev-parse", "--abbrev-ref", "origin/HEAD" })
         return head.code == 0 and vim.trim(head.stdout) or nil
     elseif type(version) == "string" then
-        local branches = lines(path, { "branch", "--remote", "--list", "--format=%(refname:short)" })
+        local branches =
+            lines(path, { "branch", "--remote", "--list", "--format=%(refname:short)" })
         return vim.tbl_contains(branches, "origin/" .. version) and "origin/" .. version or version
     end
     local best, best_version
@@ -45,7 +46,8 @@ function M.check(plugin)
     if git(plugin.path, fetch).code ~= 0 then
         return nil, "fetch failed"
     end
-    local from, to = rev(plugin.path, "HEAD"), rev(plugin.path, target(plugin.path, plugin.spec.version))
+    local from, to =
+        rev(plugin.path, "HEAD"), rev(plugin.path, target(plugin.path, plugin.spec.version))
     if not (from and to) then
         return nil, "no " .. tostring(plugin.spec.version or "default branch")
     end

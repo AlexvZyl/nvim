@@ -18,6 +18,21 @@ function M.link(groups)
     end
 end
 
+-- Buffers that stand in for the one before them, like prompts.
+local stand_in_filetypes = { noice = true, TelescopePrompt = true, [""] = true }
+local main
+
+-- The buffer a global bar describes: the current one, or the last one before it when in a float or a prompt.
+function M.main_buf()
+    local buf = vim.api.nvim_get_current_buf()
+    local stand_in = stand_in_filetypes[vim.bo[buf].filetype]
+        or vim.api.nvim_win_get_config(0).relative ~= ""
+    if not stand_in or not (main and vim.api.nvim_buf_is_valid(main)) then
+        main = buf
+    end
+    return main
+end
+
 -- Closes windows split from the window while it shows its current buffer, unless allowed, for windows a plugin lays
 -- out itself. The sizes go back to before the split, as closing gives its space to a neighbour.
 function M.no_splits(win, allow)

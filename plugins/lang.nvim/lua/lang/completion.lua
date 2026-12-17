@@ -154,10 +154,8 @@ function M.setup()
         end,
     })
 
-    -- Replace with `completepopup = "border:rounded"` once neovim/neovim#40943 is in.
-    -- The completion docs popup is a native info window not covered by 'previewpopup'.
-    -- Docs usually arrive async via completionItem/resolve, which creates the window
-    -- through nvim__complete_set; border it there so even the first window gets one.
+    -- The docs window, which 'previewpopup' misses, bordered where resolved docs create it, until 'completepopup'
+    -- (neovim/neovim#40943).
     local function border_info_win(winid)
         if winid and winid > 0 and vim.api.nvim_win_is_valid(winid) then
             pcall(vim.api.nvim_win_set_config, winid, { border = "rounded" })

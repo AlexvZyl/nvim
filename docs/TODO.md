@@ -59,10 +59,6 @@
 - [ ] Lines set by the API in a buffer that is not current fire no OptionSet for `modified` in 0.13, so the mark in
   its window waits for the next event.
 
-## alex.nvim
-
-- [ ] Has no tests, so the long session loop skips it.
-
 ## Benchmarks
 
 - [ ] Alternate the two sides run by run instead of reusing cached results.

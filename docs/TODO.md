@@ -1,12 +1,5 @@
 # TODO
 
-## Neovim 0.13 migration
-
-What's left from moving to the built-ins of Neovim 0.10 to 0.13.
-
-- [ ] alex.nvim: pick from the newer features: LSP folding, linked editing and document colours, `an`/`in`/`]N` and
-  `v_al`/`v_il` selection, `virtual_lines.overflow`, `:restart`, `:bcd`, `:detach!`, `:Undotree`.
-
 ## review.nvim
 
 - [x] Review against a commit SHA, not only a ref.

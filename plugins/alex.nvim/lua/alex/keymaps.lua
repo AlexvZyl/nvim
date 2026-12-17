@@ -61,6 +61,7 @@ function M.init()
     M.lsp()
     M.pack()
     M.tmux()
+    M.jump()
 end
 
 function M.lsp()
@@ -270,32 +271,20 @@ function M.todo()
     keymap(n, "fN", "<Cmd>TodoTelescope previewer=false wrap_results=false<CR>", default_settings)
 end
 
-function M.treesitter_textobjects()
-    local move = require("nvim-treesitter-textobjects.move")
-    keymap(n, "]f", function()
-        move.goto_next_start("@function.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "[f", function()
-        move.goto_previous_start("@function.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "]F", function()
-        move.goto_next_end("@function.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "[F", function()
-        move.goto_previous_end("@function.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "]c", function()
-        move.goto_next_start("@class.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "[c", function()
-        move.goto_previous_start("@class.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "]C", function()
-        move.goto_next_end("@class.outer", "textobjects")
-    end, default_settings)
-    keymap(n, "[C", function()
-        move.goto_previous_end("@class.outer", "textobjects")
-    end, default_settings)
+-- ]f and [f to function starts, ]F and [F to their ends, and c for classes.
+function M.jump()
+    local jump = require("alex.native.jump").jump
+    for letter, kind in pairs({ f = "function", c = "class" }) do
+        for _, to_end in ipairs({ false, true }) do
+            local key = to_end and letter:upper() or letter
+            keymap(n, "]" .. key, function()
+                jump(kind, true, to_end)
+            end, default_settings)
+            keymap(n, "[" .. key, function()
+                jump(kind, false, to_end)
+            end, default_settings)
+        end
+    end
 end
 
 function M.leap()

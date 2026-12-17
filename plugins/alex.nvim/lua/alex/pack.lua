@@ -40,7 +40,6 @@ pack.add_remote({
 
 pack.defer_remote({
     { "lewis6991/gitsigns.nvim", config = config("gitsigns") },
-    { "nvim-treesitter/nvim-treesitter-textobjects", config = config("treesitter-textobjects") },
     { "shortcuts/no-neck-pain.nvim", config = config("no-neck-pain") },
     { "lukas-reineke/indent-blankline.nvim", config = config("indent-blankline") },
     {

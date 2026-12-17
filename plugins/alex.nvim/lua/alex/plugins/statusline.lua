@@ -9,7 +9,6 @@ require("statusline").setup({
             end,
             icon = " ",
         },
-        { separator = "• " },
         {
             enabled = function()
                 return package.loaded.lang ~= nil and require("lang").virtual_diagnostics_enabled

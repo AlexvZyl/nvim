@@ -440,6 +440,20 @@ function T.a_version_range_follows_its_highest_tag()
     assert(result.behind == 1 and result.to == to, vim.inspect(result))
 end
 
+-- vim.pack.get with info waits on git in the main loop, freezing the dashboard.
+function T.checking_never_blocks_on_vim_pack_info()
+    local r = repo()
+    commit(r.upstream, "second")
+    local get = vim.pack.get
+    vim.pack.get = function(names, opts)
+        assert((opts or {}).info == false, "blocking vim.pack.get")
+        return get(names, opts)
+    end
+    local ok, result = pcall(check, r)
+    vim.pack.get = get
+    assert(ok and result.behind == 1, vim.inspect(result))
+end
+
 function T.a_failing_fetch_or_a_gone_branch_says_so()
     local source = upstream()
     git(source, "branch", "gone")

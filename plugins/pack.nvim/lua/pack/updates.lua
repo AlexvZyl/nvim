@@ -9,16 +9,44 @@ local function git(path, args)
     return result
 end
 
--- Fetches like vim.pack, without blocking, then asks it for the revision an update would go to. Async: the result,
+local function rev(path, ref)
+    local result = ref and git(path, { "rev-list", "-1", ref })
+    return result and result.code == 0 and vim.trim(result.stdout) or nil
+end
+
+local function lines(path, args)
+    local result = git(path, args)
+    return result.code == 0 and vim.split(vim.trim(result.stdout), "\n", { trimempty = true }) or {}
+end
+
+-- The ref an update goes to, resolved like vim.pack does, as its own vim.pack.get waits on git in the main loop.
+local function target(path, version)
+    if not version then
+        local head = git(path, { "rev-parse", "--abbrev-ref", "origin/HEAD" })
+        return head.code == 0 and vim.trim(head.stdout) or nil
+    elseif type(version) == "string" then
+        local branches = lines(path, { "branch", "--remote", "--list", "--format=%(refname:short)" })
+        return vim.tbl_contains(branches, "origin/" .. version) and "origin/" .. version or version
+    end
+    local best, best_version
+    for _, tag in ipairs(lines(path, { "tag", "--list" })) do
+        local parsed = vim.version.parse(tag, { strict = true })
+        if parsed and version:has(parsed) and (not best_version or parsed > best_version) then
+            best, best_version = tag, parsed
+        end
+    end
+    return best
+end
+
+-- Fetches like vim.pack, without blocking, then finds the revision an update would go to. Async: the result,
 -- or nil and the error.
 function M.check(plugin)
     local fetch = { "fetch", "--quiet", "--tags", "--force", "--recurse-submodules=yes", "origin" }
     if git(plugin.path, fetch).code ~= 0 then
         return nil, "fetch failed"
     end
-    local info = vim.pack.get({ plugin.spec.name })[1]
-    local from, to = info.rev, info.rev_to
-    if not to then
+    local from, to = rev(plugin.path, "HEAD"), rev(plugin.path, target(plugin.path, plugin.spec.version))
+    if not (from and to) then
         return nil, "no " .. tostring(plugin.spec.version or "default branch")
     end
     local counted = git(plugin.path, { "rev-list", "--count", from .. ".." .. to })

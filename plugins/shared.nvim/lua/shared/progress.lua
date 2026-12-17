@@ -81,9 +81,13 @@ function Progress:done(result, level)
         or level == vim.log.levels.WARN and "WarningMsg"
         or nil
     self.status = group == "ErrorMsg" and "failed" or result and "success" or "cancel"
-    -- In the spinner's place when it went well.
-    local text = result and (group and result or self.done_icon .. " " .. result) or ""
-    self:echo({ { text, group } }, result ~= nil)
+    self:echo({ { "" } }, false)
+    -- A plain message, which shows even when 'messagesopt' hides progress ones. In the spinner's place when it went
+    -- well.
+    if result then
+        local text = group and result or self.done_icon .. " " .. result
+        vim.api.nvim_echo({ { text, group } }, true, { id = self.id })
+    end
 end
 
 return Progress

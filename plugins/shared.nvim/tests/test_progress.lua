@@ -7,8 +7,11 @@ local function captured(builtin, fn)
     local echoed, notified = {}, {}
     local echo, notify = vim.api.nvim_echo, vim.notify
     vim.api.nvim_echo = function(chunks, history, opts)
-        table.insert(echoed, { text = chunks[1][1], group = chunks[1][2], history = history })
         assert(opts.id == "test.progress", vim.inspect(opts))
+        -- Without the empty one ending the progress message before the result.
+        if chunks[1][1] ~= "" or opts.status == "cancel" then
+            table.insert(echoed, { text = chunks[1][1], group = chunks[1][2], history = history })
+        end
     end
     vim.notify = builtin and notify
         or function(message, level)
@@ -40,6 +43,18 @@ function T.it_spins_on_one_message_then_ends_with_a_check()
         vim.deep_equal(echoed[#echoed], { text = "\u{f0e1e} Worked", history = true }),
         vim.inspect(echoed[#echoed])
     )
+end
+
+-- Without progress messages in the cmdline, the result still shows, as a plain message.
+function T.the_result_shows_without_progress_messages()
+    local messagesopt = vim.o.messagesopt
+    vim.o.messagesopt = "hit-enter,history:500"
+    vim.cmd.messages("clear")
+    Progress.new("test.progress", "Working"):done("Worked")
+    Progress.new("test.progress", "Working"):done()
+    local messages = vim.fn.execute("messages")
+    vim.o.messagesopt = messagesopt
+    assert(vim.trim(messages) == "\u{f0e1e} Worked", vim.inspect(messages))
 end
 
 -- In their colours, without the check, or cleared without a result.

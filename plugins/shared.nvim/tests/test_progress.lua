@@ -65,12 +65,13 @@ function T.warnings_and_errors_end_it_in_their_colour()
 end
 
 -- Like nvim-notify, which draws its own and would not update an echoed message.
--- As Neovim's progress messages, so the Progress event and terminal progress bar follow it.
+-- As Neovim's progress messages, so the Progress event follows it, with the message without the spinner.
 function T.it_reports_neovims_progress_status()
-    local statuses = {}
+    local statuses, texts = {}, {}
     local autocmd = vim.api.nvim_create_autocmd("Progress", {
         callback = function(args)
             table.insert(statuses, args.data.status)
+            table.insert(texts, args.data.data.text)
         end,
     })
     Progress.new("test.progress", "Working"):done("Done")
@@ -81,6 +82,7 @@ function T.it_reports_neovims_progress_status()
         vim.deep_equal(statuses, { "running", "success", "running", "failed", "running", "cancel" }),
         vim.inspect(statuses)
     )
+    assert(texts[1] == "Working", vim.inspect(texts))
 end
 
 function T.a_replaced_notify_gets_each_message_once()

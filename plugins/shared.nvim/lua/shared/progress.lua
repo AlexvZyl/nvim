@@ -37,9 +37,15 @@ function Progress.new(id, message, opts)
     return self
 end
 
--- As Neovim's progress message, so the Progress event and terminal progress bar follow it.
+-- As Neovim's progress message, so the Progress event follows it, with the message without the spinner.
 function Progress:echo(chunks, history)
-    local opts = { id = self.id, kind = "progress", source = self.id, status = self.status }
+    local opts = {
+        id = self.id,
+        kind = "progress",
+        source = self.id,
+        status = self.status,
+        data = { text = self.message },
+    }
     vim.api.nvim_echo(chunks, history, opts)
 end
 

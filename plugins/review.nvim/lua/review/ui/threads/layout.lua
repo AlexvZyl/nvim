@@ -212,8 +212,6 @@ function M.rail(thread, layout)
         { M.cell(options.selected_icon), { groups.rail, "ReviewThreadEditable" } },
         { " ", groups.rail },
     }
-    local thread_status = layout.synced and { M.cell(options.synced_icon), "ReviewThreadSynced" }
-        or { M.cell(options.unsynced_icon), "ReviewThreadUnsynced" }
     -- At the right of a comment's header and of the reply's.
     local statuses = layout.statuses or {}
     local text_col = vim.api.nvim_strwidth(rail[1][1] .. rail[2][1])
@@ -244,16 +242,14 @@ function M.rail(thread, layout)
         icon_group = options.comment_mode == "review" and "ReviewThreadPendingIcon"
             or "ReviewThreadLocalIcon"
     end
-    local top = { { icon, icon_group and { groups.header, icon_group } or groups.header } }
-    local top_width = vim.api.nvim_strwidth(icon)
+    local top = { M.cell(icon), icon_group and { groups.header, icon_group } or groups.header }
     -- Each comment as its header, then its lines. The section the cursor is in fits its window's rows.
     local active = layout.active or {}
     local full = layout.full_width or active.full
     local comments, widest =
         {}, math.max(
             full and max_inner or math.min(columns(options.min_width), max_inner),
-            -- Right after the rail, two cells before a header's text, with the status.
-            top_width
+            1
         )
     for i, comment in ipairs(thread.comments) do
         -- The time, then the name bold in the name's colour.
@@ -382,21 +378,9 @@ function M.rail(thread, layout)
         table.insert(row, gap)
         table.insert(rows, row)
     end
-    -- Where each comment's text is, under a row with the thread's icon right after the rail and its status at its
-    -- right, cut like a header.
+    -- Where each comment's text is, under a row with the thread's icon at its right, where headers' statuses go.
     local texts = {}
-    local top_row, used = { rail[1] }, 0
-    for _, part in ipairs(top) do
-        local text = fit(part[1], math.max(outer - used, 0))
-        table.insert(top_row, { text, part[2] })
-        used = used + vim.api.nvim_strwidth(text)
-    end
-    vim.list_extend(top_row, {
-        { string.rep(" ", outer - used), groups.text },
-        thread_status,
-        gap,
-    })
-    table.insert(rows, top_row)
+    table.insert(rows, { rail[1], { string.rep(" ", outer), groups.text }, top, gap })
     for i, comment in ipairs(comments) do
         if i > 1 then
             add("", groups.text)

@@ -38,8 +38,6 @@ require("review").setup({
         button_edges = " ", -- Around thread button labels, as a string for both sides or { left, right }.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.
         thread_icon = "󰅺",
-        synced_icon = "󰄴", -- At a thread's top right when all of it is sent.
-        unsynced_icon = "󰝦", -- Instead, when not.
         dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
         sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.

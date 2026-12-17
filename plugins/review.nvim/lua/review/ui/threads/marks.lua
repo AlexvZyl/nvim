@@ -51,7 +51,6 @@ local function drafted(thread)
         draft = draft or "",
         edit_drafts = edits,
         statuses = statuses,
-        synced = not (draft or next(edits) or state.drafts:sending_in(thread)),
         author = state.integration and state.integration.author,
     }
 end
@@ -337,8 +336,6 @@ local thread_groups = {
     "ReviewThread",
     "ReviewThreadText",
     "ReviewThreadHeader",
-    "ReviewThreadSynced",
-    "ReviewThreadUnsynced",
     "ReviewThreadDirty",
     "ReviewThreadSending",
     "ReviewThreadPlaceholder",

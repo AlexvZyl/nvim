@@ -61,9 +61,6 @@ local defaults = {
         -- Against the rail on the text i goes to in a thread, one cell.
         selected_icon = "\u{eb70}",
         thread_icon = "󰅺",
-        -- At a thread's top right: all of it sent, or not.
-        synced_icon = "󰄴",
-        unsynced_icon = "󰝦",
         -- At a comment's or the reply's top right: changed and not sent, then while sending.
         dirty_icon = "󰝦",
         -- Spun through from the first while sending, like the panel's progress.
@@ -159,8 +156,6 @@ function M.set_highlights()
         -- The rail on the thread's background, where nothing is under it, like over smoothscroll's <<<.
         ReviewThreadRailCell = { fg = thread.fg, bg = thread.bg },
         ReviewThreadHeader = { fg = author.fg, bg = thread.bg, bold = true },
-        ReviewThreadSynced = { fg = added.fg, bg = thread.bg },
-        ReviewThreadUnsynced = { fg = author.fg, bg = thread.bg },
         ReviewThreadDirty = { fg = author.fg, bg = thread.bg },
         ReviewThreadSending = { fg = author.fg, bg = thread.bg },
         -- Only the colour, over the line's or the thread's background.

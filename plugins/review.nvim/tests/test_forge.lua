@@ -177,7 +177,7 @@ local function row_text(chunks)
     for _, icon in
         ipairs(
             vim.list_extend(
-                { options.synced_icon, options.unsynced_icon, options.dirty_icon },
+                { options.dirty_icon },
                 options.sending_icons
             )
         )
@@ -263,9 +263,11 @@ function T.threads_show_under_their_line()
         vim.deep_equal(shown, { [3] = { "reviewer", "Why?", "Second line" } }),
         vim.inspect(shown)
     )
-    -- At the top left, right after the rail.
+    -- At the top right, a space before the closing rail.
     assert(
-        vim.startswith(rail_row(chunks), config.options.forge.rail.left .. icon),
+        chunks[#chunks - 3][1] == icon
+            and chunks[#chunks - 2][1] == " "
+            and chunks[#chunks - 1][1] == config.options.forge.rail.right,
         vim.inspect(chunks)
     )
 end
@@ -1198,7 +1200,10 @@ function T.resolved_threads_look_like_open_ones_but_their_icon()
                 return chunk[2] == "ReviewThreadButton"
             end)
         end, virt_lines)
-        return virt_lines, winhighlight, top_group(top[2][2])
+        local icon = vim.iter(top):find(function(chunk)
+            return chunk[1] == config.options.forge.resolved_icon
+        end)
+        return virt_lines, winhighlight, icon and top_group(icon[2])
     end
     local open, open_window = groups(false)
     local resolved, resolved_window, icon = groups(true)
@@ -2101,53 +2106,20 @@ local function status_at(buf, line, row)
     end
 end
 
--- The thread's status at the top right of its first row.
-local function thread_status(buf, line)
-    for _, chunk in ipairs(top_row(buf, line)) do
-        if chunk[2] == "ReviewThreadSynced" or chunk[2] == "ReviewThreadUnsynced" then
-            return chunk
-        end
-    end
-end
-
--- At the right of the empty first row, whether all of the thread is synced.
-function T.threads_say_at_the_top_right_whether_all_of_them_is_synced()
+-- Only the thread's icon on its top row, whether all of it is sent or not.
+function T.a_threads_top_row_has_no_sync_status()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local buf = review({ thread(3, "Why?") })
-    local synced = thread_status(buf, 3)
-    local synced_row = top_row(buf, 3)
+    local synced = top_row(buf, 3)
     reply(3, "Half")
     h.press("q")
-    local unsynced = thread_status(buf, 3)
+    local unsynced = top_row(buf, 3)
     finish()
-    local options = config.options.forge
-    assert(
-        vim.deep_equal(synced, { options.synced_icon, "ReviewThreadSynced" }),
-        vim.inspect(synced)
-    )
-    assert(
-        vim.deep_equal(unsynced, { options.unsynced_icon, "ReviewThreadUnsynced" }),
-        vim.inspect(unsynced)
-    )
-    -- Last, a space before the closing rail.
-    assert(
-        synced_row[#synced_row - 3][2] == "ReviewThreadSynced"
-            and synced_row[#synced_row - 2][1] == " "
-            and synced_row[#synced_row - 1][1] == config.options.forge.rail.right,
-        vim.inspect(synced_row)
-    )
-    local synced_hl, added_hl =
-        vim.api.nvim_get_hl(0, { name = "ReviewThreadSynced", link = false }),
-        vim.api.nvim_get_hl(0, { name = "Added", link = false })
-    local unsynced_hl, header_hl =
-        vim.api.nvim_get_hl(0, { name = "ReviewThreadUnsynced", link = false }),
-        vim.api.nvim_get_hl(0, { name = "ReviewThreadHeader", link = false })
-    assert(
-        synced_hl.fg == added_hl.fg
-            and unsynced_hl.fg == header_hl.fg
-            and synced_hl.bg == header_hl.bg,
-        vim.inspect({ synced_hl, unsynced_hl })
-    )
+    local icon = config.options.forge.thread_icon
+    for _, row in ipairs({ synced, unsynced }) do
+        local text = vim.trim(rail_row(row):gsub(vim.pesc(config.options.forge.rail.left), "", 1))
+        assert(text == icon, vim.inspect(row))
+    end
 end
 
 -- Rows: the reviewer's comment, ours from 4, the reply on 7.
@@ -2200,8 +2172,6 @@ function T.empty_icons_and_signs_keep_threads_even()
     for _, name in ipairs({
         "selected_icon",
         "thread_icon",
-        "synced_icon",
-        "unsynced_icon",
         "dirty_icon",
         "outdated_icon",
         "resolved_icon",
@@ -2854,7 +2824,7 @@ function T.a_wrapped_comment_scrolls_off_by_rows()
                 text = text .. vim.fn.screenstring(row, col)
             end
             local forge = config.options.forge
-            for _, cell in ipairs({ forge.rail.left, forge.rail.right, forge.synced_icon }) do
+            for _, cell in ipairs({ forge.rail.left, forge.rail.right, forge.thread_icon }) do
                 text = text:gsub(vim.pesc(cell), "")
             end
             table.insert(rows, vim.trim(text))

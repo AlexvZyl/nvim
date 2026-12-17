@@ -186,7 +186,7 @@ local function content(list, results, checking, locals, updating)
                 status, status_group = icons.error, "PackError"
             end
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
-            add(("%s  %s"):format(icon, name), group, { time, status, rev }, {
+            add((" %s  %s"):format(icon, name), group, { time, status, rev }, {
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
                 { status, status_group },
@@ -225,7 +225,7 @@ local function natural_width(rows)
     local width = 0
     for _, row in ipairs(rows) do
         local right = row[2] == "" and 0 or 2 + vim.fn.strdisplaywidth(row[2])
-        local left = type(row[1]) == "table" and #table.concat(row[1], "   ") + 2
+        local left = type(row[1]) == "table" and #table.concat(row[1], "   ") + 1
             or vim.fn.strdisplaywidth(row[1])
         width = math.max(width, left + right)
     end
@@ -248,7 +248,7 @@ local function lines_of(rows, width)
     local lines = { "" }
     for _, row in ipairs(rows) do
         local left, right = row[1], row[2]
-        left = type(left) == "table" and "  " .. spread(left, width - 6) or left
+        left = type(left) == "table" and " " .. spread(left, width - 5) or left
         local gap = right == "" and 0
             or math.max(width - 4 - vim.fn.strdisplaywidth(left) - vim.fn.strdisplaywidth(right), 2)
         table.insert(

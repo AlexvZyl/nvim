@@ -602,7 +602,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     local hatch = ("\u{2571}"):rep(7)
     assert(
         text:find(
-            "current[^\n]*\n  \u{f07b}  a%.nvim%s+" .. hatch .. "%s*\n  \u{f07b}  b%.nvim"
+            "current[^\n]*\n   \u{f07b}  a%.nvim%s+" .. hatch .. "%s*\n   \u{f07b}  b%.nvim"
         ),
         text
     )
@@ -717,8 +717,8 @@ function T.only_the_type_icons_are_green_when_up_to_date_and_yellow_when_behind(
         behind_groups.line == nil and behind_groups["\u{f1b2}"] == "PackUpdate",
         vim.inspect(behind_groups)
     )
-    assert(text:find("\n  \u{f1b2}  current", 1, true), text)
-    assert(text:find("\n  \u{f1b2}  behind", 1, true), text)
+    assert(text:find("\n   \u{f1b2}  current", 1, true), text)
+    assert(text:find("\n   \u{f1b2}  behind", 1, true), text)
 end
 
 function T.load_times_totals_and_startup_values_have_their_groups()
@@ -950,7 +950,7 @@ function T.startup_shows_its_times_on_one_row()
     for name, load in pairs(saved) do
         loads[name] = load
     end
-    assert(text:find("Eager  12%.3 ms%s+UIEnter  20%.0 ms%s+Deferred  30%.0 ms\n"), text)
+    assert(text:find("\n   Eager  12%.3 ms%s+UIEnter  20%.0 ms%s+Deferred  30%.0 ms\n"), text)
     assert(not text:find("Plugins", 1, true), text)
     assert(text:find("Eager %[1%]%s+1%.5 ms%s*\n[^\n]+current%s+1%.5 ms%s+abcdef0"), text)
     assert(text:find("Deferred %[1%]%s+2%.0 ms%s*\n[^\n]+later"), text)
@@ -1079,7 +1079,7 @@ function T.pack_add_local_resolves_names_loads_after_and_lists_them()
     require("pack.add").locals["my-local.nvim"] = nil
     restore()
     local hatch = ("\u{2571}"):rep(7)
-    assert(text:find("\n  \u{f07b}  my%-local%.nvim[^\n]+" .. hatch .. "%s*\n"), text)
+    assert(text:find("\n   \u{f07b}  my%-local%.nvim[^\n]+" .. hatch .. "%s*\n"), text)
     assert(groups["\u{f07b}"] == "PackUpToDate" and groups[hatch] == "PackDim", vim.inspect(groups))
 end
 
@@ -1095,7 +1095,7 @@ function T.dependencies_have_their_own_icon()
     restore()
     assert(text:find("Eager [2] · \u{f03d4} 1\n", 1, true), text)
     assert(text:find("\u{f1b2}  direct", 1, true), text)
-    assert(text:find("  \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
+    assert(text:find("\n   \u{f1b3}  plenary%s+↑1  " .. ("%x"):rep(7) .. "\n"), text)
 end
 
 -- One spinner per section heading while its plugins are fetched, none on the plugins' rows.
@@ -1112,8 +1112,8 @@ function T.a_spinner_shows_on_the_section_heading_while_the_state_is_fetched()
     local frame = fetching:match("Eager %[2%] (%S+)\n")
     local _, spinners = fetching:gsub(vim.pesc(frame or "\0"), "")
     assert(frame and spinning(frame) and spinners == 1, fetching)
-    assert(fetching:find("\n  \u{f1b2}  current", 1, true), fetching)
-    assert(done:find("\n  \u{f1b2}  current", 1, true) and not spinning(done), done)
+    assert(fetching:find("\n   \u{f1b2}  current", 1, true), fetching)
+    assert(done:find("\n   \u{f1b2}  current", 1, true) and not spinning(done), done)
 end
 
 local function read_all(path)

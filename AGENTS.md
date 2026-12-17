@@ -46,6 +46,9 @@ find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decis
 - Benchmarks as % diff against main, negative is faster.
 - Size options (widths, heights) take cells when 1 or more, or below 1 a ratio of what they sit in, recomputed on
   resize.
+- Nerd Font icons are private-use characters that often show as blank or a space, so rewriting a line drops them.
+  Write new ones as `\u{...}` escapes, and before committing check the diff removes none by accident, e.g. count
+  the characters in U+E000-U+F8FF and U+F0000-U+FFFFD on removed and added lines.
 
 ## Git
 

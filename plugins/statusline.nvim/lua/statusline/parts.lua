@@ -82,7 +82,7 @@ function M.lsp_clients()
                 or name
         end
     end
-    return "  " .. highlight("StatuslineOff", " [" .. table.concat(names, "•") .. "]")
+    return "  " .. highlight("StatuslineOff", "\u{ee1b} [" .. table.concat(names, "•") .. "]")
 end
 
 function M.diagnostics()

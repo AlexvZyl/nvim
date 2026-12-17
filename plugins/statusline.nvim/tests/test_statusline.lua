@@ -121,7 +121,7 @@ function T.lsp_clients_show_by_name()
         vim.api.nvim_buf_delete(prompt, { force = true })
     end)
     vim.bo.filetype = ""
-    assert(shown.lua:find("[lua_ls•luacheck]", 1, true), shown.lua)
+    assert(shown.lua:find("\u{ee1b} [lua_ls•luacheck]", 1, true), shown.lua)
     assert(shown.python:find("[lua_ls•efm]", 1, true), shown.python)
     assert(shown.prompt == shown.python, shown.prompt)
     assert(shown.none:find("[]", 1, true), shown.none)

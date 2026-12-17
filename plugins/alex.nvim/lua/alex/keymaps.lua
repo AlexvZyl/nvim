@@ -254,6 +254,9 @@ function M.review()
     keymap(n, "ft", function()
         require("review").pick_threads()
     end, default_settings)
+    keymap(n, "fT", function()
+        require("review").pick_threads({ show_resolved = true })
+    end, default_settings)
 end
 
 function M.todo()

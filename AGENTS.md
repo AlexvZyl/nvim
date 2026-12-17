@@ -46,6 +46,9 @@ find. Only add to `docs/TODO.md` what has no simple fix, like what needs a decis
 - Benchmarks as % diff against main, negative is faster.
 - Size options (widths, heights) take cells when 1 or more, or below 1 a ratio of what they sit in, recomputed on
   resize.
+- Each plugin's setup starts with `require("shared.plugin").supports(name, version)`, which warns once and stops it
+  on an older Neovim. Keep the version the oldest the plugin runs on: when using an API newer than it, raise it,
+  checking `:h news` for when it came.
 - Nerd Font icons are private-use characters that often show as blank or a space, so rewriting a line drops them.
   Write new ones as `\u{...}` escapes, and before committing check the diff removes none by accident, e.g. count
   the characters in U+E000-U+F8FF and U+F0000-U+FFFFD on removed and added lines.

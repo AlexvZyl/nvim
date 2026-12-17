@@ -27,6 +27,9 @@ M.prev_error = diagnostics.prev_error
 M.format_buffer = format.buffer
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("lang.nvim", "0.13") then
+        return
+    end
     config.set(opts)
     diagnostics.setup()
     require("lang.completion").setup()

@@ -41,6 +41,9 @@ function M.resize(direction)
 end
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("tmux.nvim", "0.10") then
+        return
+    end
     options = vim.tbl_extend("force", options, opts or {})
 end
 

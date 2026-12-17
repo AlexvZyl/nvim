@@ -10,6 +10,15 @@ function M.config(defaults)
     return config
 end
 
+-- Whether Neovim is at least the version, else says once that the plugin needs it, for setup to return.
+function M.supports(name, version)
+    if vim.fn.has("nvim-" .. version) == 1 then
+        return true
+    end
+    vim.notify_once(("%s needs Neovim %s+"):format(name, version), vim.log.levels.WARN)
+    return false
+end
+
 -- Groups linked to others, or set to attributes when given a table, as defaults so colorschemes can override them.
 function M.link(groups)
     for group, link in pairs(groups) do

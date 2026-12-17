@@ -55,6 +55,9 @@ function M.refresh()
 end
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("statusline.nvim", "0.12") then
+        return
+    end
     config.set(opts)
     require("shared.plugin").link(groups)
     vim.o.laststatus = 3

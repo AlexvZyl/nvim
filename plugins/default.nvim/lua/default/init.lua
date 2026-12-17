@@ -3,6 +3,9 @@ local M = {}
 M.opts = { overrides = {} }
 
 function M.load(opts)
+    if not require("shared.plugin").supports("default.nvim", "0.10") then
+        return
+    end
     -- Only another colorscheme has anything to clear, which is not the case at startup.
     if vim.g.colors_name and vim.g.colors_name ~= "default" then
         vim.api.nvim_command("hi clear")

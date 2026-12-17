@@ -201,6 +201,9 @@ local function complete(lead, line)
 end
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("pack.nvim", "0.13") then
+        return
+    end
     config.set(opts)
     require("shared.plugin").link(groups)
     require("pack.startup").start()

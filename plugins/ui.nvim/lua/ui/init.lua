@@ -10,6 +10,9 @@ local groups = {
 local patched = false
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("ui.nvim", "0.13") then
+        return
+    end
     config.set(opts)
     require("shared.plugin").link(groups)
     vim.o.cmdheight = 0

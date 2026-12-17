@@ -39,6 +39,9 @@ function M.set_winbar()
 end
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("winbar.nvim", "0.10") then
+        return
+    end
     config.set(opts)
     local group = vim.api.nvim_create_augroup("winbar", { clear = true })
     vim.api.nvim_create_autocmd(

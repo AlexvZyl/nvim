@@ -357,6 +357,9 @@ function M.stop()
 end
 
 function M.setup(opts)
+    if not require("shared.plugin").supports("review.nvim", "0.13") then
+        return
+    end
     config.set(opts)
     vim.api.nvim_create_user_command("Review", function(args)
         M.start(args.args ~= "" and args.args or nil)

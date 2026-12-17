@@ -13,6 +13,7 @@ return {
     -- Native UI.
     Normal = { bg = P.bg },
     Visual = { bg = P.bg_highlight },
+    MCursor = { fg = P.bg_dark, bg = P.magenta },
     WinBar = {
         fg = P.fg_dim,
         bg = P.bg_float,

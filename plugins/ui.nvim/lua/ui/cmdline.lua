@@ -49,6 +49,10 @@ function M.patch(ui2)
         end
         local width = width_for(options)
         local col = column(width)
+        -- Ending at the right edge when the offset leaves no room, as in a narrow terminal.
+        if col >= vim.o.columns then
+            col = vim.o.columns - width
+        end
         vim.api.nvim_win_set_config(ui2.wins.cmd, {
             relative = "laststatus",
             anchor = "SW",

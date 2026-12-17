@@ -114,6 +114,20 @@ function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_fun
     assert(config.col == 70 and config.width == 30, vim.inspect(config))
 end
 
+-- As in a narrow terminal, where it ends at the right edge instead.
+function T.an_offset_past_the_right_edge_still_shows_the_cmdline()
+    local options = require("ui.config").options.cmdline
+    local original = options.offset
+    options.offset = vim.o.columns + 5
+    local ok, err = pcall(show_cmdline, "/", "x")
+    local config = vim.api.nvim_win_get_config(ui2.wins.cmd)
+    hide_cmdline()
+    options.offset = original
+    local width = math.floor(vim.o.columns * options.width)
+    assert(ok, err)
+    assert(config.width == width and config.col == vim.o.columns - width, vim.inspect(config))
+end
+
 -- : / and ? as their icons and a space, other prompts as they are, the icon's highlight linked to Special.
 function T.prompts_are_concealed_as_their_icons_followed_by_a_space()
     local icons = { [":"] = "\u{eb70}", ["/"] = "\u{eb6e}", ["?"] = "\u{eb71}" }

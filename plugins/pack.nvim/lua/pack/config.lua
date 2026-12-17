@@ -18,7 +18,7 @@ local defaults = {
         startup = "\u{f0e7}",
         eager = "\u{f135}",
         deferred = "\u{f017}",
-        update = "\u{f06b0}",
+        update = "\u{f03d4}",
         updated = "\u{f00c}",
         error = "\u{f00d}",
     },

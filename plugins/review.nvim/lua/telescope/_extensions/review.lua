@@ -62,9 +62,10 @@ end
 local function pick_threads(opts)
     opts = vim.tbl_deep_extend("force", thread_defaults, opts or {})
     local forge = require("review.forge")
-    -- Resolved threads only when they show under their lines too.
+    -- Resolved threads when asked for, or when they show under their lines too.
+    local show_resolved = opts.show_resolved or require("review.config").options.forge.show_resolved
     local located = vim.tbl_filter(function(found)
-        return require("review.config").options.forge.show_resolved or not found.thread.resolved
+        return show_resolved or not found.thread.resolved
     end, forge.located())
     if #located == 0 then
         return vim.notify(forge.missing_reason or "No threads", vim.log.levels.WARN)

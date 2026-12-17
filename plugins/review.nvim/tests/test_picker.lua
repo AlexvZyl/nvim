@@ -210,7 +210,7 @@ function T.the_threads_picker_lists_threads_at_their_lines()
     )
 end
 
--- Like under their lines, resolved threads are found only when shown.
+-- Like under their lines, resolved threads are found only when shown, or when the picker's option asks.
 function T.the_threads_picker_lists_resolved_threads_when_shown()
     local options = require("review.config").options.forge
     local listed = {}
@@ -224,7 +224,10 @@ function T.the_threads_picker_lists_resolved_threads_when_shown()
         finish_threads()
     end
     options.show_resolved = false
-    assert(vim.deep_equal(listed, { 0, 1 }), vim.inspect(listed))
+    local spec = pick_threads({ show_resolved = true }, nil, true)
+    table.insert(listed, spec and #spec.finder.results or 0)
+    finish_threads()
+    assert(vim.deep_equal(listed, { 0, 1, 1 }), vim.inspect(listed))
 end
 
 -- Only the thread, like under its line in the code.

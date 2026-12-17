@@ -90,6 +90,6 @@ require("review").setup({
 | - | `require("review").view([view])` | Sets or gives the view. |
 | - | `require("review").toggle_view()` | Toggles the view. |
 | `:Telescope review` | `require("review").files(opts)` | Picks a changed file. |
-| `:Telescope review threads` | `require("review").pick_threads(opts)` | Picks a thread to step into, its options under `threads` in the extension's. |
+| `:Telescope review threads` | `require("review").pick_threads(opts)` | Picks a thread to step into, its options under `threads` in the extension's. `show_resolved = true` lists resolved ones too. |
 | - | `require("review").active()` | Whether a review is running. |
 | - | `require("review").statuscolumn()` | The diff sign for a `statuscolumn`, also on wrapped rows, like `%{%v:lua.require'review'.statuscolumn()%}`. Once called, signs leave the sign column. |

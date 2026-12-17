@@ -86,13 +86,15 @@ end
 -- The nearest position past the cursor, skipping subtrees that hold none.
 local function find(parser, kind, forward, to_end, cursor)
     local best
-    local function visit(node)
+    -- A node directly in one of its kind is part of it, like vim script's signature in its function.
+    local function visit(node, parent_kind)
         local start_row, start_col, end_row, end_col = node:range()
         local start = start_row * ROW + start_col
         if forward and end_row * ROW + end_col - 1 <= cursor or not forward and start >= cursor then
             return
         end
-        if node_kind(node) == kind then
+        local own_kind = node_kind(node)
+        if own_kind == kind and parent_kind ~= kind then
             local target = to_end and last_position(end_row, end_col) or start
             if forward and target > cursor and (not best or target < best) then
                 best = target
@@ -101,7 +103,7 @@ local function find(parser, kind, forward, to_end, cursor)
             end
         end
         for i = 0, node:named_child_count() - 1 do
-            visit(node:named_child(i))
+            visit(node:named_child(i), own_kind)
         end
     end
     parser:for_each_tree(function(tree)

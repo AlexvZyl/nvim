@@ -67,6 +67,21 @@ function T.a_count_jumps_that_many_and_the_jumplist_keeps_the_start()
     assert(vim.deep_equal({ landed, back }, { { 8, 0 }, { 1, 0 } }), vim.inspect({ landed, back }))
 end
 
+-- Vim script's function_definition holds a function_declaration, its signature, as python's decorators hold one.
+function T.a_function_directly_inside_one_is_the_same_one()
+    vim.cmd("enew!")
+    vim.bo.filetype = "vim"
+    vim.api.nvim_buf_set_lines(
+        0,
+        0,
+        -1,
+        false,
+        { "function! A()", "endfunction", "function! B()", "endfunction" }
+    )
+    local landed = jumps({ 1, 0 }, "function", true, false)
+    assert(vim.deep_equal(landed, { 3, 0 }), vim.inspect(landed))
+end
+
 function T.nothing_past_the_last_one_or_without_a_parser_stays_put()
     buffer()
     local last = jumps({ 9, 0 }, "function", true, false)

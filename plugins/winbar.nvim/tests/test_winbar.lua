@@ -78,14 +78,17 @@ function T.a_buffer_changed_from_another_window_shows_modified_in_its_own()
 end
 
 -- Each window keeps its own winbar, set when it was current.
-function T.every_window_of_a_buffer_shows_it_modified()
+function T.every_window_of_a_buffer_shows_it_modified_and_renamed()
     edit()
     local first = vim.api.nvim_get_current_win()
     vim.cmd.split()
     press("dd")
-    local winbar = vim.wo[first].winbar
+    local modified = vim.wo[first].winbar
+    press("<Cmd>silent file renamed.lua<CR>")
+    local renamed = vim.wo[first].winbar
     vim.cmd("silent only")
-    assert(winbar == "  <lua> dir/file.lua ●", winbar)
+    assert(modified == "  <lua> dir/file.lua ●", modified)
+    assert(renamed:find("renamed.lua ●$"), renamed)
 end
 
 function T.an_unnamed_buffer_has_no_name()

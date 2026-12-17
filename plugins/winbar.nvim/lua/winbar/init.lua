@@ -45,11 +45,8 @@ function M.setup(opts)
     config.set(opts)
     local group = vim.api.nvim_create_augroup("winbar", { clear = true })
     vim.api.nvim_create_autocmd(
-        { "BufWritePost", "BufWinEnter", "BufFilePost", "WinEnter", "TermOpen", "BufReadPost" },
-        {
-            group = group,
-            callback = M.set_winbar,
-        }
+        { "BufWinEnter", "WinEnter" },
+        { group = group, callback = M.set_winbar }
     )
     -- In every window of the buffer, as each has its own winbar.
     local function set_buffer_winbars()
@@ -57,7 +54,10 @@ function M.setup(opts)
             vim.api.nvim_win_call(win, M.set_winbar)
         end
     end
-    vim.api.nvim_create_autocmd("FileType", { group = group, callback = set_buffer_winbars })
+    vim.api.nvim_create_autocmd(
+        { "BufWritePost", "BufFilePost", "TermOpen", "BufReadPost", "FileType" },
+        { group = group, callback = set_buffer_winbars }
+    )
     vim.api.nvim_create_autocmd("OptionSet", {
         group = group,
         pattern = { "modified", "readonly" },

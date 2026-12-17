@@ -319,4 +319,43 @@ function T.overlapping_requests_share_one_message()
     assert(texts[#texts] == "", vim.inspect(texts))
 end
 
+-- Neovim ends none of its requests when a server exits, as one crashing in a rename.
+function T.a_server_exiting_clears_its_requests()
+    local closing = false
+    local id = assert(vim.lsp.start({
+        name = "exits",
+        cmd = function(dispatchers)
+            return {
+                request = function(method, _, callback)
+                    if method == "initialize" then
+                        callback(nil, { capabilities = {} })
+                    end
+                    return true, 10
+                end,
+                notify = function()
+                    return true
+                end,
+                is_closing = function()
+                    return closing
+                end,
+                terminate = function()
+                    closing = true
+                    dispatchers.on_exit(1, 9)
+                end,
+            }
+        end,
+    }))
+    local client = assert(vim.lsp.get_client_by_id(id))
+    local texts = echoed(function()
+        client:request("textDocument/rename", {}, function() end, 0)
+        vim.wait(400)
+        client:stop(true)
+        vim.wait(400, function()
+            return client:is_stopped()
+        end)
+        vim.wait(50)
+    end)
+    assert(texts[1] and texts[#texts] == "", vim.inspect(texts))
+end
+
 return T

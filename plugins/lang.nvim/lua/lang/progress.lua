@@ -40,6 +40,15 @@ function Requests:finish(key, cancelled)
     self.progress = nil
 end
 
+-- Ends the client's requests, as cancelled.
+function Requests:drop(client_id)
+    for key in pairs(self.pending) do
+        if vim.startswith(key, client_id .. ":") then
+            self:finish(key, true)
+        end
+    end
+end
+
 local M = {}
 
 function M.setup()
@@ -61,6 +70,19 @@ function M.setup()
                 local client = vim.lsp.get_client_by_id(client_id)
                 requests:start(key, messages, client and client.name or "LSP")
             end
+        end,
+    })
+    -- Neovim ends none of a server's requests when it exits, as one crashing.
+    vim.api.nvim_create_autocmd("LspDetach", {
+        group = group,
+        callback = function(args)
+            local client_id = args.data.client_id
+            vim.schedule(function()
+                local client = vim.lsp.get_client_by_id(client_id)
+                if not client or client:is_stopped() then
+                    requests:drop(client_id)
+                end
+            end)
         end,
     })
 end

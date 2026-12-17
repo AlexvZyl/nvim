@@ -380,7 +380,8 @@ function T.pack_clean_removes_inactive_plugins_and_closes_dashboard()
         vim.inspect(calls)
     )
     assert(
-        vim.v.errmsg == "" and vim.deep_equal(none, { "Pack: nothing to clean", vim.log.levels.INFO }),
+        vim.v.errmsg == ""
+            and vim.deep_equal(none, { "Pack: nothing to clean", vim.log.levels.INFO }),
         vim.inspect({ vim.v.errmsg, none })
     )
 end
@@ -523,7 +524,7 @@ function T.the_window_is_65_wide_and_as_high_as_the_content_by_default()
     assert(width == 65 and height == line_count, vim.inspect({ width, height, line_count }))
 end
 
-function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
+function T.the_size_is_columns_and_lines_from_one_and_fits_the_editor()
     local options = require("pack.config").options
     local restore = fake_plugins({ plugin("current", repo("current").clone, true) })
     options.width, options.height = 60, 10
@@ -534,9 +535,14 @@ function T.the_size_is_columns_and_lines_above_one_and_fits_the_editor()
     local large = shown()
     local large_size = { vim.api.nvim_win_get_width(large), vim.api.nvim_win_get_height(large) }
     vim.api.nvim_win_close(large, true)
+    options.height = 1
+    local one = shown()
+    local one_height = vim.api.nvim_win_get_height(one)
+    vim.api.nvim_win_close(one, true)
     options.width, options.height = 65, nil
     restore()
     assert(vim.deep_equal(fixed_size, { 60, 10 }), vim.inspect(fixed_size))
+    assert(one_height == 1, one_height)
     assert(large_size[1] < vim.o.columns and large_size[2] < vim.o.lines, vim.inspect(large_size))
 end
 
@@ -601,9 +607,7 @@ function T.local_plugins_are_listed_after_the_downloaded_ones()
     assert(text:find("Eager [3]", 1, true), text)
     local hatch = ("\u{2571}"):rep(7)
     assert(
-        text:find(
-            "current[^\n]*\n   \u{f07b}  a%.nvim%s+" .. hatch .. "%s*\n   \u{f07b}  b%.nvim"
-        ),
+        text:find("current[^\n]*\n   \u{f07b}  a%.nvim%s+" .. hatch .. "%s*\n   \u{f07b}  b%.nvim"),
         text
     )
     assert(not text:find("after", 1, true) and not text:find("c.nvim", 1, true), text)

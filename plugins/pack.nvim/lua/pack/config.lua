@@ -6,9 +6,9 @@ local defaults = {
     local_dirs = {},
     -- Of the window, or nil for 'winborder'.
     border = nil,
-    -- A share of the editor width, columns when above 1, or nil to fit the content.
+    -- A share of the editor width, columns when 1 or more, or nil to fit the content.
     width = 65,
-    -- A share of the editor height, lines when above 1, or nil to fit the content.
+    -- A share of the editor height, lines when 1 or more, or nil to fit the content.
     height = nil,
     -- Shown before each plugin by its type, coloured by its state, before each section title, and for updates and errors.
     icons = {

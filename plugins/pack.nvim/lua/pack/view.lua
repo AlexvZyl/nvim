@@ -261,7 +261,7 @@ local function lines_of(rows, width)
 end
 
 local function size(wanted, total, fallback)
-    local raw = wanted and (wanted > 1 and wanted or total * wanted) or fallback
+    local raw = wanted and (wanted >= 1 and wanted or total * wanted) or fallback
     return math.max(math.min(math.floor(raw), total - 4), 1)
 end
 

@@ -15,7 +15,7 @@ M.namespace = vim.api.nvim_create_namespace("review_threads")
 local rails_by_mark = {}
 -- The window width each buffer's threads fit, by buffer.
 local drawn_widths = {}
--- Spins the status of threads sending, with its frame of the sending icons.
+-- Spins the status of threads sending and resolving, with its frame of the sending icons.
 local spinner = require("shared.spinner").new({ frames = {} })
 
 local function width_of(chunks)
@@ -33,17 +33,20 @@ end
 local function status_of(key, draft)
     local options = config.options.forge
     if state.drafts:is_sending(key) then
-        spinner.frames = options.sending_icons
         return { cell(spinner:frame()), "ReviewThreadSending" }
     end
     return draft and { cell(options.dirty_icon), "ReviewThreadDirty" } or nil
 end
+M.status_of = status_of
 
 -- What the layout of the thread's rail takes from its drafts, each read once, and their statuses.
 local function drafted(thread)
     local Drafts = require("review.forge.drafts")
     local draft, edits = state.drafts:draft(thread), state.drafts:edits(thread)
-    local statuses = { reply = status_of(Drafts.key(thread), draft) }
+    local statuses = {
+        reply = status_of(Drafts.key(thread), draft),
+        resolve = status_of(Drafts.key(thread, "resolve")),
+    }
     for i in ipairs(thread.comments) do
         statuses[i] = status_of(Drafts.key(thread, i), edits[i])
     end
@@ -413,8 +416,10 @@ end
 
 -- Starts the spinner from its first frame, if not spinning.
 function M.spin()
+    local options, shared = config.options.forge, require("shared").options.spinner
     spinner.on_tick = state.guarded(next_frame)
-    spinner.rate = config.options.forge.sending_rate
+    spinner.frames = options.sending_icons or shared.frames
+    spinner.rate = options.sending_rate or shared.rate
     spinner:start()
 end
 

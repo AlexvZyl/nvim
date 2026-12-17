@@ -178,7 +178,7 @@ local function row_text(chunks)
         ipairs(
             vim.list_extend(
                 { options.dirty_icon },
-                options.sending_icons
+                options.sending_icons or require("shared").options.spinner.frames
             )
         )
     do
@@ -2267,7 +2267,7 @@ function T.a_reply_spins_on_its_prompt_while_it_is_sent()
         after[#after + 1] = status_at(buf, 3, row)
     end
     finish()
-    local icons = config.options.forge.sending_icons
+    local icons = require("shared").options.spinner.frames
     for _, frame in ipairs(frames) do
         assert(vim.tbl_contains(icons, frame), vim.inspect(frames))
     end
@@ -2291,7 +2291,7 @@ function T.a_sending_status_turns_at_its_rate()
     vim.wait(2000, function()
         return #(marked(buf)[3] or {}) > 2
     end)
-    config.options.forge.sending_rate = 150
+    config.options.forge.sending_rate = nil
     finish()
     assert(frames[3] and took < 120, vim.inspect({ frames, took }))
 end
@@ -4315,11 +4315,9 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     h.input("j")
     h.input("j")
     h.input("l")
-    local messages = notified(function()
-        h.input("<CR>")
-        vim.wait(1000, function()
-            return stored_threads()[1].resolved == true and state.open_counts["file.txt"] == nil
-        end)
+    h.input("<CR>")
+    vim.wait(1000, function()
+        return stored_threads()[1].resolved == true and state.open_counts["file.txt"] == nil
     end)
     local resolved_line = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
     local resolved_stored = stored_threads()[1].resolved
@@ -4333,10 +4331,6 @@ function T.resolve_button_toggles_resolved_on_the_forge()
     local count_when_open = state.open_counts["file.txt"]
     vim.api.nvim_set_current_win(main)
     finish()
-    local saw_progress = vim.iter(messages):any(function(m)
-        return m.message:find("Resolved file.txt:3", 1, true) ~= nil
-    end)
-    assert(saw_progress, vim.inspect(messages))
     assert(
         resolved_stored and count_when_resolved == nil and resolved_line == " Reply   Unresolve ",
         vim.inspect({ resolved_stored, count_when_resolved, resolved_line })
@@ -4345,6 +4339,40 @@ function T.resolve_button_toggles_resolved_on_the_forge()
         not unresolved_stored and count_when_open == 1 and unresolved_line == " Reply   Resolve ",
         vim.inspect({ unresolved_stored, count_when_open, unresolved_line })
     )
+end
+
+-- Spinning right of the buttons while it resolves, rather than in a progress message.
+function T.resolving_spins_right_of_the_buttons()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    local buf = review({ thread(3, "Why?") }, 300)
+    local state = require("review.forge.state")
+    local main = vim.fn.win_findbuf(buf)[1]
+    vim.api.nvim_set_current_win(main)
+    h.input("3G")
+    h.input("j")
+    h.input("j")
+    h.input("l")
+    local spinning, drawn
+    local messages = notified(function()
+        h.input("<CR>")
+        h.flush()
+        spinning = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
+        drawn = vim.iter(thread_rows(buf, 3)):any(function(row)
+            return vim.iter(row):any(function(chunk)
+                return chunk[2] == "ReviewThreadSending"
+            end)
+        end)
+        vim.wait(1000, function()
+            return not state.drafts:sending_in({ id = 3 })
+        end)
+    end)
+    local done = vim.api.nvim_buf_get_lines(0, 0, -1, false)[1]
+    vim.api.nvim_set_current_win(main)
+    local frames = require("shared").options.spinner.frames
+    finish()
+    assert(#messages == 0, vim.inspect(messages))
+    assert(spinning == " Reply   Resolve  " .. frames[1] and drawn, vim.inspect({ spinning, drawn }))
+    assert(done == " Reply   Unresolve ", done)
 end
 
 function T.enter_while_resolving_sends_once()
@@ -4374,29 +4402,6 @@ function T.enter_while_resolving_sends_once()
     vim.api.nvim_set_current_win(main)
     finish()
     assert(calls == 1 and resolved == true, vim.inspect({ calls, resolved }))
-end
-
-function T.concurrent_resolves_use_separate_progress_notifications()
-    h.repo(h.lines(8), h.edit(h.lines(8), { [3] = "mod 3", [6] = "mod 6" }))
-    local buf = review({ thread(3, "First"), thread(6, "Second", { id = 6 }) }, 200)
-    local state = require("review.forge.state")
-    local ids = {}
-    local progress_fn = state.progress
-    state.progress = function(message, id)
-        local p = progress_fn(message, id)
-        table.insert(ids, p.id)
-        return p
-    end
-    local Session = require("review.ui.threads.session")
-    Session.resolve(buf, 3, state.threads[1])
-    Session.resolve(buf, 6, state.threads[2])
-    vim.wait(1000, function()
-        local stored = stored_threads()
-        return stored[1].resolved and stored[2].resolved
-    end)
-    state.progress = progress_fn
-    finish()
-    assert(#ids == 2 and ids[1] ~= ids[2], vim.inspect(ids))
 end
 
 function T.glab_and_gh_resolve_call_their_endpoints()

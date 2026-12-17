@@ -61,12 +61,12 @@ local defaults = {
         -- Against the rail on the text i goes to in a thread, one cell.
         selected_icon = "\u{eb70}",
         thread_icon = "󰅺",
-        -- At a comment's or the reply's top right: changed and not sent, then while sending.
-        dirty_icon = "󰝦",
-        -- Spun through from the first while sending, like the panel's progress.
-        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" },
-        -- Milliseconds per sending icon.
-        sending_rate = 150,
+        -- At a comment's or the reply's top right, or right of the buttons: changed and not sent, then while sending.
+        dirty_icon = "●",
+        -- Spun through from the first while sending, by default shared's spinner.
+        sending_icons = nil,
+        -- Milliseconds per sending icon, by default shared's.
+        sending_rate = nil,
         -- In place of the thread icon on resolved threads, then with a comment in our pending review, then on
         -- outdated ones, then on ones started here and not posted, in the pending colour in review mode.
         resolved_icon = "\u{f017f}",

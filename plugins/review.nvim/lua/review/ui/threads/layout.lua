@@ -322,6 +322,10 @@ function M.rail(thread, layout)
                 gap_group = groups.text,
             })
         or nil
+    if button_row and statuses.resolve then
+        vim.list_extend(button_row.chunks, { { " ", groups.text }, statuses.resolve })
+        button_row.width = button_row.width + 1 + vim.api.nvim_strwidth(statuses.resolve[1])
+    end
     if button_row then
         widest = math.max(widest, button_row.width)
     end

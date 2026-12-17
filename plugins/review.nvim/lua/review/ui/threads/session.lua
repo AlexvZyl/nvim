@@ -103,6 +103,10 @@ function Session:draw_buttons()
         selected_group = "ReviewThreadButtonSelected",
         gap_group = text_group,
     })
+    local status = marks.status_of(Drafts.key(self.thread, "resolve"))
+    if status then
+        vim.list_extend(row.chunks, { { " ", text_group }, status })
+    end
     Button.write(self.buttons_buf, button_namespace, row)
     return self.buttons_buf, row
 end
@@ -903,11 +907,6 @@ function Session.resolve(bufnr, line, thread)
         return
     end
     local target = not thread.resolved
-    local label = vim.fn.fnamemodify(thread.path, ":t") .. ":" .. line
-    local progress = state.progress(
-        (target and "Resolving " or "Unresolving ") .. label,
-        "review.resolve." .. tostring(thread.id)
-    )
     state.drafts:send_started(key)
     marks.spin()
     redraw()
@@ -924,11 +923,10 @@ function Session.resolve(bufnr, line, thread)
             if reason or not result then
                 state.drafts:send_done(key)
                 redraw()
-                return progress:done(reason or "Update failed", vim.log.levels.WARN)
+                return state.warn(reason or "Update failed")
             end
             require("review.forge").load(function()
                 state.drafts:send_done(key)
-                progress:done((target and "Resolved " or "Unresolved ") .. label)
             end, function(threads)
                 for _, loaded in ipairs(threads) do
                     if loaded.id == thread.id then
@@ -940,7 +938,6 @@ function Session.resolve(bufnr, line, thread)
     )
     if not ok then
         state.drafts:send_done(key)
-        progress:done()
         error(err, 0)
     end
 end

@@ -38,9 +38,9 @@ require("review").setup({
         button_edges = " ", -- Around thread button labels, as a string for both sides or { left, right }.
         selected_icon = "\u{eb70}", -- Against the rail on the text i goes to in a thread, one cell.
         thread_icon = "󰅺",
-        dirty_icon = "󰝦", -- At a comment's or reply's top right, changed and not sent.
-        sending_icons = { "󰪞", "󰪟", "󰪠", "󰪡", "󰪢", "󰪣", "󰪤", "󰪥", "󰝦" }, -- Instead, while sending.
-        sending_rate = 150, -- Milliseconds per sending icon.
+        dirty_icon = "●", -- At a comment's or reply's top right, changed and not sent.
+        sending_icons = nil, -- Instead, while sending, or right of the buttons while resolving. Nil for shared's spinner.
+        sending_rate = nil, -- Milliseconds per sending icon. Nil for shared's.
         resolved_icon = "\u{f017f}", -- In place of the thread icon on resolved threads.
         pending_icon = "\u{f11bf}", -- Then with a comment in your pending review.
         outdated_icon = "\u{f0817}", -- Then on outdated ones, whose line changed since.

@@ -205,7 +205,7 @@ function T.clients_show_their_worst_diagnostic()
     assert(counts == "", counts)
 end
 
--- With the register on the right, and redrawn when recording starts and stops.
+-- With the register on the right in brackets, and redrawn when recording starts and stops.
 function T.recording_shows_its_register()
     local idle = statusline.render()
     press("qa<Cmd>lua _G.statusline_test = require('statusline').render()<CR>q")
@@ -213,7 +213,11 @@ function T.recording_shows_its_register()
     _G.statusline_test = nil
     local redraws = #vim.api.nvim_get_autocmds({ event = { "RecordingEnter", "RecordingLeave" } })
     local right = recording:find("%=", 1, true)
-    local at = recording:find("%#StatuslineRecording#\u{ebb4} a%*", 1, true)
+    local at = recording:find(
+        "%#StatuslineRecording#[ \u{ebb4} a ]%*",
+        1,
+        true
+    )
     assert(at and at > right, recording)
     assert(not idle:find("StatuslineRecording", 1, true), idle)
     assert(redraws == 2, redraws)

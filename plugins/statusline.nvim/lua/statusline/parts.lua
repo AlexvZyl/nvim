@@ -104,7 +104,7 @@ end
 function M.recording()
     local register = vim.fn.reg_recording()
     return register == "" and ""
-        or highlight("StatuslineRecording", "\u{ebb4} " .. register) .. "  "
+        or highlight("StatuslineRecording", "[ \u{ebb4} " .. register .. " ]")
 end
 
 -- Running progress messages by id, in the order they started, the latest shown.

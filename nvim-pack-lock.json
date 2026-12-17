@@ -13,7 +13,7 @@
       "src": "https://github.com/shortcuts/no-neck-pain.nvim"
     },
     "nvim-lspconfig": {
-      "rev": "e9e80b9682822afeadcc25d4aa44b574bddcf975",
+      "rev": "6658acf2ccc5234cc779207df69e0c82abb6b5f4",
       "src": "https://github.com/neovim/nvim-lspconfig"
     },
     "nvim-treesitter-textobjects": {
@@ -21,7 +21,7 @@
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-textobjects"
     },
     "nvim-web-devicons": {
-      "rev": "75fe5a7f3097cc31acefe72d8da20edafd6e4ce5",
+      "rev": "a4ae0b8c865d28e45eb364168ec0548cc54ab82b",
       "src": "https://github.com/nvim-tree/nvim-web-devicons"
     },
     "plenary.nvim": {

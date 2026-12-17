@@ -210,6 +210,8 @@ local function extmarks(file, text, header, viewed)
     end
     local counts = count_chunks(file, viewed)
     if #counts > 0 then
+        -- A cell over the name, which they otherwise cover in a narrow panel.
+        counts[1][1] = " " .. counts[1][1]
         table.insert(
             found,
             { 0, { virt_text = counts, virt_text_pos = "right_align", hl_mode = "combine" } }
@@ -829,7 +831,7 @@ function M.winbar()
     local approved = approved_icon ~= "" and (" %%#%s#%s%%*"):format(approved_hl, approved_icon)
         or ""
     if total_weight == 0 and remaining == 0 then
-        return branches:gsub("%%", "%%%%") .. "%=" .. FULL .. approved .. " "
+        return branches:gsub("%%", "%%%%") .. "%= " .. FULL .. approved .. " "
     end
     -- 100% only once no files are left.
     local done = remaining == 0
@@ -852,7 +854,7 @@ function M.winbar()
         branches = " " .. session.base_ref
     end
     -- Escaped, as git allows % in a ref.
-    return branches:gsub("%%", "%%%%") .. "%=" .. progress .. approved .. " "
+    return branches:gsub("%%", "%%%%") .. "%= " .. progress .. approved .. " "
 end
 
 local function tree(list)

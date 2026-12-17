@@ -624,8 +624,8 @@ function T.the_panel_counts_the_unresolved_threads_of_each_file()
     })
     local file, other = panel_counts(panel_buf, "file.txt"), panel_counts(panel_buf, "other.txt")
     finish()
-    assert(file == config.options.forge.thread_icon .. " 2 +1 -1 ", vim.inspect(file))
-    assert(other == "+3 ", vim.inspect(other))
+    assert(file == " " .. config.options.forge.thread_icon .. " 2 +1 -1 ", vim.inspect(file))
+    assert(other == " +3 ", vim.inspect(other))
 end
 
 function T.a_reviewed_file_with_open_threads_stays_in_the_panel_with_only_the_thread_count()
@@ -643,7 +643,7 @@ function T.a_reviewed_file_with_open_threads_stays_in_the_panel_with_only_the_th
     local file, other = panel_counts(panel_buf, "file.txt"), panel_counts(panel_buf, "other.txt")
     finish()
     assert(#listed == 1 and listed[1]:match("file.txt$"), vim.inspect(listed))
-    assert(file == config.options.forge.thread_icon .. " 1 ", vim.inspect(file))
+    assert(file == " " .. config.options.forge.thread_icon .. " 1 ", vim.inspect(file))
     assert(other == nil, vim.inspect(other))
 end
 
@@ -2237,7 +2237,7 @@ function T.empty_icons_and_signs_keep_threads_even()
         end
     end
     assert(vim.startswith(vim.trim(header), "reviewer"), vim.inspect(header))
-    assert(counts == "1 +1 -2 ", vim.inspect(counts))
+    assert(counts == " 1 +1 -2 ", vim.inspect(counts))
 end
 
 -- The status at the row under the thread at the line, then the next two it changes to, waiting for each like a

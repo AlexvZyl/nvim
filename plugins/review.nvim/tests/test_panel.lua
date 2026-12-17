@@ -364,7 +364,7 @@ function T.the_viewed_window_shows_the_diff_reviewed_not_the_total()
     teardown()
     options.viewed.enabled = false
     assert(back, "not back after the edit")
-    assert(counts == "+2 ", vim.inspect(counts))
+    assert(counts == " +2 ", vim.inspect(counts))
 end
 
 function T.opening_a_file_already_open_keeps_the_cursor()
@@ -623,6 +623,38 @@ function T.files_replaced_by_links_select_their_own_row()
     )
 end
 
+-- A narrow panel cuts the name short with a cell before the counts, and the branches before the progress.
+function T.a_narrow_panel_keeps_a_cell_between_items()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [2] = "mod 2" }))
+    h.git("branch", "a-long-base-branch-name", "dev")
+    h.git("checkout", "-qb", "a-long-feature-branch-name")
+    h.commit({ ["a_very_long_file_name_that_does_not_fit.txt"] = { "a", "b", "c" } })
+    local _, _, panel_buf = h.review()
+    require("review").start("a-long-base-branch-name")
+    local panel = vim.fn.win_findbuf(panel_buf)[1]
+    vim.api.nvim_win_set_width(panel, 22)
+    h.input("<Ignore>")
+    vim.cmd.redraw()
+    local top, left = unpack(vim.fn.win_screenpos(panel))
+    local function screen_row(row)
+        local text = ""
+        for col = left, left + vim.api.nvim_win_get_width(panel) - 1 do
+            text = text .. vim.fn.screenstring(row, col)
+        end
+        return text
+    end
+    local winbar, rows = screen_row(top), {}
+    for row = top + 1, top + 4 do
+        table.insert(rows, screen_row(row))
+    end
+    teardown()
+    local file_row = vim.iter(rows):find(function(row)
+        return row:find("+3", 1, true)
+    end)
+    assert(file_row and file_row:find("%S +%+3 *$"), vim.inspect({ winbar, rows }))
+    assert(winbar:find("%S +%d+%%"), vim.inspect({ winbar, rows }))
+end
+
 -- Right aligned, under the selected file's line highlight too, and nothing for a binary file. Untracked files
 -- show as added, but ignored ones not at all.
 function T.files_show_the_lines_they_added_and_removed()
@@ -653,12 +685,12 @@ function T.files_show_the_lines_they_added_and_removed()
     teardown()
     assert(mode == "combine", vim.inspect(mode))
     assert(
-        vim.deep_equal(file, { { "+1 ", "ReviewPanelAdded" }, { "-2 ", "ReviewPanelRemoved" } }),
+        vim.deep_equal(file, { { " +1 ", "ReviewPanelAdded" }, { "-2 ", "ReviewPanelRemoved" } }),
         vim.inspect(file)
     )
-    assert(vim.deep_equal(added, { { "+3 ", "ReviewPanelAdded" } }), vim.inspect(added))
+    assert(vim.deep_equal(added, { { " +3 ", "ReviewPanelAdded" } }), vim.inspect(added))
     assert(binary == nil, vim.inspect(binary))
-    assert(vim.deep_equal(untracked, { { "+2 ", "ReviewPanelAdded" } }), vim.inspect(untracked))
+    assert(vim.deep_equal(untracked, { { " +2 ", "ReviewPanelAdded" } }), vim.inspect(untracked))
     assert(not listed:find("ignored.txt", 1, true), listed)
 end
 

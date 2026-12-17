@@ -186,7 +186,7 @@ local function content(list, results, checking, locals, updating)
                 status, status_group = icons.error, "PackError"
             end
             local time = time_width > 0 and load_time(name, time_width) .. "  " or ""
-            add(("  %s  %s"):format(icon, name), group, { time, status, rev }, {
+            add(("%s  %s"):format(icon, name), group, { time, status, rev }, {
                 { icon, icon_group },
                 { vim.trim(time), "PackValue" },
                 { status, status_group },

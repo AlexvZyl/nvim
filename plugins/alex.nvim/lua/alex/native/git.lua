@@ -18,7 +18,11 @@ function M.show_line_commit()
         return vim.notify("No file", vim.log.levels.WARN)
     end
     local line = vim.api.nvim_win_get_cursor(0)[1]
+    -- The nearest directory that exists, for a file in one not made yet.
     local file_dir = vim.fn.fnamemodify(file, ":h")
+    while vim.fn.isdirectory(file_dir) == 0 do
+        file_dir = vim.fs.dirname(file_dir)
+    end
     -- Blames the buffer, so unsaved edits don't shift the lines.
     local range = string.format("%d,%d", line, line)
     local blame, err = git(

@@ -58,7 +58,13 @@ function T.an_untracked_file_says_so()
     vim.fn.writefile({ "x" }, dir .. "/b.txt")
     vim.cmd.edit(dir .. "/b.txt")
     local _, notified = show_line_commit(1)
-    assert(notified == "Not committed", notified)
+    -- Nor is a new file in a directory not made yet.
+    vim.cmd.edit(dir .. "/new/c.txt")
+    local _, in_new_directory = show_line_commit(1)
+    assert(
+        notified == "Not committed" and in_new_directory == "Not committed",
+        vim.inspect({ notified, in_new_directory })
+    )
 end
 
 return T

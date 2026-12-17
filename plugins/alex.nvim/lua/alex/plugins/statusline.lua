@@ -1,5 +1,6 @@
 require("statusline").setup({
     diagnostics = "clients",
+    progress_messages = false,
     toggles = {
         {
             enabled = function()

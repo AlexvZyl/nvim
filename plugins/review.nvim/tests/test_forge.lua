@@ -567,7 +567,25 @@ function T.toggling_hides_the_threads_and_shows_them_again()
         vim.inspect({ hidden, shown })
     )
     assert(said_hidden == false and said_shown == true, vim.inspect({ said_hidden, said_shown }))
-    assert(require("review").threads_shown() == false, "shown after the review stopped")
+end
+
+-- A setting like the view, toggled without a review too, and kept for the next.
+function T.threads_toggle_without_a_review()
+    local review = require("review")
+    review.stop()
+    config.options.forge.enabled = true
+    local notify, warned = vim.notify, nil
+    vim.notify = function(message)
+        warned = message
+    end
+    review.toggle_threads()
+    local off = review.threads_shown()
+    review.toggle_threads()
+    local on = review.threads_shown()
+    vim.notify = notify
+    config.options.forge.enabled = false
+    assert(warned == nil, warned)
+    assert(off == false and on == true, vim.inspect({ off, on }))
 end
 
 -- Off the screen too when cut off at the window's bottom, which a redraw alone leaves drawn.

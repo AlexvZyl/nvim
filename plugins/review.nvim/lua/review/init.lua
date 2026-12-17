@@ -88,7 +88,6 @@ end
 
 M.thread = forge_call("show")
 M.threads = forge_call("list")
-M.toggle_threads = forge_call("toggle")
 M.reply = forge_call("reply")
 M.comment = forge_call("comment")
 M.next_thread = forge_call("jump", true)
@@ -109,10 +108,22 @@ M.pick_threads = when_threads(function(_, opts)
     require("telescope").load_extension("review").pick_threads(opts)
 end)
 
--- Whether threads are showing, without loading them.
+-- Shows or hides threads, a setting kept without a review too.
+function M.toggle_threads()
+    if not config.options.forge.enabled then
+        return vim.notify("Threads off", vim.log.levels.WARN)
+    end
+    if package.loaded["review.forge"] and require("review.forge").active() then
+        return require("review.forge").toggle()
+    end
+    local state = require("review.forge.state")
+    state.shown = not state.shown
+end
+
+-- Whether threads show, without loading them.
 function M.threads_shown()
-    local forge = package.loaded["review.forge"]
-    return forge ~= nil and forge.active() and forge.shown
+    local state = package.loaded["review.forge.state"]
+    return config.options.forge.enabled and (not state or state.shown)
 end
 
 M.reset = when_active(function()

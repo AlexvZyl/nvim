@@ -9,7 +9,7 @@ require("ui").setup({
     -- Milliseconds a message stays.
     timeout = 4000,
     cmdline = {
-        -- A share of the editor width, or columns when above 1, at most up to the right edge.
+        -- A share of the editor width, or columns when 1 or more, at most up to the right edge.
         width = 0.5,
         -- Columns from the left the cmdline starts at, or a function giving them. Centered when nil.
         offset = nil,

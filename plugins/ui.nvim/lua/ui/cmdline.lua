@@ -13,7 +13,7 @@ local function column(width)
 end
 
 local function width_for(options)
-    local width = options.width > 1 and options.width or vim.o.columns * options.width
+    local width = options.width >= 1 and options.width or vim.o.columns * options.width
     return math.floor(math.min(width, vim.o.columns))
 end
 

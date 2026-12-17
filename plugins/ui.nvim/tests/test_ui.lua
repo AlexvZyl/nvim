@@ -114,6 +114,18 @@ function T.the_cmdline_width_stops_at_the_right_edge_and_the_offset_can_be_a_fun
     assert(config.col == 70 and config.width == 30, vim.inspect(config))
 end
 
+-- 1 or more is cells, below it a share.
+function T.a_cmdline_width_of_one_is_one_cell()
+    local options = require("ui.config").options.cmdline
+    local original = options.width
+    options.width = 1
+    show_cmdline("/", "x")
+    local width = vim.api.nvim_win_get_config(ui2.wins.cmd).width
+    hide_cmdline()
+    options.width = original
+    assert(width == 1, width)
+end
+
 -- As in a narrow terminal, where it ends at the right edge instead.
 function T.an_offset_past_the_right_edge_still_shows_the_cmdline()
     local options = require("ui.config").options.cmdline

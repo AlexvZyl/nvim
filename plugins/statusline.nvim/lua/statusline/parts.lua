@@ -112,6 +112,41 @@ function M.recording()
         or "  " .. highlight("StatuslineRecording", "\u{ebb4} " .. register)
 end
 
+-- Running progress messages by id, in the order they started, the latest shown.
+local running = {}
+local spinner = require("shared.spinner").new({
+    on_tick = function()
+        if #running == 0 then
+            return false
+        end
+        vim.cmd.redrawstatus()
+    end,
+})
+
+function M.track_progress(args)
+    local data = args.data
+    for i, item in ipairs(running) do
+        if item.id == data.id then
+            table.remove(running, i)
+            break
+        end
+    end
+    if data.status == "running" then
+        local text = type(data.data) == "table" and data.data.text
+            or table.concat(type(data.text) == "table" and data.text or { data.text })
+        table.insert(running, { id = data.id, text = text })
+        spinner:start()
+    end
+    vim.cmd.redrawstatus()
+end
+
+function M.progress()
+    local latest = running[#running]
+    return latest
+            and "  " .. highlight("StatuslineProgress", spinner:frame() .. " " .. latest.text:gsub("%%", "%%%%"))
+        or ""
+end
+
 function M.toggles()
     local parts = {}
     for i, toggle in ipairs(config.options.toggles) do

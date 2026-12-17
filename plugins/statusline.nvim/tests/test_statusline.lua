@@ -190,6 +190,45 @@ function T.recording_shows_its_register()
     assert(redraws == 2, redraws)
 end
 
+local function echo_progress(id, text, status, data)
+    vim.api.nvim_echo(
+        { { text } },
+        false,
+        { id = id, kind = "progress", source = "test", status = status, data = data }
+    )
+end
+
+-- The latest running one with a spinner, by its data's text when given, gone once none run.
+function T.progress_shows_with_a_spinner_while_running()
+    local idle = parts.progress()
+    echo_progress("a", "Fetching", "running")
+    echo_progress("b", "⠋ Loading", "running", { text = "Loading" })
+    local running = parts.progress()
+    echo_progress("b", "Loaded", "success")
+    local first_left = parts.progress()
+    echo_progress("a", "Fetched", "success")
+    local done = parts.progress()
+    assert(idle == "", idle)
+    assert(running:match("^  %%#StatuslineProgress#%S+ Loading%%%*$"), running)
+    assert(first_left:find(" Fetching%*", 1, true), first_left)
+    assert(done == "", done)
+end
+
+-- In its place, Neovim's progress bar in the terminal is off.
+function T.progress_turns_off_the_terminal_progress_bar()
+    local toggles = require("statusline.config").options.toggles
+    vim.api.nvim_create_augroup("nvim.progress", { clear = true })
+    require("statusline").setup({ toggles = toggles })
+    local ok = pcall(vim.api.nvim_get_autocmds, { group = "nvim.progress" })
+    require("statusline").setup({ progress = false })
+    local kept_group = vim.api.nvim_create_augroup("nvim.progress", { clear = false })
+    require("statusline").setup({ progress = false })
+    local kept = pcall(vim.api.nvim_get_autocmds, { group = kept_group })
+    require("statusline").setup({ toggles = toggles })
+    assert(not ok, "nvim.progress kept")
+    assert(kept, "nvim.progress removed with progress off")
+end
+
 function T.an_unknown_mode_shows_once_as_an_error()
     local messages = {}
     with(vim.api, "nvim_get_mode", function()

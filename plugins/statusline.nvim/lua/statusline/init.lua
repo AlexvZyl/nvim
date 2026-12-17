@@ -18,6 +18,7 @@ local groups = {
     StatuslineOff = "Comment",
     StatuslineSeparator = "Comment",
     StatuslineRecording = "DiagnosticError",
+    StatuslineProgress = "Comment",
     StatuslineDiagnosticError = "DiagnosticError",
     StatuslineDiagnosticWarn = "DiagnosticWarn",
     StatuslineDiagnosticInfo = "DiagnosticInfo",
@@ -40,6 +41,7 @@ function M.render()
         parts.lsp_clients(),
         parts.diagnostics(),
         parts.recording(),
+        parts.progress(),
         "%=",
         " ",
         parts.toggles(),
@@ -58,12 +60,17 @@ function M.setup(opts)
     vim.o.laststatus = 3
     vim.o.statusline = "%{%v:lua.require'statusline'.render()%}"
     -- After the event, as the register is still being recorded into while it runs.
+    local group = vim.api.nvim_create_augroup("statusline", { clear = true })
     vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
-        group = vim.api.nvim_create_augroup("statusline", { clear = true }),
+        group = group,
         callback = function()
             vim.schedule(M.refresh)
         end,
     })
+    if config.options.progress then
+        pcall(vim.api.nvim_del_augroup_by_name, "nvim.progress")
+        vim.api.nvim_create_autocmd("Progress", { group = group, callback = parts.track_progress })
+    end
 end
 
 return M

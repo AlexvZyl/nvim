@@ -10,6 +10,8 @@ require("statusline").setup({
     toggles = {},
     -- "counts": each severity's sign and count. "clients": each client's name in the colour of its worst diagnostic.
     diagnostics = "counts",
+    -- Running progress messages with a spinner, instead of Neovim's progress bar in the terminal.
+    progress = true,
 })
 ```
 

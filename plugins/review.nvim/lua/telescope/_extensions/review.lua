@@ -50,7 +50,10 @@ local function pick(opts)
                 actions.select_default:replace_if(selected_is_deleted, function()
                     local path = action_state.get_selected_entry().value
                     actions.close(prompt_buf)
-                    vim.api.nvim_win_set_buf(0, require("review.ui.deleted").open(path))
+                    vim.api.nvim_win_set_buf(
+                        0,
+                        require("review.ui.deleted").open(session.cwd_prefix .. path)
+                    )
                 end)
                 return true
             end,

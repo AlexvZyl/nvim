@@ -466,7 +466,7 @@ end
 local function open_file(file, target_win, focus_win)
     vim.api.nvim_set_current_win(target_win)
     if file.is_deleted then
-        vim.api.nvim_win_set_buf(target_win, deleted.open(file.path))
+        vim.api.nvim_win_set_buf(target_win, deleted.open(file.repo_path))
     else
         vim.cmd.edit(vim.fn.fnameescape(file.path))
         go_to_first_hunk()

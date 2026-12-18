@@ -32,10 +32,11 @@ function M.text_at(commit, repo_path)
     return texts_at[key] or nil
 end
 
+-- Also of the views of deleted files.
 function M.repo_path_of(bufnr)
     local name = vim.api.nvim_buf_get_name(bufnr)
     if vim.bo[bufnr].buftype ~= "" or name == "" then
-        return nil
+        return require("review.ui.deleted").shown_repo_path(bufnr)
     end
     return session.cwd_prefix .. vim.fn.fnamemodify(name, ":.")
 end
@@ -64,6 +65,11 @@ function M.current_text(repo_path)
     local data = vim.uv.fs_stat(path) and table.concat(vim.fn.readfile(path, "b"), "\n")
     -- Without carriage returns, like git's texts and the buffer.
     return data and Text.new((data:gsub("\r\n", "\n"))) or nil
+end
+
+-- A file not on disk as its view shows it: at the merge base, else at the commit.
+function M.gone_text(repo_path, commit)
+    return M.text_at(session.merge_base, repo_path) or M.text_at(commit, repo_path)
 end
 
 -- The line the thread is at in the text, and whether it is outdated: its line changed since the thread's commit,

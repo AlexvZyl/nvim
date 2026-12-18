@@ -445,13 +445,17 @@ M.approve = guarded(function(body)
     end
 end)
 
--- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, and its label.
+-- Every thread with its file from the cwd, its line now and the line's code, whether it is outdated, its label, and
+-- whether its file is gone from disk.
 function M.located()
     -- Each file read and diffed once, for all its threads.
-    local located, texts, diffs_by_path = {}, {}, {}
+    local located, texts, gone, diffs_by_path = {}, {}, {}, {}
     for _, thread in ipairs(state.threads) do
         if texts[thread.path] == nil then
-            texts[thread.path] = locate.current_text(thread.path) or false
+            gone[thread.path] = not vim.uv.fs_stat(locate.cwd_path_of(thread.path))
+            texts[thread.path] = locate.current_text(thread.path)
+                or locate.gone_text(thread.path, thread.commit)
+                or false
         end
         local text = texts[thread.path] or nil
         diffs_by_path[thread.path] = diffs_by_path[thread.path] or {}
@@ -467,6 +471,7 @@ function M.located()
             line = line or thread.line,
             code = text and line and text:line(line) or "",
             outdated = outdated,
+            gone = gone[thread.path],
             label = tags .. config.author_name(first.author) .. ": " .. first.body:match("^[^\n]*"),
         })
     end
@@ -479,15 +484,30 @@ M.list = guarded(function()
         return warn(state.missing_reason or "No threads")
     end
     local items = vim.tbl_map(function(found)
-        return { filename = found.path, lnum = found.line, text = found.label }
+        local bufnr = found.gone
+            and require("review.ui.deleted").open(found.thread.path, found.thread.commit)
+        return {
+            bufnr = bufnr,
+            filename = not bufnr and found.path or nil,
+            lnum = found.line,
+            text = found.label,
+        }
     end, M.located())
     vim.fn.setqflist({}, " ", { title = "Review threads", items = items })
     vim.cmd.copen()
 end)
 
--- Opens the thread's file in the window and steps into the thread, or goes to its line when threads are hidden.
+-- Opens the thread's file in the window and steps into the thread, or goes to its line when threads are hidden. A
+-- file gone from disk opens read-only, as git has it.
 M.open = guarded(function(found)
-    vim.cmd.edit(vim.fn.fnameescape(found.path))
+    if found.gone then
+        vim.api.nvim_win_set_buf(
+            0,
+            require("review.ui.deleted").open(found.thread.path, found.thread.commit)
+        )
+    else
+        vim.cmd.edit(vim.fn.fnameescape(found.path))
+    end
     Session.step_to(vim.api.nvim_get_current_win(), found.thread, found.line)
 end)
 

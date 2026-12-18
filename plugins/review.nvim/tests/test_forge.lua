@@ -1754,6 +1754,57 @@ function T.files_opened_later_show_their_threads()
     assert(vim.deep_equal(shown, { 2 }), vim.inspect(shown))
 end
 
+-- Deleted in the review, its threads show on its old lines in the panel's view of it.
+function T.a_deleted_file_shows_its_threads()
+    h.repo(h.lines(5), h.lines(5))
+    local commit = head()
+    h.commit({ ["other.txt"] = { "a" } })
+    h.git("rm", "-q", "file.txt")
+    h.git("commit", "-qm", "delete")
+    local edited, panel = review({ thread(3, "Old", { commit = commit }) })
+    local main = vim.fn.win_findbuf(edited)[1]
+    vim.api.nvim_win_call(main, vim.cmd.enew)
+    vim.api.nvim_set_current_win(vim.fn.win_findbuf(panel)[1])
+    h.pick("file.txt")
+    local buf = vim.api.nvim_win_get_buf(main)
+    local shown, name = marked(buf), vim.api.nvim_buf_get_name(buf)
+    finish()
+    assert(vim.deep_equal(shown, { [3] = { "reviewer", "Old" } }), vim.inspect({ shown, name }))
+end
+
+-- Added and deleted on the branch, so not in the review: opened and listed as it was at the thread's commit.
+function T.a_thread_on_a_file_gone_from_the_branch_opens_on_its_line()
+    h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
+    h.commit({ ["gone.txt"] = h.lines(4) })
+    local gone_thread = thread(2, "Gone", { path = "gone.txt" })
+    h.git("rm", "-q", "gone.txt")
+    h.git("commit", "-qm", "delete")
+    review({ gone_thread })
+    local found = vim.iter(forge().located()):find(function(found)
+        return found.thread.path == "gone.txt"
+    end)
+    local main = vim.api.nvim_get_current_win()
+    forge().open(found)
+    local buf = vim.api.nvim_win_get_buf(main)
+    local lines, line, modifiable =
+        vim.api.nvim_buf_get_lines(buf, 0, -1, false), found.line, vim.bo[buf].modifiable
+    local shown = marked(buf)
+    require("review").threads()
+    local listed = vim.iter(vim.fn.getqflist())
+        :map(function(item)
+            return vim.api.nvim_buf_get_name(item.bufnr) .. ":" .. item.lnum
+        end)
+        :totable()
+    vim.cmd.cclose()
+    finish()
+    assert(vim.tbl_contains(listed, "review://gone.txt:2"), vim.inspect(listed))
+    assert(vim.deep_equal(lines, h.lines(4)) and not modifiable, vim.inspect({ lines, modifiable }))
+    assert(
+        line == 2 and vim.deep_equal(shown, { [2] = { "reviewer", "Gone" } }),
+        vim.inspect({ line, shown })
+    )
+end
+
 function T.an_error_stops_threads_but_not_the_review()
     h.repo(h.lines(5), h.edit(h.lines(5), { [3] = "mod 3" }))
     local threads, notify, errored = Mock.threads, vim.notify, nil

@@ -206,8 +206,11 @@ function M.refresh()
 end
 
 -- Paths are from the cwd, so they are listed again from the new one. Another repo has its own progress and HEAD to
--- watch, so its review starts over.
+-- watch, so its review starts over. Not for one buffer's cwd, like Neovim's directory listing sets.
 local function dir_changed()
+    if vim.v.event.scope == "buffer" then
+        return
+    end
     local git_dir = select(4, git.repo_info()())
     if git_dir == session.git_dir then
         -- At once, as until then the panel's paths are from the old cwd.

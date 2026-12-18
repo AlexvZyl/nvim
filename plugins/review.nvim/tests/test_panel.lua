@@ -516,6 +516,18 @@ function T.changing_directory_keeps_opening_the_right_file()
     assert(#listed == 1 and listed[1]:match("inner.txt$"), vim.inspect(listed))
 end
 
+-- Like Neovim's directory listing, which sets its buffer's cwd.
+function T.a_buffer_cwd_keeps_the_review()
+    h.repo(h.lines(5), h.lines(6))
+    h.commit({ ["sub/inner.txt"] = { "a" } })
+    local main, _, panel_buf = h.review()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd("enew | bcd sub")
+    local listed = vim.api.nvim_buf_get_lines(panel_buf, 0, -1, false)
+    teardown()
+    assert(#listed > 1, vim.inspect(listed))
+end
+
 -- Its progress and HEAD are its own.
 function T.changing_to_another_repo_reviews_it()
     local other = h.repo(h.lines(5), h.lines(5))

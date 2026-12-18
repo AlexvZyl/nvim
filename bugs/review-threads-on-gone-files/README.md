@@ -38,6 +38,9 @@ nvim --clean --headless -c 'lua vim.api.nvim_create_autocmd("DirChanged",{callba
 
 Proposed fix: ignore `DirChanged` when `vim.v.event.scope == "buffer"`.
 
+Worked around in alex.nvim (`alex/native/directory.lua`), which undoes the listing's `:bcd` without `DirChanged`.
+review.nvim still reacts to `:bcd` from anything else.
+
 ## 3. E36 after toggling the panel from the thread view
 
 In the empty buffer from bug 1, with a thread open: toggle the panel and move the cursor, and the threads stop:

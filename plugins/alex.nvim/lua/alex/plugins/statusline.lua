@@ -1,5 +1,5 @@
 require("statusline").setup({
-    diagnostics = "clients",
+    diagnostics = false,
     progress_messages = false,
     toggles = {
         { separator = "[ " },

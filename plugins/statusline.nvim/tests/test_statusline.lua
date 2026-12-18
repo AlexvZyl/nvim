@@ -97,6 +97,22 @@ function T.diagnostics_are_counted_by_severity()
     assert(disabled == "", disabled)
 end
 
+function T.diagnostics_are_off_by_default()
+    local options = require("statusline.config").options
+    local ns = vim.api.nvim_create_namespace("nvim.lsp.lua_ls.1")
+    vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, message = "x", severity = 1 } })
+    local shown
+    require("statusline").setup({ toggles = options.toggles })
+    with(vim.lsp, "get_clients", function(_)
+        return { { id = 1, name = "lua_ls" } }
+    end, function()
+        shown = parts.lsp_clients() .. parts.diagnostics()
+    end)
+    require("statusline").setup({ toggles = options.toggles, diagnostics = "counts" })
+    vim.diagnostic.reset(ns)
+    assert(not shown:find("Diagnostic"), shown)
+end
+
 -- As the clients, like a diagnostic's own float.
 function T.floats_keep_the_diagnostics_of_the_window_under_them()
     local ns = vim.api.nvim_create_namespace("statusline_test")
@@ -280,13 +296,13 @@ end
 function T.progress_turns_off_the_terminal_progress_bar()
     local toggles = require("statusline.config").options.toggles
     vim.api.nvim_create_augroup("nvim.progress", { clear = true })
-    require("statusline").setup({ toggles = toggles })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
     local ok = pcall(vim.api.nvim_get_autocmds, { group = "nvim.progress" })
     require("statusline").setup({ progress = false })
     local kept_group = vim.api.nvim_create_augroup("nvim.progress", { clear = false })
     require("statusline").setup({ progress = false })
     local kept = pcall(vim.api.nvim_get_autocmds, { group = kept_group })
-    require("statusline").setup({ toggles = toggles })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
     assert(not ok, "nvim.progress kept")
     assert(kept, "nvim.progress removed with progress off")
 end
@@ -295,10 +311,10 @@ end
 function T.progress_messages_can_leave_the_cmdline()
     local toggles, messagesopt = require("statusline.config").options.toggles, vim.o.messagesopt
     local kept = vim.o.messagesopt
-    require("statusline").setup({ toggles = toggles, progress_messages = false })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts", progress_messages = false })
     local hidden = vim.o.messagesopt
     vim.o.messagesopt = messagesopt
-    require("statusline").setup({ toggles = toggles })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
     assert(kept:find("progress:c", 1, true), kept)
     assert(not hidden:find("progress:c", 1, true) and hidden:find("history:", 1, true), hidden)
 end

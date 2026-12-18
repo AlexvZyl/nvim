@@ -90,7 +90,7 @@ function M.diagnostics()
     local buf = require("shared.plugin").main_buf()
     -- Disabling them does not change them, so it is checked on each redraw.
     if
-        config.options.diagnostics == "clients"
+        config.options.diagnostics ~= "counts"
         or not loaded("vim.diagnostic")
         or not vim.diagnostic.is_enabled({ bufnr = buf })
     then

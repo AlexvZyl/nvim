@@ -5,6 +5,7 @@ vim.opt.rtp:prepend(root .. "/../shared.nvim")
 package.path = root .. "/?.lua;" .. package.path
 vim.o.report, vim.o.showmode = 10000, false
 require("statusline").setup({
+    diagnostics = "counts",
     toggles = {
         {
             enabled = function()

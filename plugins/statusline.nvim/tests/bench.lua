@@ -16,18 +16,18 @@ end
 -- At startup, in a new process each.
 local cold = require("shared.bench").cold
 cold("startup", 20, function()
-    require("statusline").setup({ toggles = toggles })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
 end)
 -- After a draw without it, so what Neovim does the first time is done.
 cold("first draw", 20, vim.cmd.redraw, function()
     vim.cmd.redraw()
-    require("statusline").setup({ toggles = toggles })
+    require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
 end)
 
 -- Like in a config with diagnostics, which the renders run with. Loaded later, recount takes twice as long, as the
 -- JIT compiles the count differently.
 require("vim.diagnostic")
-require("statusline").setup({ toggles = toggles })
+require("statusline").setup({ toggles = toggles, diagnostics = "counts" })
 local statusline = require("statusline")
 
 local function bench(name, count, fn)

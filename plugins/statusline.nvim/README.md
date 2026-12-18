@@ -8,8 +8,9 @@ A minimal global statusline.
 require("statusline").setup({
     -- On the right: { enabled = function, icon = string }, highlighted by whether enabled, or { separator = string }.
     toggles = {},
-    -- "counts": each severity's sign and count. "clients": each client's name in the colour of its worst diagnostic.
-    diagnostics = "counts",
+    -- false: none. "counts": each severity's sign and count. "clients": each client's name in the colour of its worst
+    -- diagnostic.
+    diagnostics = false,
     -- Running progress messages with a spinner, instead of Neovim's progress bar in the terminal.
     progress = true,
     -- Running progress messages in the cmdline too. Off drops progress:c from 'messagesopt'; results still show.

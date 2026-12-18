@@ -19,16 +19,3 @@ vim.api.nvim_create_autocmd("User", {
         end
     end,
 })
-
--- Listings set their buffer's cwd with :bcd, which also makes others like review.nvim follow it, so it is undone.
-local fs = require("nvim.dir.fs")
-local init = fs.init
-function fs.init(buf, path)
-    local eventignore = vim.o.eventignore
-    vim.o.eventignore = "DirChangedPre,DirChanged"
-    pcall(init, buf, path)
-    vim.api.nvim_buf_call(buf, function()
-        vim.cmd("bcd!")
-    end)
-    vim.o.eventignore = eventignore
-end

@@ -39,6 +39,8 @@ local function finish(passed, failed)
 end
 
 function M.run(root)
+    -- Test files run at once from one cwd, where unnamed buffers' swap files would collide.
+    vim.o.swapfile = false
     -- A file that does not load would leave Neovim open, as nothing else exits.
     local loaded, tests = pcall(collect, root)
     if not loaded then

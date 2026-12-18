@@ -124,4 +124,64 @@ function T.excluded_filetypes_keep_their_own_winbar()
     assert(vim.wo.winbar == "own", vim.wo.winbar)
 end
 
+function T.diagnostics_show_on_the_right()
+    edit()
+    local namespace = vim.api.nvim_create_namespace("test")
+    vim.diagnostic.set(namespace, 0, { { lnum = 0, col = 0, message = "x" } })
+    local winbar, status = vim.wo.winbar, vim.diagnostic.status(0):gsub(":(%d)", " %1") .. " "
+    vim.diagnostic.reset(namespace, 0)
+    assert(winbar:sub(-#status - 2) == "%=" .. status, winbar)
+    assert(vim.wo.winbar == "  <lua> dir/file.lua", vim.wo.winbar)
+end
+
+-- Restored to the defaults after.
+local function with_setup(opts, fn)
+    require("winbar").setup(opts)
+    local ok, err = pcall(fn)
+    require("winbar").setup({ exclude = { "excluded" } })
+    assert(ok, err)
+end
+
+function T.parts_render_on_their_events()
+    local count = 0
+    with_setup({
+        left_part = function()
+            count = count + 1
+            return "left " .. count
+        end,
+        right_part = function()
+            return "%#Error#right"
+        end,
+        events = { "User Test" },
+    }, function()
+        edit()
+        local opened = vim.wo.winbar
+        vim.cmd.doautocmd("User Other")
+        local other = vim.wo.winbar
+        vim.cmd.doautocmd("User Test")
+        assert(opened == "left 1%=%#Error#right", opened)
+        assert(other == opened, other)
+        assert(vim.wo.winbar == "left 2%=%#Error#right", vim.wo.winbar)
+    end)
+end
+
+-- In the window being drawn.
+function T.parts_without_events_render_on_each_redraw()
+    with_setup({
+        left_part = function()
+            return "left " .. vim.api.nvim_get_current_win()
+        end,
+        right_part = function()
+            return "right"
+        end,
+    }, function()
+        edit()
+        local win = vim.api.nvim_get_current_win()
+        vim.cmd.split()
+        local shown = vim.api.nvim_eval_statusline(vim.wo[win].winbar, { use_winbar = true, winid = win }).str
+        vim.cmd("silent only")
+        assert(shown:match("^left " .. win .. " +right$"), shown)
+    end)
+end
+
 return T

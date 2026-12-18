@@ -14,6 +14,27 @@ local function api(...)
     return { "glab", "api", ... }
 end
 
+local PER_PAGE = 100
+
+-- Every page of the list at the endpoint, which has a query already, calling back with them joined, or nil and why.
+function Glab:every_page(endpoint, callback, page, items)
+    page, items = page or 1, items or {}
+    self:run(
+        api(page == 1 and endpoint or ("%s&page=%d"):format(endpoint, page)),
+        function(result, reason)
+            if not result then
+                return callback(nil, reason)
+            end
+            local listed = type(result) == "table" and result or {}
+            vim.list_extend(items, listed)
+            if #listed < PER_PAGE then
+                return callback(items)
+            end
+            self:every_page(endpoint, callback, page + 1, items)
+        end
+    )
+end
+
 local function comment_of(note)
     return {
         id = note.id,
@@ -66,8 +87,11 @@ end
 
 -- The threads with our draft notes on the merge request, in their discussions or as threads of their own.
 function Glab:with_drafts(iid, threads, callback)
-    local endpoint = ("projects/:id/merge_requests/%d/draft_notes"):format(iid)
-    self:run(api(endpoint), function(drafts, reason)
+    local endpoint = ("projects/:id/merge_requests/%d/draft_notes?per_page=%d"):format(
+        iid,
+        PER_PAGE
+    )
+    self:every_page(endpoint, function(drafts, reason)
         if not drafts then
             return callback(nil, reason)
         end
@@ -111,8 +135,9 @@ function Glab:threads(branch, base, callback, on_found)
             if on_found then
                 on_found("merge request !" .. merge.iid)
             end
-            local discussions = ("projects/:id/merge_requests/%d/discussions?per_page=100"):format(
-                merge.iid
+            local discussions = ("projects/:id/merge_requests/%d/discussions?per_page=%d"):format(
+                merge.iid,
+                PER_PAGE
             )
             local approvals = ("projects/:id/merge_requests/%d/approvals"):format(merge.iid)
             local threads_result, threads_reason, threads_done, approvals_done
@@ -128,7 +153,7 @@ function Glab:threads(branch, base, callback, on_found)
                 end
                 callback(threads_result)
             end
-            self:run(api(discussions), function(result, discussions_reason)
+            self:every_page(discussions, function(result, discussions_reason)
                 if result then
                     threads_result = {}
                     for _, discussion in ipairs(result) do

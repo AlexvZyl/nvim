@@ -175,6 +175,49 @@ function T.gh_skips_outdated_threads_without_their_commit()
     assert(ok and #got[1] == 0, vim.inspect(got))
 end
 
+-- Past the first page of threads, and of a thread's comments, which GraphQL gives 100 at a time.
+function T.gh_threads_and_comments_past_the_first_page_load()
+    local function thread_node(id, comments, more)
+        return {
+            id = "T" .. id,
+            path = "a.lua",
+            line = id,
+            diffSide = "RIGHT",
+            comments = {
+                nodes = comments,
+                pageInfo = { hasNextPage = more, endCursor = more and "c" .. id or nil },
+            },
+        }
+    end
+    local first_page = gh_response({ thread_node(1, { gh_comment(1, "them", "One") }, true) })
+    first_page.data.repository.pullRequests.nodes[1].reviewThreads.pageInfo =
+        { hasNextPage = true, endCursor = "t1" }
+    local gh, commands = faked("gh", {
+        first_page,
+        gh_response({ thread_node(2, { gh_comment(2, "them", "Two") }) }),
+        {
+            data = {
+                node = {
+                    comments = {
+                        nodes = { gh_comment(3, "me", "More") },
+                        pageInfo = { hasNextPage = false },
+                    },
+                },
+            },
+        },
+    })
+    local threads, reason = unpack(called(function(callback)
+        gh:threads("feature", "main", callback)
+    end))
+    assert(reason == nil, reason)
+    assert(has(commands[2], "after=t1"), vim.inspect(commands[2]))
+    assert(has(commands[3], "thread=T1") and has(commands[3], "after=c1"), vim.inspect(commands[3]))
+    assert(
+        #threads == 2 and #threads[1].comments == 2 and threads[1].comments[2].body == "More",
+        vim.inspect(threads)
+    )
+end
+
 function T.gh_says_when_the_branch_has_no_pull_request()
     local gh = faked(
         "gh",
@@ -486,6 +529,46 @@ function T.glab_threads_are_the_merge_requests_on_new_lines()
     )
 end
 
+-- Past the first page of discussions and of draft notes, which GitLab gives 100 at a time.
+function T.glab_discussions_and_draft_notes_past_the_first_page_load()
+    local discussions = {}
+    for i = 1, 100 do
+        discussions[i] =
+            { id = "d" .. i, notes = { glab_note(i, "them", "Hi", glab_position("a.lua", i)) } }
+    end
+    local drafts = {}
+    for i = 1, 100 do
+        drafts[i] = { id = 1000 + i, note = "Draft", position = glab_position("b.lua", i) }
+    end
+    local glab, commands = faked("glab", {
+        { username = "me" },
+        { { iid = 5 } },
+        discussions,
+        {
+            {
+                id = "d101",
+                notes = { glab_note(101, "them", "Last", glab_position("a.lua", 101)) },
+            },
+        },
+        { approved = false, approved_by = {} },
+        drafts,
+        { { id = 2000, note = "Last draft", position = glab_position("b.lua", 101) } },
+    }, { comment_mode = "review" })
+    local threads, reason = unpack(called(function(callback)
+        glab:threads("feature", "main", callback)
+    end))
+    assert(reason == nil, reason)
+    assert(
+        has(commands[4], "projects/:id/merge_requests/5/discussions?per_page=100&page=2"),
+        vim.inspect(commands[4])
+    )
+    assert(
+        has(commands[7], "projects/:id/merge_requests/5/draft_notes?per_page=100&page=2"),
+        vim.inspect(commands[7])
+    )
+    assert(threads and #threads == 202, vim.inspect({ threads and #threads, reason }))
+end
+
 function T.glab_says_when_the_branch_has_no_merge_request()
     local glab = faked("glab", { { username = "me" }, {} })
     local threads, reason = unpack(called(function(callback)
@@ -580,7 +663,10 @@ function T.glab_threads_have_our_draft_notes_in_review_mode()
     local threads = called(function(callback)
         glab:threads("feature", "main", callback)
     end)[1]
-    assert(has(commands[5], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[5]))
+    assert(
+        has(commands[5], "projects/:id/merge_requests/5/draft_notes?per_page=100"),
+        vim.inspect(commands[5])
+    )
     assert(#threads == 2, vim.inspect(threads))
     local reply = threads[1].comments[2]
     assert(
@@ -615,7 +701,10 @@ function T.glab_draft_notes_are_of_the_merge_request_found_while_another_load_ru
     local threads, reason = unpack(called(function(callback)
         glab:threads("feature", "main", callback)
     end))
-    assert(has(commands[5], "projects/:id/merge_requests/5/draft_notes"), vim.inspect(commands[5]))
+    assert(
+        has(commands[5], "projects/:id/merge_requests/5/draft_notes?per_page=100"),
+        vim.inspect(commands[5])
+    )
     assert(threads and #threads == 0, vim.inspect({ threads, reason }))
 end
 

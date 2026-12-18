@@ -8,9 +8,22 @@ function Gh.new(options)
     return setmetatable({ comment_mode = options.comment_mode or "direct" }, Gh)
 end
 
--- The branch's open pull request, its review threads with their comments, and who we are.
-local THREADS = [[
-query($owner: String!, $name: String!, $branch: String!, $base: String!) {
+local COMMENT_NODES = [[
+nodes {
+  id
+  databaseId
+  author { login }
+  body
+  createdAt
+  state
+  originalCommit { oid }
+}
+pageInfo { hasNextPage endCursor }
+]]
+
+-- The branch's open pull request, a page of its review threads with their comments, and who we are.
+local THREADS = ([[
+query($owner: String!, $name: String!, $branch: String!, $base: String!, $after: String) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequests(headRefName: $branch, baseRefName: $base, states: OPEN, first: 1) {
@@ -24,7 +37,7 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
             state
           }
         }
-        reviewThreads(first: 100) {
+        reviewThreads(first: 100, after: $after) {
           nodes {
             id
             isResolved
@@ -32,24 +45,22 @@ query($owner: String!, $name: String!, $branch: String!, $base: String!) {
             line
             originalLine
             diffSide
-            comments(first: 100) {
-              nodes {
-                id
-                databaseId
-                author { login }
-                body
-                createdAt
-                state
-                originalCommit { oid }
-              }
-            }
+            comments(first: 100) { %s }
           }
+          pageInfo { hasNextPage endCursor }
         }
       }
     }
   }
 }
-]]
+]]):format(COMMENT_NODES)
+
+-- A thread's comments past the cursor.
+local MORE_COMMENTS = ([[
+query($thread: ID!, $after: String) {
+  node(id: $thread) { ... on PullRequestReviewThread { comments(first: 100, after: $after) { %s } } }
+}
+]]):format(COMMENT_NODES)
 
 local function api(...)
     return { "gh", "api", ... }
@@ -91,50 +102,112 @@ local function thread_of(node, head)
     }
 end
 
-function Gh:threads(branch, base, callback, on_found)
-    local command = api(
-        "graphql",
-        "-f",
-        "query=" .. THREADS,
-        "-F",
-        "owner={owner}",
-        "-F",
-        "name={repo}",
-        "-f",
-        "branch=" .. branch,
-        "-f",
-        "base=" .. base
-    )
-    self:run(command, function(result, reason)
-        if not result then
-            return callback(nil, reason)
-        end
-        local data = result.data or {}
-        self.author = data.viewer and data.viewer.login
-        local pull = (((data.repository or {}).pullRequests or {}).nodes or {})[1]
-        if not pull then
-            self.pull, self.approved = nil, false
-            return callback(nil, "No pull request from " .. branch .. " into " .. base)
-        end
-        self.pull = { id = pull.id, number = pull.number, head = pull.headRefOid }
-        self.approved = vim.iter((pull.latestReviews or {}).nodes or {}):any(function(review)
-            return review.author
-                and review.author.login == self.author
-                and review.state == "APPROVED"
-        end)
-        -- With its threads in the same query.
-        if on_found then
-            on_found("pull request #" .. pull.number)
-        end
-        local threads = {}
-        for _, node in ipairs(pull.reviewThreads.nodes) do
-            local thread = thread_of(node, pull.headRefOid)
-            if thread then
-                table.insert(threads, thread)
+-- The cursor past a page, nil after the last.
+local function next_cursor(connection)
+    local page = connection.pageInfo
+    return page and page.hasNextPage and page.endCursor or nil
+end
+
+-- Adds the comments past each thread's first page to it, calling back with true, or nil and why.
+function Gh:with_every_comment(nodes, callback, index)
+    index = index or 1
+    local node = nodes[index]
+    if not node then
+        return callback(true)
+    end
+    local after = next_cursor(node.comments)
+    if not after then
+        return self:with_every_comment(nodes, callback, index + 1)
+    end
+    self:run(
+        api(
+            "graphql",
+            "-f",
+            "query=" .. MORE_COMMENTS,
+            "-f",
+            "thread=" .. node.id,
+            "-f",
+            "after=" .. after
+        ),
+        function(result, reason)
+            local comments = result and ((result.data or {}).node or {}).comments
+            if not comments then
+                return callback(nil, reason or "gh gave no comments")
             end
+            vim.list_extend(node.comments.nodes, comments.nodes or {})
+            node.comments.pageInfo = comments.pageInfo
+            self:with_every_comment(nodes, callback, index)
         end
-        callback(threads)
-    end)
+    )
+end
+
+-- Each page of threads, then each thread's comments past its first page.
+function Gh:threads(branch, base, callback, on_found)
+    local nodes, head = {}, nil
+    local function load(after)
+        local command = api(
+            "graphql",
+            "-f",
+            "query=" .. THREADS,
+            "-F",
+            "owner={owner}",
+            "-F",
+            "name={repo}",
+            "-f",
+            "branch=" .. branch,
+            "-f",
+            "base=" .. base
+        )
+        if after then
+            vim.list_extend(command, { "-f", "after=" .. after })
+        end
+        self:run(command, function(result, reason)
+            if not result then
+                return callback(nil, reason)
+            end
+            local data = result.data or {}
+            local pull = (((data.repository or {}).pullRequests or {}).nodes or {})[1]
+            if not pull then
+                self.pull, self.approved = nil, false
+                return callback(nil, "No pull request from " .. branch .. " into " .. base)
+            end
+            -- Once, from the first page.
+            if not after then
+                self.author = data.viewer and data.viewer.login
+                self.pull, head =
+                    { id = pull.id, number = pull.number, head = pull.headRefOid }, pull.headRefOid
+                self.approved = vim.iter((pull.latestReviews or {}).nodes or {})
+                    :any(function(review)
+                        return review.author
+                            and review.author.login == self.author
+                            and review.state == "APPROVED"
+                    end)
+                -- With its threads in the same query.
+                if on_found then
+                    on_found("pull request #" .. pull.number)
+                end
+            end
+            vim.list_extend(nodes, pull.reviewThreads.nodes)
+            local next_page = next_cursor(pull.reviewThreads)
+            if next_page then
+                return load(next_page)
+            end
+            self:with_every_comment(nodes, function(loaded, comments_reason)
+                if not loaded then
+                    return callback(nil, comments_reason)
+                end
+                local threads = {}
+                for _, node in ipairs(nodes) do
+                    local thread = thread_of(node, head)
+                    if thread then
+                        table.insert(threads, thread)
+                    end
+                end
+                callback(threads)
+            end)
+        end)
+    end
+    load(nil)
 end
 
 -- Calls back with nil and why when there is no pull request loaded, else runs the command.

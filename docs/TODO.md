@@ -5,8 +5,6 @@
 - [x] Review against a commit SHA, not only a ref.
 - [ ] Re-review `Buffer`.
 - [ ] Pull request threads: GitHub (gh) and GitLab (glab) integrations, then commenting and replying.
-- [ ] Forge threads past the first page are dropped: gh reads 100 threads of 100 comments, glab 100 discussions.
-  gh's `--paginate` needs an `$endCursor` in the query, and glab's paging is untested here.
 - [ ] Threads once the diff changed: outdated threads only say so and sit at what replaced their line. Decide
   whether outdated follows the forge, whether local edits say "changed locally", whether outdated threads show the
   code they were on, and whether the panel counts them apart.

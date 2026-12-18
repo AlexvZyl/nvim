@@ -261,10 +261,16 @@ function Session:mark_placeholder()
     end
 end
 
--- Shows the section's buffer in the window, with its keys and options.
+-- Shows the section's buffer in the window, with its keys and options. False when it failed, like with E36 from
+-- what runs on entering it, closing only this thread.
 function Session:mount(buf)
     self.buf, self.placeholder = buf, nil
-    vim.api.nvim_win_set_buf(self.winid, buf)
+    local shown, err = pcall(vim.api.nvim_win_set_buf, self.winid, buf)
+    if not shown then
+        self:close()
+        state.warn("review.nvim closed the thread: " .. err)
+        return false
+    end
     self.window_options = {
         -- Against :set, like a toggle of relative numbers, which option_set puts back. Numbers on, as then the
         -- statuscolumn is numberwidth wide from the start, not only once drawn, so its rows count right at once.
@@ -336,6 +342,7 @@ function Session:mount(buf)
         })
     end
     self:mark_placeholder()
+    return true
 end
 
 -- Puts back what :set changed in the thread's window, as it sets the current window too.
@@ -494,8 +501,7 @@ function Session:place()
         buf = self:section_buffer()
     end
     if buf ~= self.buf then
-        self:mount(buf)
-        return self:redraw()
+        return self:mount(buf) and self:redraw()
     end
     if button_row and self.button and button_row.ranges[self.button] then
         vim.api.nvim_win_set_cursor(self.winid, { 1, button_row.ranges[self.button].byte })
@@ -715,7 +721,9 @@ function Session:focus(comment, at_end)
         self:ensure_button()
     end
     local buf = self:section_buffer()
-    self:mount(buf)
+    if not self:mount(buf) then
+        return
+    end
     vim.api.nvim_set_current_win(self.winid)
     self:show_cursor_at(at_end and vim.api.nvim_buf_line_count(buf) or 1)
 end
@@ -1125,7 +1133,9 @@ function Session.open(parent, bufnr, line, thread, comment, at_end, offset)
         zindex = 35,
         hide = comment == "buttons",
     })
-    self:mount(buf)
+    if not self:mount(buf) then
+        return
+    end
     -- The code's cursor on the thread's line, for its cursorline, unless scrolled off, as the code would scroll back
     -- to it.
     if vim.fn.screenpos(parent, line, 1).row ~= 0 then

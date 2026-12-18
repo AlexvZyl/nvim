@@ -2449,6 +2449,35 @@ function T.stepping_into_a_thread_keeps_the_global_options()
     assert(vim.deep_equal(after, global), vim.inspect(after))
 end
 
+-- Like E36 seen there without a known cause: only the thread closes, saying why, and the threads keep going.
+function T.a_thread_whose_section_fails_to_show_closes_alone()
+    local _, main = review_to_step()
+    h.input("3G")
+    h.input("j")
+    local stepped_in = in_view(main)
+    local failing = vim.api.nvim_create_autocmd("BufWinEnter", {
+        callback = function()
+            if vim.api.nvim_win_get_config(0).relative ~= "" then
+                error("Vim:E36: Not enough room")
+            end
+        end,
+    })
+    local messages = notified(function()
+        h.input("j")
+        vim.wait(20)
+    end)
+    vim.api.nvim_del_autocmd(failing)
+    local open, active = require("review.forge.state").open_thread, forge().active()
+    finish()
+    assert(stepped_in and active and not open, vim.inspect({ stepped_in, active, open ~= nil }))
+    assert(
+        #messages == 1
+            and messages[1].message:find("E36")
+            and messages[1].level == vim.log.levels.WARN,
+        vim.inspect(messages)
+    )
+end
+
 -- Through its comment and its buttons.
 function T.moving_past_the_thread_steps_out_to_the_lines_around_it()
     local _, main = review_to_step()

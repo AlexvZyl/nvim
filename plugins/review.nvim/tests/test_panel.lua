@@ -246,6 +246,26 @@ function T.centering_keeps_the_first_header()
     assert(topfill == 1, topfill)
 end
 
+-- Like after a reload redrew it, the header shows in the panel, not in the window the cursor is in.
+function T.the_panel_scrolling_from_another_window_shows_its_header_there()
+    local main, panel, panel_buf = setup()
+    vim.api.nvim_set_current_win(main)
+    vim.cmd.enew()
+    vim.api.nvim_win_call(panel, function()
+        vim.fn.winrestview({ topline = 1, topfill = 0 })
+    end)
+    -- As the main loop runs it, in the current window: exec_autocmds would go to the panel's.
+    for _, autocmd in
+        ipairs(vim.api.nvim_get_autocmds({ event = "WinScrolled", buffer = panel_buf }))
+    do
+        autocmd.callback({ event = "WinScrolled", buf = panel_buf, match = tostring(panel) })
+    end
+    local main_topfill = vim.fn.winsaveview().topfill
+    local panel_topfill = vim.api.nvim_win_call(panel, vim.fn.winsaveview).topfill
+    teardown()
+    assert(main_topfill == 0 and panel_topfill == 1, vim.inspect({ main_topfill, panel_topfill }))
+end
+
 function T.a_first_review_lists_the_files_as_a_tree()
     local _, panel, panel_buf = setup()
     local dots = vim.tbl_filter(function(mark)

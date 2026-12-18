@@ -563,11 +563,13 @@ local function create_buffer()
             vim.keymap.set(mode, lhs, rhs, vim.tbl_extend("force", { buffer = buf }, opts or {}))
         end
     end
-    -- Scrolling without moving, like zz, hides it too.
+    -- Scrolling without moving, like zz, hides it too. In its windows, as WinScrolled fires in the current one.
     vim.api.nvim_create_autocmd({ "CursorMoved", "WinScrolled" }, {
         buf = buf,
         callback = function()
-            show_top_header(0, buf == viewed_bufnr and viewed_rows or rows)
+            for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+                show_top_header(win, buf == viewed_bufnr and viewed_rows or rows)
+            end
         end,
     })
     -- To restore after another buffer replaces it.

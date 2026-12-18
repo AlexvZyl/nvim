@@ -43,7 +43,7 @@ function M.setup(opts)
         group = vim.api.nvim_create_augroup("lang_format", { clear = true }),
         callback = function()
             if M.format_on_save_enabled then
-                format.buffer()
+                format.buffer(true)
             end
         end,
     })

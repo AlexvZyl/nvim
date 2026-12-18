@@ -49,8 +49,6 @@
   option (height, width, border, align, and highlight from #42686), fixing neovim/neovim#38248. Then replace the
   hack with `vim.opt.completepopup = "border:rounded"`.
 
-- [ ] Format on save with `async = true`, like kotlin with efm, still lands after the write and leaves the buffer
-  modified, now that it runs on BufWritePre.
 
 ## Benchmarks
 

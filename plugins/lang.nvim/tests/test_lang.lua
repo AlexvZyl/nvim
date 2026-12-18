@@ -185,6 +185,60 @@ function T.formatting_uses_the_client_set_for_the_filetype()
     assert(lua.async == false and lua.filter({ name = "lua_ls" }), vim.inspect(lua))
 end
 
+-- Formatting asynchronously, the answer comes after the write, so it is written again.
+function T.async_format_on_save_writes_the_formatted_buffer()
+    vim.cmd.edit(vim.fn.tempname() .. ".kt")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "unformatted" })
+    local id = assert(vim.lsp.start({
+        name = "efm",
+        cmd = function()
+            return {
+                request = function(method, _, callback)
+                    if method == "initialize" then
+                        callback(nil, { capabilities = { documentFormattingProvider = true } })
+                    elseif method == "textDocument/formatting" then
+                        local edit = {
+                            range = {
+                                start = { line = 0, character = 0 },
+                                ["end"] = { line = 0, character = 11 },
+                            },
+                            newText = "formatted",
+                        }
+                        vim.defer_fn(function()
+                            callback(nil, { edit })
+                        end, 100)
+                    end
+                    return true, 1
+                end,
+                notify = function()
+                    return true
+                end,
+                is_closing = function()
+                    return false
+                end,
+                terminate = function() end,
+            }
+        end,
+    }))
+    vim.wait(500, function()
+        return vim.lsp.get_client_by_id(id).initialized
+    end)
+    local path = vim.api.nvim_buf_get_name(0)
+    lang.toggle_format_on_save()
+    local ok, err = pcall(vim.cmd, "silent write")
+    vim.wait(1000, function()
+        return vim.fn.readfile(path)[1] == "formatted"
+    end)
+    lang.toggle_format_on_save()
+    local written, modified = vim.fn.readfile(path), vim.bo.modified
+    vim.lsp.get_client_by_id(id):stop(true)
+    assert(ok, err)
+    assert(
+        vim.deep_equal(written, { "formatted" }) and not modified,
+        vim.inspect({ written, modified })
+    )
+end
+
 -- Completion
 
 function T.completion_items_are_padded_with_their_kind_icon_and_highlight()
